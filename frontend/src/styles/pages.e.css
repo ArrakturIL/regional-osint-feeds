@@ -728,3 +728,26 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   align-items: center;
   color: var(--rw7-mint);
 }
+/* 28.11 (variant Б): confirmed / claimed / unknown parts of a story. */
+.rw-page .rw-dossier-confirmed,
+.rw-page .rw-dossier-claimed,
+.rw-page .rw-dossier-unknown {
+  margin: 14px 0 0;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--rw7-line-strong);
+}
+.rw-page .rw-dossier-confirmed {
+  border-inline-start-color: var(--rw7-mint);
+}
+.rw-page .rw-dossier-claimed {
+  border-inline-start-color: var(--rw7-important);
+}
+.rw-page .rw-dossier-confirmed ul,
+.rw-page .rw-dossier-claimed ul,
+.rw-page .rw-dossier-unknown ul {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  color: var(--rw7-article, var(--rw7-text-2));
+  font-size: 14.5px;
+  line-height: 1.55;
+}

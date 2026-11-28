@@ -1,4 +1,4 @@
-import { fmtTime, h, t } from '../app/runtime.js';
+import { UI_HE, fmtTime, h, t } from '../app/runtime.js';
 export function rwMeaningfulTimeline(story) {
   const rows = Array.isArray(story.timeline) ? story.timeline : [];
   const steps = rows
@@ -16,7 +16,7 @@ export function rwMeaningfulTimeline(story) {
   return h(
     'section',
     { className: 'rw-meaningful-timeline' },
-    t('strong', null, 'Хронология'),
+    t('strong', null, UI_HE ? 'ציר זמן' : 'Хронология'),
     h(
       'ol',
       null,

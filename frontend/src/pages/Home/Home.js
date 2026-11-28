@@ -39,8 +39,8 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
     : {
         featured: 'Главные истории',
         featuredSub: 'Развивающиеся темы, в которых отдельно указано, что известно и что остаётся неясным',
-        allEvents: 'Все события →',
-        awaitCases: 'Формируем досье из наблюдений и источников…',
+        allEvents: 'Все истории →',
+        awaitCases: 'Собираем истории из публикаций…',
         onAir: 'В эфире',
         onAirSub: 'Последние публикации — коротко.',
         fullFeed: 'Вся лента →',
@@ -80,7 +80,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
           ? h(FeedState, { feed: feeds?.cases })
           : !cases
             ? h(Loading, { label: labels.awaitCases })
-            : t('p', 'hint', UI_HE ? 'אין כרגע תיקי מעקב.' : 'Пока нет досье мониторинга.'),
+            : t('p', 'hint', UI_HE ? 'אין כרגע תיקי מעקב.' : 'Пока нет историй.'),
     ),
     h(
       'div',

@@ -99,6 +99,40 @@ export function storyProvenance(data) {
   };
 }
 
+// 28.11 (owner, GPT audit variant Б): a story carries its structure — a dated
+// timeline, what is confirmed, what is only claimed, what is still unknown and
+// when it last changed in substance. The monitor writes these Russian fields;
+// the Hebrew page gets them only from Hebrew keys (no Russian on the HE page).
+const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const textList = (v, n = 6, len = 300) =>
+  (Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? [v] : [])
+    .map(x => clip(typeof x === 'string' ? x : x?.text || x?.claim || x?.description, len))
+    .filter(Boolean)
+    .slice(0, n);
+export function storyDetails(data, lang) {
+  const k = key => (lang === 'he' ? data[key + '_he'] : data[key]);
+  const timeline = (Array.isArray(k('timeline')) ? k('timeline') : [])
+    .map(x =>
+      x && typeof x === 'object'
+        ? { at: clip(x.at || x.date || x.time, 40), description: clip(x.description || x.text, 300) }
+        : null,
+    )
+    .filter(x => x && x.at && x.description && Number.isFinite(Date.parse(x.at)))
+    .slice(0, 12);
+  const unknowns = textList(k('unknowns') ?? k('uncertainty'), 4);
+  const changed =
+    typeof data.last_material_change_at === 'string' &&
+    Number.isFinite(Date.parse(data.last_material_change_at))
+      ? data.last_material_change_at.slice(0, 40)
+      : null;
+  return {
+    timeline,
+    confirmed: textList(k('confirmed')),
+    unconfirmed: textList(k('unconfirmed') ?? k('claimed')),
+    unknowns,
+    last_material_change_at: changed,
+  };
+}
 // 28.11 (GPT audit): «События» filtered rubrics in the browser after a global
 // LIMIT 40, so «Авиация» showed one story while two more sat at ranks 71–72.
 // A light pass classifies every story of the 45-day window first; the page
@@ -165,6 +199,7 @@ export async function readLocalizedStories(env, lang, lim) {
         title: t.title,
         summary: t.body,
         ...storyProvenance(data),
+        ...storyDetails(data, lang),
         category: data.category || n.category || null,
         group: caseGroup(data.category || n.category),
         updated_at_ms: n.updated_at_ms,

@@ -1,7 +1,7 @@
 import { UI_HE, fmtTime, h, t } from '../../app/runtime.js';
 import { HE_CATEGORY } from '../../i18n/meta.js';
 import { rwEditorialPending } from '../../utils/editorialPending.js';
-import { originalLanguageNote, sourceAttribution } from '../../utils/dossierMeta.js';
+import { eventDateLabel, originalLanguageNote, sourceAttribution } from '../../utils/dossierMeta.js';
 export function StoryTeaser({ story, go }) {
   const type = UI_HE ? HE_CATEGORY[story.category] || 'אירוע' : story.type;
   const summary = story.summary || story.excerpt || story.body || '';
@@ -13,11 +13,15 @@ export function StoryTeaser({ story, go }) {
       'div',
       { className: 'rw-story-meta' },
       t('span', null, type),
+      // 28.11: the event date leads, as on the story card; the record time is
+      // not «Обновлено».
       t(
         'span',
         null,
-        (UI_HE ? 'עודכן ' : 'Обновлено ') +
-          fmtTime(story.updated_at_ms || story.observedAt || story.event_date || story.time),
+        story.event_date
+          ? (UI_HE ? 'אירוע: ' : 'Событие: ') + eventDateLabel(story.event_date, UI_HE)
+          : (UI_HE ? 'נרשם: ' : 'В журнале: ') +
+              fmtTime(story.updated_at_ms || story.observedAt || story.time),
       ),
     ),
     h('h3', { dir: 'auto', lang: story.content_language || undefined }, story.title),
@@ -35,7 +39,7 @@ export function StoryTeaser({ story, go }) {
         sourceAttribution(story.sources, UI_HE).text +
           (!UI_HE && rwEditorialPending(story) ? ' · Без редакционного оформления' : ''),
       ),
-      h('a', { href: eventPath }, UI_HE ? 'לפתיחת תיק האירוע ←' : 'Открыть досье →'),
+      h('a', { href: eventPath }, UI_HE ? 'לפתיחת תיק האירוע ←' : 'Открыть историю →'),
     ),
   );
 }
