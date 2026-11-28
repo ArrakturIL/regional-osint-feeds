@@ -1,5 +1,6 @@
-// Concept E «Главное сейчас» (owner 21.11): lead + four by urgency, page-language
-// titles first; source network counts by state.
+// «Главное сейчас» (owner 28.11, GPT audit): events of the last 12 h, not
+// reports or opinions; ≥2 outlets (grouped by headline words) or an official
+// statement; at most three; nothing qualifies → one honest line.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -8,66 +9,98 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../src/components/TopNow/TopNow.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\n/gm, '')
   .replace(/^export /gm, '');
-const ctx = {
-  UI_HE: false,
-  h: () => null,
-  t: () => null,
-  GoLink: () => null,
-  simpleTime: () => '',
-  fmtTime: () => '',
-};
+const ctx = { UI_HE: false, h: () => null, t: () => null, GoLink: () => null, fmtTime: () => '' };
 vm.runInNewContext(
   src +
-    '\nthis.topStories = topStories; this.topLead = topLead; this.sourcesOf = sourcesOf; this.networkCounts = networkCounts; this.topAge = topAge; this.leadExcerpt = leadExcerpt; this.corroborated = corroborated; this.trimExcerpt = trimExcerpt;',
+    '\nthis.topEvents = topEvents; this.topAge = topAge; this.leadExcerpt = leadExcerpt; this.trimExcerpt = trimExcerpt; this.isCommentary = isCommentary;',
   ctx,
 );
-const ids = list => JSON.stringify(list.map(s => s.id));
+const now = Date.parse('2026-11-28T15:00:00Z');
+const ago = h => new Date(now - h * 3600e3).toISOString();
+let n = 0;
+const s = (title, source, extra = {}) => ({
+  id: 'n' + ++n,
+  title,
+  source,
+  tier: 'urgent',
+  time: ago(1),
+  translation_state: 'translated',
+  ...extra,
+});
+// Live-shaped sample of 28.11: one story per outlet, unmerged.
+const live = () => [
+  s('В результате удара по Газе погибли два сотрудника организации «Врачи без границ»', 'France 24'),
+  s(
+    'ЦАХАЛ заявляет, что в результате удара по Газе были ликвидированы два сотрудника «Врачей без границ»',
+    'Times of Israel',
+  ),
+  s('Прямое попадание израильского снаряда по клинике «Врачей без границ» в Газе', 'Al Jazeera', {
+    needs_corroboration: true,
+  }),
+  s('Маскированные поселенцы ранили 3 арабских израильских электриков на Западном берегу', 'Times of Israel'),
+  s('В деревне на Западном берегу в масках экстремисты напали на трёх электриков', 'Jerusalem Post / Israel'),
+  s(
+    'ЦАХАЛ приведен в состояние повышенной готовности из-за возможной атаки Ирана',
+    'Jerusalem Post / Israel',
+  ),
+  s(
+    'Сообщение: в этом месяце американские военные отразили атаку дронов на британской базе',
+    'Times of Israel',
+    { tier: 'important' },
+  ),
+  s('Переговоры о правительстве единства зашли в тупик: что будет дальше?', 'Al Jazeera', {
+    tier: 'important',
+  }),
+];
 
-test('lead is the first urgent item; then important, then normal, keeping feed order', () => {
-  const s = (id, tier, extra = {}) => ({ id, tier, title: id, translation_state: 'translated', ...extra });
-  const got = ctx.topStories(
-    [
-      s('n1', 'normal'),
-      s('i1', 'important'),
-      s('u1', 'urgent'),
-      s('i2', 'important'),
-      s('n2', 'normal'),
-      s('u2', 'urgent'),
-      s('n3', 'normal'),
-    ],
-    'ru',
+test('one story told by several outlets becomes one event; a lone outlet does not', () => {
+  const ev = ctx.topEvents(live(), 'ru', now);
+  assert.equal(ev.length, 3);
+  assert.deepEqual([...ev[0].outlets], ['France 24', 'Times of Israel', 'Al Jazeera']);
+  assert.deepEqual([...ev[1].outlets], ['Times of Israel', 'Jerusalem Post']);
+  assert.equal(
+    ev[0].lead.source,
+    'France 24',
+    'the lead is a plain report, not the one-sided outlet or the IDF claim',
   );
-  assert.equal(ids(got), '["u1","u2","i1","i2","n1"]');
+  assert.match(ev[2].lead.title, /^ЦАХАЛ/, 'an official IDF statement qualifies on its own');
+  assert.equal(ev[2].official, true);
 });
 
-test('an untranslated item never becomes the lead while translated ones exist', () => {
-  const got = ctx.topStories(
-    [
-      { id: 'he-orig', tier: 'urgent', title: 'כותרת', translation_state: 'pending', content_language: 'he' },
-      {
-        id: 'ru',
-        tier: 'important',
-        title: 'Заголовок',
-        translation_state: 'translated',
-        content_language: 'en',
-      },
-    ],
-    'ru',
-  );
-  assert.equal(ids(got), '["ru","he-orig"]');
-  assert.equal(ctx.topStories(null, 'ru').length, 0);
+test('reports, opinions, questions and stale or normal items stay out', () => {
+  assert.equal(ctx.isCommentary({ title: 'Сообщение: военные отразили атаку' }), true);
+  assert.equal(ctx.isCommentary({ title: 'Что будет дальше с переговорами?' }), true);
+  assert.equal(ctx.isCommentary({ title: 'Iran war live: army ready' }), true);
+  assert.equal(ctx.isCommentary({ title: 'Удар по порту Ходейда' }), false);
+  const old = [
+    s('Удар по порту Ходейда разрушил причал', 'Reuters', { time: ago(13) }),
+    s('Удар по порту Ходейда: разрушен причал', 'AP', { time: ago(13) }),
+  ];
+  assert.equal(ctx.topEvents(old, 'ru', now).length, 0, 'older than 12 h');
+  const normal = [
+    s('Удар по порту Ходейда разрушил причал', 'Reuters', { tier: 'normal' }),
+    s('Удар по порту Ходейда: разрушен причал', 'AP', { tier: 'normal' }),
+  ];
+  assert.equal(ctx.topEvents(normal, 'ru', now).length, 0, 'only срочно/важно');
 });
 
-test('network counts by state, unknown states ignored', () => {
-  const c = ctx.networkCounts([
-    { state: 'ok' },
-    { state: 'ok' },
-    { state: 'partial' },
-    { state: 'error' },
-    { state: 'weird' },
-    null,
-  ]);
-  assert.equal(JSON.stringify(c), '{"ok":2,"partial":1,"empty":0,"error":1}');
+test('one-sided outlet alone never qualifies, even with an official-looking title; at most three', () => {
+  assert.equal(
+    ctx.topEvents(
+      [s('ЦАХАЛ нанёс удар по Хан-Юнису', 'Al Jazeera', { needs_corroboration: true })],
+      'ru',
+      now,
+    ).length,
+    0,
+  );
+  const many = [];
+  for (const place of ['Ходейда', 'Сана', 'Тайз', 'Мариб'])
+    many.push(
+      s('Удар по городу ' + place + ' разрушил склад', 'Reuters'),
+      s('Удар по городу ' + place + ': разрушен склад', 'AP'),
+    );
+  assert.equal(ctx.topEvents(many, 'ru', now).length, 3);
+  assert.equal(ctx.topEvents([], 'ru', now).length, 0);
 });
 
 test('top cards say how old the news is, in both languages', () => {
@@ -92,33 +125,6 @@ test('lead excerpt that only repeats the title is dropped', () => {
   assert.equal(ctx.leadExcerpt({ title }), '');
 });
 
-test('lead rule 22.11: fresh urgent, confirmed first; nothing fresh → no lead', () => {
-  const now = Date.parse('2026-11-22T20:00:00Z');
-  const ago = h => new Date(now - h * 3600e3).toISOString();
-  const s = (id, tier, h, n = 1) => ({
-    id,
-    tier,
-    title: id,
-    time: ago(h),
-    reporting_origin_count: n,
-    translation_state: 'translated',
-  });
-  const pick = list => ctx.topLead(list, 'ru', now).lead?.id || null;
-  assert.equal(pick([s('i2', 'important', 1, 3), s('u1', 'urgent', 2, 1), s('u2', 'urgent', 3, 2)]), 'u2');
-  assert.equal(pick([s('u1', 'urgent', 1, 1), s('u0', 'urgent', 0.5, 1)]), 'u0');
-  assert.equal(pick([s('u-old', 'urgent', 7, 4), s('n', 'normal', 0.1, 5)]), null);
-  assert.equal(
-    JSON.stringify(
-      ctx.sourcesOf({
-        source: 'AJ',
-        related: [{ title: 'Al Jazeera' }, { title: 'Times of Israel' }, { title: 'Al Jazeera' }],
-      }),
-    ),
-    '["Al Jazeera","Times of Israel"]',
-  );
-  assert.equal(JSON.stringify(ctx.sourcesOf({ source: 'BBC' })), '["BBC"]');
-});
-
 test('lead excerpt ends on a whole sentence or a whole word, never mid-word (owner 23.11)', () => {
   const long =
     'Американские источники полагают, что Трамп не отдаст приказ об ударе по Ирану в ближайшую неделю, несмотря на израильское давление. Решение будет принято после консультаций с союзниками в регионе и в Европе, сообщают собеседники.';
@@ -131,26 +137,4 @@ test('lead excerpt ends on a whole sentence or a whole word, never mid-word (own
   assert.ok(noStop.startsWith(b.slice(0, -1)), 'whole words only: ' + b);
   assert.equal(ctx.trimExcerpt('Источники говорят о давлении израильско…'), 'Источники говорят о давлении…');
   assert.equal(ctx.trimExcerpt('Короткое описание.'), 'Короткое описание.');
-});
-
-test('owner 23.11: a one-sided outlet reaches «Главное сейчас» only with a second outlet', () => {
-  const now = Date.now();
-  const base = {
-    tier: 'urgent',
-    translation_state: 'translated',
-    content_language: 'ru',
-    time: new Date(now - 600000).toISOString(),
-  };
-  const aj = {
-    ...base,
-    title: 'AJ',
-    source: 'Al Jazeera',
-    needs_corroboration: true,
-    reporting_origin_count: 1,
-  };
-  const ajBacked = { ...aj, title: 'AJ+', reporting_origin_count: 2 };
-  const toi = { ...base, tier: 'important', title: 'ToI', source: 'Times of Israel' };
-  const shown = ctx.topStories([aj, toi, ajBacked], 'ru', 5).map(s => s.title);
-  assert.deepEqual(shown, ['AJ+', 'ToI']);
-  assert.equal(ctx.topLead([aj, toi], 'ru', now).lead.title, 'ToI');
 });

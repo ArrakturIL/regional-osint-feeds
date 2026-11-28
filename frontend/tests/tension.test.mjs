@@ -69,11 +69,26 @@ test('no tension, no block; calibrating shows the demo badge and the note with d
   assert.match(ru, /два независимых отклонения/);
   assert.match(ru, /военные борта: 14 · обычно не больше 6/);
   assert.match(ru, /срочные новости: 5 · обычно не больше 2\.4/);
-  assert.match(ru, /Иран\s+как обычно/);
+  // 28.11 (owner): calm regions are one line on the home page.
+  assert.doesNotMatch(ru, /Иран/);
+  assert.match(ru, /Остальной регион — как обычно\./);
   assert.match(ru, /нет данных по 1 сигн\./);
   const he = text(render(true).Tension({ tension }));
   assert.doesNotMatch(he, /[Ѐ-ӿ]/u, 'no Cyrillic on the HE page');
   assert.match(he, /הדגמה/);
+  const calm = text(
+    render(false).Tension({
+      tension: {
+        as_of: 'x',
+        regions: [
+          { id: 'iran', level: 1 },
+          { id: 'gulf', level: 1 },
+        ],
+      },
+    }),
+  );
+  assert.match(calm, /Во всех шести регионах — как обычно\./);
+  assert.doesNotMatch(calm, /Каждый час считаем/);
 });
 
 test('rule signals show the count without a norm; lit families match the region', () => {

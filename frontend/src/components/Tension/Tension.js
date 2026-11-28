@@ -55,6 +55,9 @@ export const TENSION_L = {
     missing: n => 'нет данных по ' + n + ' сигн.',
     note: d => 'Демо, идёт калибровка: норма пока по ' + d + ' дн. из 30.',
     asOf: 'по состоянию на ',
+    calmAll: 'Во всех шести регионах — как обычно.',
+    rest: n => (n === 1 ? 'Остальной регион — как обычно.' : 'Остальные ' + n + ' — как обычно.'),
+    more: 'Подробно — в «Данных» →',
   },
   he: {
     head: 'פעילות חריגה',
@@ -108,6 +111,9 @@ export const TENSION_L = {
     missing: n => 'אין נתונים ל־' + n + ' אותות',
     note: d => 'הדגמה, הכיול נמשך: הבסיס מחושב כרגע על ' + d + ' ימים מתוך 30.',
     asOf: 'נכון ל־',
+    calmAll: 'בכל ששת האזורים — כרגיל.',
+    rest: n => (n === 1 ? 'האזור הנותר — כרגיל.' : 'יתר ' + n + ' האזורים — כרגיל.'),
+    more: 'בפירוט — בעמוד הנתונים ←',
   },
 };
 export const TENSION_FAMILIES = ['air', 'sea', 'ground', 'cyber', 'news', 'official'];
@@ -204,9 +210,25 @@ const famIcon = (f, on, L) =>
 export function Tension({ tension }) {
   if (!tension || !Array.isArray(tension.regions) || !tension.regions.length) return null;
   const L = TENSION_L[UI_HE ? 'he' : 'ru'];
-  // Owner 22.11: every region keeps its card in a fixed order (Israel first);
-  // a region as usual shows dim icons and «как обычно».
-  const active = tension.regions;
+  // 28.11 (owner, redesign): on the home page only regions that deviate get a
+  // card (fixed order, Israel first); the calm ones are one line. All quiet —
+  // the block is one line; the map above already shows where it is restless.
+  // Every region in full stays on «Данные» (TensionDetail).
+  const active = tension.regions.filter(r => Number(r.level) >= 2);
+  const calmCount = tension.regions.length - active.length;
+  const dataHref = (UI_HE ? '/he' : '') + '/data#index';
+  if (!active.length)
+    return h(
+      'section',
+      { className: 'rw-tension rw-tension-calm', 'aria-labelledby': 'rw-tension-head' },
+      h(
+        'div',
+        { className: 'rw-tension-top' },
+        h('h2', { className: 'rw-top-head', id: 'rw-tension-head' }, L.head),
+        h('p', { className: 'rw-tension-asof' }, L.asOf, h('bdi', { dir: UI_HE ? 'rtl' : 'ltr' }, fmtTime(tension.as_of))),
+      ),
+      h('p', { className: 'rw-tension-calmline' }, L.calmAll, ' ', h('a', { href: dataHref }, L.more)),
+    );
   const missing = r => (r.coverage && r.coverage.total > r.coverage.seen ? r.coverage.total - r.coverage.seen : 0);
   return h(
     'section',
@@ -222,20 +244,10 @@ export function Tension({ tension }) {
       ),
       h('p', { className: 'rw-tension-asof' }, L.asOf, h('bdi', { dir: UI_HE ? 'rtl' : 'ltr' }, fmtTime(tension.as_of))),
     ),
-    t('p', 'rw-tension-lead', L.lead),
+    // 28.11: the long explanation and the icon legend live on «Данные» now.
     h(
       'div',
       { className: 'rw-tension-body' },
-      h(
-        'div',
-        { className: 'rw-tension-visual' },
-        h(
-          'div',
-          { className: 'rw-tension-legend' },
-          t('p', null, L.legend),
-          h('ul', { className: 'rw-tension-fam' }, ...TENSION_FAMILIES.map(f => famIcon(f, true, L))),
-        ),
-      ),
       h(
         'div',
         { className: 'rw-tension-cards' },
@@ -267,6 +279,12 @@ export function Tension({ tension }) {
               }),
             ),
       ),
+    ),
+    h(
+      'p',
+      { className: 'rw-tension-calmline' },
+      calmCount ? L.rest(calmCount) + ' ' : '',
+      h('a', { href: dataHref }, L.more),
     ),
     tension.calibrating ? t('p', 'rw-tension-note', L.note(tension.baseline_days)) : null,
   );
