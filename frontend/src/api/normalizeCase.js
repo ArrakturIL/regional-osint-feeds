@@ -73,7 +73,8 @@ export function caseGroup(category) {
 }
 export function normalizeCase(story) {
   const category = String(story.category || story.group || story.type || '').toLowerCase();
-  const group = caseGroup(category);
+  // 28.11: the server classifies before its limit (case-group.mjs); its answer wins.
+  const group = ['security', 'aviation', 'maritime', 'other'].includes(story.group) ? story.group : caseGroup(category);
   const sources = Array.isArray(story.sources)
     ? story.sources
         .map((s, i) => {

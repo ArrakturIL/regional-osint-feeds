@@ -28,6 +28,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         missing: 'התרגום לתיק המבוקש אינו זמין כרגע.',
         switchOriginal: 'הצג את הגרסה הרוסית',
         empty: 'אין כרגע תיקים בקטגוריה זו.',
+        shown: (n, m) => 'מוצגים ' + n + ' האחרונים מתוך ' + m + ' מ־45 הימים האחרונים.',
         load: 'טוענים תיקי אירועים…',
         disclaimer: 'אנו מסכמים מקורות ומציינים מי דיווח מה.',
       }
@@ -47,6 +48,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         missing: 'Запрашиваемое досье отсутствует в этой ленте.',
         switchOriginal: 'Открыть оригинал',
         empty: 'В этой категории пока нет записей.',
+        shown: (n, m) => 'Показаны последние ' + n + ' из ' + m + ' за 45 дней.',
         load: 'Загружаем журнал мониторинга…',
         disclaimer: 'Мы пересказываем источники и указываем, кто что сообщил.',
       };
@@ -56,6 +58,9 @@ export function CasesPageV2({ visible, cases, error, feed }) {
   // (aviation is often one story) reads as rare rather than broken.
   const inGroup = key => all.filter(x => key === 'all' || x.group === key);
   const filtered = inGroup(group);
+  // 28.11: chip numbers are the server's per-rubric totals for 45 days, not a
+  // count inside whatever slice the page happens to hold.
+  const total = key => (Number.isFinite(cases?.groupCounts?.[key]) ? cases.groupCounts[key] : inGroup(key).length);
   const id = new URLSearchParams(location.search).get('story');
   useEffect(() => {
     if (!id || deepLinkVisited.current === id || !all.some(x => x.id === id)) return;
@@ -92,13 +97,13 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         title: strings.head,
         sub: strings.sub,
         icon: 'files',
-        right: t('span', 'hint', strings.count(filtered.length)),
+        right: t('span', 'hint', strings.count(total(group))),
       }),
       h(
         'div',
         { className: 'filters' },
         ...cats.map(([key, label]) => {
-          const n = inGroup(key).length;
+          const n = total(key);
           return h(
             'button',
             {
@@ -137,6 +142,9 @@ export function CasesPageV2({ visible, cases, error, feed }) {
           ? h(FeedState, { feed })
           : h(Loading, { label: strings.load }),
       cases && !filtered.length ? t('p', 'hint', strings.empty) : null,
+      cases && filtered.length && total(group) > filtered.length
+        ? t('p', 'hint', strings.shown(filtered.length, total(group)))
+        : null,
     ),
     t('p', 'rw-fineprint', strings.disclaimer),
   );
