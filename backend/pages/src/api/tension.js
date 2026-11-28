@@ -48,9 +48,6 @@ export function publicTension(index) {
         ...(f.rule !== undefined ? { rule: f.rule } : { p95: f.p95, median: f.median }),
         ...(Array.isArray(f.refs) ? { refs: publicRefs(f.refs) } : {}),
       })),
-            }
-          : {}),
-      })),
       coverage: r.coverage,
     })),
   };
