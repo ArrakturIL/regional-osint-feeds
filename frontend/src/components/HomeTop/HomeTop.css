@@ -1,0 +1,130 @@
+/* Home top (owner 28.11, redesign step 2, map variant Б). The map is the
+   background of the first screen; the title sits low, over empty Arabia, so
+   Israel stays visible. Phones: full-bleed 1.54:1; desktop: map on the
+   inline end, text on the start. The map is geography — never mirrored. */
+.rw-home-top {
+  --rw7-gutter: 28px;
+  position: relative;
+  min-height: 250px;
+  margin: 0 calc(-1 * var(--rw7-gutter, 16px)) 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--rw7-line);
+}
+.rw-home-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  direction: ltr;
+}
+.rw-home-map-land {
+  fill: rgba(159, 245, 198, 0.045);
+  stroke: rgba(159, 245, 198, 0.3);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.rw-home-map-israel {
+  fill: none;
+  stroke: rgba(159, 245, 198, 0.85);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.rw-home-map-ring {
+  fill: none;
+  stroke: rgba(159, 245, 198, 0.45);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rw-home-map-dot {
+  fill: rgba(159, 245, 198, 0.8);
+}
+.rw-home-map-point--hot .rw-home-map-ring {
+  stroke: var(--rw7-important);
+  animation: rw-home-pulse 2.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rw-home-map-point--hot .rw-home-map-dot {
+  fill: var(--rw7-important);
+}
+@keyframes rw-home-pulse {
+  0% {
+    opacity: 1;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.rw-home-top-text {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0 var(--rw7-gutter, 16px) 12px;
+  background: linear-gradient(to top, var(--rw7-bg) 10%, rgba(7, 17, 13, 0));
+}
+.rw-home-top h1 {
+  max-width: 15em;
+  margin: 0 0 8px;
+  color: var(--rw7-text);
+  font: 600 22px/1.25 var(--rw7-body);
+  text-shadow: 0 1px 8px var(--rw7-bg);
+}
+.rw-home-top h1 span {
+  display: block;
+  margin-top: 4px;
+  color: var(--rw7-mint);
+  font-size: 16px;
+  font-weight: 500;
+}
+.rw-home-top-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  color: var(--rw7-text-3);
+  font: 500 12px/1.6 var(--rw7-mono);
+}
+.rw-home-top-status a {
+  color: var(--rw7-text-2);
+  text-decoration: none;
+}
+.rw-home-top-status a.rw-home-top-hot {
+  color: var(--rw7-important);
+}
+.rw-home-top-status a.rw-home-top-hot::before {
+  content: '● ';
+}
+@media (max-width: 640px) {
+  .rw-home-top {
+    --rw7-gutter: 15px;
+  }
+}
+@media (min-width: 900px) {
+  .rw-home-top {
+    min-height: 360px;
+    margin-inline: 0;
+  }
+  .rw-home-map {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    width: 64%;
+  }
+  .rw-home-top-text {
+    inset-inline-end: 40%;
+    bottom: 24px;
+    background: none;
+  }
+  .rw-home-top h1 {
+    font-size: 34px;
+  }
+  .rw-home-top h1 span {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rw-home-map-point--hot .rw-home-map-ring {
+    animation: none;
+  }
+}

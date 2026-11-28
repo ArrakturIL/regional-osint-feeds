@@ -16,7 +16,7 @@ const code = s =>
     .replace(/'/g, '"')
     .replace(/,([)\]}])/g, '$1');
 test('all ordered source modules exist', () => {
-  assert.equal(manifest.order.length, 61);
+  assert.equal(manifest.order.length, 62); // 28.11: -HomeHero, +HomeTop, +HomeTop/regionMapData
   for (const p of manifest.order) assert.ok(existsSync(resolve(here, 'src', p)), p + ' is missing');
 });
 test('bundle contains the intentional news/grid fixes', () => {
@@ -24,7 +24,8 @@ test('bundle contains the intentional news/grid fixes', () => {
     C = code(compiled);
   assert.ok(compiled.startsWith(manifest.prefix));
   assert.ok(C.includes(code('function NewsMasonry(')));
-  assert.ok(C.includes(code('className:"rw-site-source-count",dir:"ltr"')));
+  assert.ok(C.includes(code('className:"rw-home-top"')));
+  assert.ok(!C.includes('rw-site-source'), '28.11: the header has no source counter');
   assert.ok(!compiled.includes('gridRowEnd'));
 });
 test('each frontend source parses as an ES module', () => {

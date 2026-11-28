@@ -35,7 +35,7 @@ test('stylesheet cascade: component sources, then refinements in a fixed order',
       source('src/components/FeedState/FeedState.css') +
       themeWithFonts() +
       source('src/components/Header/Header.css') +
-      source('src/components/HomeHero/HomeHero.css') +
+      source('src/components/HomeTop/HomeTop.css') +
       source('src/components/TopNow/TopNow.css') +
       source('src/components/Tension/Tension.css') +
       source('src/pages/Home/Home.e.css') +
@@ -115,7 +115,7 @@ test('eight RU/HE documents contain no duplicated inline CSS', () => {
       source('src/components/FeedState/FeedState.css') +
       themeWithFonts() +
       source('src/components/Header/Header.css') +
-      source('src/components/HomeHero/HomeHero.css') +
+      source('src/components/HomeTop/HomeTop.css') +
       source('src/components/TopNow/TopNow.css') +
       source('src/components/Tension/Tension.css') +
       source('src/pages/Home/Home.e.css') +
@@ -123,18 +123,25 @@ test('eight RU/HE documents contain no duplicated inline CSS', () => {
   );
 });
 
-test('concept E header: one row on desktop, ☰ list below 1100px, 44px targets, loaded last', () => {
+test('header: one row on desktop, bottom tab bar below 1100px, no burger, 44px targets, loaded last', () => {
   const header = source('src/components/Header/Header.css');
   assert.match(header, /grid-template-areas:\s*'brand nav actions'/);
-  assert.match(header, /@media \(max-width: 1099px\)[\s\S]*?\.rw-site-links\s*\{\s*display: none;/);
-  assert.match(header, /\.rw-site-links\[data-open='true'\]\s*\{\s*display: grid;/);
-  assert.match(header, /\.rw-site-menu\s*\{\s*display: inline-flex;/);
+  assert.match(
+    header,
+    /@media \(max-width: 1099px\)[\s\S]*?\.rw-tabbar\s*\{\s*position: fixed;[\s\S]*?bottom: 0;[\s\S]*?grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/,
+  );
+  assert.match(header, /body\s*\{\s*padding-bottom: calc\(58px/, 'content clears the tab bar');
+  assert.match(
+    code(source('src/components/Header/Header.js')),
+    /D\.createPortal\(sections\("rw-tabbar","rw-tabbar"\),document\.body\)/,
+  );
+  assert.doesNotMatch(header, /rw-site-menu|rw-ops-link|rw-site-source/);
   assert.match(header, /min-height: 44px/);
   assert.doesNotMatch(header, /!important/, 'the header layer needs no !important');
   assert.ok(
     assembleStyles().endsWith(
       header +
-        source('src/components/HomeHero/HomeHero.css') +
+        source('src/components/HomeTop/HomeTop.css') +
         source('src/components/TopNow/TopNow.css') +
         source('src/components/Tension/Tension.css') +
         source('src/pages/Home/Home.e.css') +
@@ -160,12 +167,14 @@ test('news order and sources count regression: stable grid and isolated LTR numb
   assert.match(layout, /@media\s*\(max-width:\s*640px\)/);
   assert.match(layout, /column-count:\s*1/);
   assert.doesNotMatch(layout, /grid-auto-rows:\s*auto/);
-  const count = code(source('src/components/Header/Header.js'));
-  assert.match(count, /h\("bdi",\{className:"rw-site-source-count",dir:"ltr"\},status\)/);
-  assert.match(count, /h\("bdi",\{className:"rw-dlg-counter",dir:"ltr"\},status\)/);
-  const header = source('src/components/Header/Header.css');
-  assert.match(header, /\.rw-global-header \.rw-site-source \{[\s\S]*?display: inline-flex/);
-  assert.match(header, /\.rw-global-header \.rw-site-source-count,[\s\S]*?unicode-bidi: isolate/);
+  // 28.11: the source count lives in the home footer line, isolated for RTL.
+  const home = code(source('src/pages/Home/Home.js'));
+  assert.match(home, /h\("bdi",null,labels\.sources\(overview\.available,overview\.total\)\)/);
+  assert.doesNotMatch(
+    code(source('src/components/Header/Header.js')),
+    /className:"rw-site-source|className:"rw-dlg|href:"\/ops"/,
+  );
+  assert.match(code(source('src/app/App.js')), /h\("a",\{href:"\/ops",className:"rw-site-footer-ops"\}/);
   const bundle = assembleStyles();
   assert.ok(bundle.includes(layout), 'news grid must be present in emitted CSS');
 });

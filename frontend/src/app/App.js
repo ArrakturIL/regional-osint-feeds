@@ -200,5 +200,13 @@ export function App() {
         route === '/analysts' ? h(AnalystShared, { heProfiles }) : null,
       ),
     ),
+    // 28.11 (owner): the owner's service page lives in the page footer on
+    // every page — quiet, but findable.
+    h(
+      'footer',
+      { className: 'rw-site-footer' },
+      h('span', null, 'REGIONAL WATCH'),
+      h('a', { href: '/ops', className: 'rw-site-footer-ops' }, UI_HE ? 'לוח בקרה' : 'Служебный пульт'),
+    ),
   );
 }
