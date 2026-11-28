@@ -25,7 +25,6 @@ export const SOURCE_LABELS_HE = Object.freeze({
   firms: 'NASA FIRMS',
   idf_official: 'צה״ל',
   marad_official: 'MARAD',
-  mscio: 'UKMTO',
   polymarket: 'Polymarket',
   state_dept: 'משרד החוץ האמריקאי',
   mil_lol: 'ADS-B צבאי',
