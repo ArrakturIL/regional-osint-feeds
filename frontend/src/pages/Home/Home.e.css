@@ -63,3 +63,12 @@ html[lang='he'] #overview .rw-editorial-kicker {
 #overview > .rw-editorial-lead > .section {
   margin-block-start: 0;
 }
+/* 28.11: the source count and the owner's /ops link, moved from the header. */
+.rw-page .rw-home-sources {
+  margin: 6px 0 0;
+  color: var(--rw7-text-3);
+  font: 500 12px var(--rw7-mono);
+}
+.rw-page .rw-home-sources a {
+  color: var(--rw7-text-2);
+}

@@ -36,7 +36,7 @@ function render(he, cases) {
     useState: v => [v, () => {}],
     Digest: stub,
     Editorial: stub,
-    HomeHero: stub,
+    HomeTop: stub,
     TopNow: stub,
     Tension: stub,
     CivilDefense: stub,

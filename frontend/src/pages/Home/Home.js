@@ -3,7 +3,7 @@ import { Editorial } from '../../components/Editorial/Editorial.js';
 import { Loading } from '../../components/Loading/Loading.js';
 import { GoLink } from '../../components/Navigation/GoLink.js';
 import { NewsMasonry } from '../../components/NewsMasonry/NewsMasonry.js';
-import { HomeHero } from '../../components/HomeHero/HomeHero.js';
+import { HomeTop } from '../../components/HomeTop/HomeTop.js';
 import { TopNow } from '../../components/TopNow/TopNow.js';
 import { Tension } from '../../components/Tension/Tension.js';
 import { CivilDefense } from '../../components/CivilDefense/CivilDefense.js';
@@ -56,6 +56,8 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         how: 'כיצד פועל המעקב',
         howText: 'תמונת המצב מבוססת על מקורות גלויים. אפשר לבדוק את מגבלות הנתונים ואת שיטת העבודה.',
         method: 'נתונים ומתודולוגיה ←',
+        sources: (a, n) => 'מקורות: ' + a + ' מתוך ' + n + ' פועלים',
+        ops: 'לוח בקרה',
       }
     : {
         featured: 'Главные истории',
@@ -73,11 +75,13 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         howText:
           'Текущая картина строится по открытым источникам. Полноту данных, методологию и технические ограничения можно проверить отдельно.',
         method: 'Данные и методология →',
+        sources: (a, n) => 'Источники: работают ' + a + ' из ' + n,
+        ops: 'Служебный пульт',
       };
   return h(
     'div',
     { className: 'rw-page', hidden: !visible, id: 'overview' },
-    h(HomeHero, { stories: news?.stories }),
+    h(HomeTop, { tension: overview?.tension, go }),
     h(TopNow, { stories: news?.stories, overview, go }),
     h(Tension, { tension: overview?.tension }),
     h(CivilDefense, {}),
@@ -140,6 +144,16 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
           t('strong', null, labels.how),
         ),
         t('p', null, labels.howText),
+        // 28.11: moved here from the header (owner: the header distracted).
+        Number.isFinite(overview?.available) && Number.isFinite(overview?.total)
+          ? h(
+              'p',
+              { className: 'rw-home-sources' },
+              h('bdi', null, labels.sources(overview.available, overview.total)),
+              ' · ',
+              h('a', { href: '/ops' }, labels.ops),
+            )
+          : null,
       ),
       h(GoLink, { to: toData, go, className: 'rw-more-link' }, labels.method),
     ),

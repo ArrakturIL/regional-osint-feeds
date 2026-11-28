@@ -1,8 +1,10 @@
 /* Site header, concept E «2077» (owner 21.11). One file replaces the former
    Header.navigation / .mobile / .status layers and the header part of the theme.
    Loaded last, so plain selectors win; no important-flags needed.
-   Desktop (≥ 1100px, five sections since 21.11): one row — brand · sections · sources · language · ops.
-   Below: brand + actions in one row; sections open as a vertical list (☰).
+   Desktop (≥ 1100px): one row — brand · sections · language.
+   Below (28.11, owner: no burger): brand + language on top; the five sections
+   are a fixed bottom tab bar with icons. The source count and /ops moved to the
+   home footer line.
    Direction follows the page: RTL in Hebrew, the menu sits at the inline end. */
 
 .rw-global-header.rw-header {
@@ -108,67 +110,12 @@ html[lang='he'] .rw-global-header .rw-site-links a.active {
   display: none;
 }
 
-/* Actions: sources · language · ops · menu. */
+/* Actions: language only. */
 .rw-global-header .rw-site-actions {
   grid-area: actions;
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.rw-global-header .rw-site-source,
-.rw-global-header .rw-ops-link,
-.rw-global-header .rw-site-menu {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  border: 1px solid var(--rw7-line-strong);
-  background: transparent;
-  color: var(--rw7-text-2);
-  font: 500 12px var(--rw7-mono);
-  letter-spacing: 0.06em;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    color 0.2s,
-    border-color 0.2s;
-}
-.rw-global-header .rw-site-source:hover,
-.rw-global-header .rw-ops-link:hover,
-.rw-global-header .rw-site-menu:hover {
-  color: var(--rw7-mint);
-  border-color: var(--rw7-mint-dim);
-}
-.rw-global-header .rw-site-source {
-  gap: 8px;
-  padding: 0 8px;
-  border-color: transparent;
-  white-space: nowrap;
-  text-transform: uppercase;
-}
-html[lang='he'] .rw-global-header .rw-site-source {
-  text-transform: none;
-}
-.rw-global-header .rw-site-source::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  flex: none;
-  background: var(--rw7-mint);
-}
-.rw-global-header .rw-source-label-short {
-  display: none;
-}
-/* LTR count stays isolated from the Hebrew label. */
-.rw-global-header .rw-site-source-count,
-.rw-global-header .rw-dlg-counter {
-  direction: ltr;
-  unicode-bidi: isolate;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.rw-global-header .rw-site-source-count {
-  color: var(--rw7-text);
 }
 .rw-global-header .rw-site-language {
   display: flex;
@@ -193,108 +140,62 @@ html[lang='he'] .rw-global-header .rw-site-source {
   background: var(--rw7-mint);
   color: var(--rw7-bg);
 }
-.rw-global-header .rw-ops-link {
-  width: 44px;
-  flex: none;
-}
-.rw-global-header .rw-site-menu {
+/* Below desktop: sections become a bottom tab bar (.rw-tabbar, portalled to
+   <body> so no ancestor stacking context can paint the page over it). */
+.rw-tabbar {
   display: none;
-  width: 44px;
-  font-size: 20px;
-  line-height: 1;
 }
-
-/* Source status dialog. */
-.rw-global-header .rw-dlg {
-  width: min(530px, calc(100vw - 24px));
-  max-height: 80vh;
-  overflow: auto;
-  padding: 20px;
-  border: 1px solid var(--rw7-line-strong);
-  background: var(--rw7-panel-2);
-  color: var(--rw7-text);
-}
-.rw-global-header .rw-dlg::backdrop {
-  background: rgba(0, 0, 0, 0.72);
-}
-.rw-global-header .rw-dlg-head {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 10px;
-}
-.rw-global-header .rw-dlg-head h2 {
-  margin: 0;
-  font: 600 16px var(--rw7-display);
-  letter-spacing: 0.04em;
-}
-.rw-global-header .rw-dlg-close {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--rw7-line-strong);
-  background: transparent;
-  color: var(--rw7-text);
-  cursor: pointer;
-}
-.rw-global-header .rw-dlg-counter {
-  display: block;
-  margin-top: 8px;
-  color: var(--rw7-mint);
-  font: 600 22px var(--rw7-mono);
-}
-.rw-global-header .rw-dlg-items {
-  display: grid;
-  gap: 0;
-  margin: 12px 0;
-}
-.rw-global-header .rw-dlg-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 2px;
-  border-bottom: 1px solid var(--rw7-line);
-  font-size: 13px;
-}
-.rw-global-header .rw-dlg-state {
-  color: var(--rw7-text-3);
-  font-family: var(--rw7-mono);
-}
-.rw-global-header .rw-dlg-more {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font: 500 13px var(--rw7-mono);
-}
-
-/* Below desktop: sections move into the ☰ list. */
 @media (max-width: 1099px) {
   .rw-global-header.rw-header {
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'brand actions'
-      'nav nav';
+    grid-template-areas: 'brand actions';
     gap: 10px 12px;
     min-height: 0;
-    padding: 10px 0;
-  }
-  .rw-global-header .rw-site-menu {
-    display: inline-flex;
+    padding: 8px 0;
   }
   .rw-global-header .rw-site-links {
     display: none;
   }
-  .rw-global-header .rw-site-links[data-open='true'] {
+  .rw-tabbar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 100;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    border-top: 1px solid var(--rw7-line);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--rw7-line-strong);
+    background: var(--rw7-bg);
   }
-  .rw-global-header .rw-site-links[data-open='true'] a {
-    justify-content: flex-start;
-    min-height: 52px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--rw7-line);
-    font-size: 14px;
+  .rw-tabbar a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 58px;
+    padding: 6px 2px;
+    color: var(--rw7-text-2);
+    font: 500 10px var(--rw7-mono);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    text-align: center;
+  }
+  html[lang='he'] .rw-tabbar a {
+    font-size: 12px;
+    text-transform: none;
+  }
+  .rw-tabbar a.active,
+  .rw-tabbar a[aria-current='page'] {
+    color: var(--rw7-mint);
+    box-shadow: inset 0 2px 0 var(--rw7-mint);
+  }
+  body {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  #rw-back-to-top {
+    bottom: calc(70px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 560px) {
@@ -309,60 +210,19 @@ html[lang='he'] .rw-global-header .rw-site-source {
     font-size: 12px;
     letter-spacing: 0.08em;
   }
-  .rw-global-header .rw-site-actions {
-    gap: 6px;
-  }
-  .rw-global-header .rw-site-source {
-    padding: 0 8px;
-  }
-  .rw-global-header .rw-source-label-full {
-    display: none;
-  }
 }
-/* Phones: the wordmark stacks, the language switch shows only the other
-   language (like the mockup), the source status loses its frame. */
+/* Phones: the language switch shows only the other language. */
 @media (max-width: 430px) {
-  .rw-global-header .brand strong {
-    max-width: 6.5em;
-    white-space: normal;
-    font-size: 11px;
-    line-height: 1.25;
-    letter-spacing: 0.1em;
-  }
-  .rw-global-header .rw-site-actions {
-    gap: 4px;
-  }
-  .rw-global-header .rw-site-source {
-    min-width: 0;
-    padding: 0 4px;
-    border-color: transparent;
-  }
   .rw-global-header .rw-site-language a.active {
     display: none;
   }
   .rw-global-header .rw-site-language a {
     min-width: 44px;
-    padding: 0 8px;
-  }
-  .rw-global-header .rw-ops-link,
-  .rw-global-header .rw-site-menu {
-    width: 42px;
-  }
-}
-@media (max-width: 330px) {
-  .rw-global-header.rw-header {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'brand' 'actions' 'nav';
-  }
-  .rw-global-header .rw-site-actions {
-    justify-content: space-between;
+    padding: 0 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rw-global-header .rw-site-links a,
-  .rw-global-header .rw-site-source,
-  .rw-global-header .rw-ops-link,
-  .rw-global-header .rw-site-menu {
+  .rw-global-header .rw-site-links a {
     transition: none;
   }
 }

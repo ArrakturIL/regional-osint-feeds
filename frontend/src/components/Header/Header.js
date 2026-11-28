@@ -1,4 +1,4 @@
-import { UI_HE, h, t, useEffect, useRef, useState } from '../../app/runtime.js';
+import { D, UI_HE, h, t } from '../../app/runtime.js';
 import { UiIcon } from '../UiIcon/UiIcon.js';
 // Q6 (QA 19.11): the post id is the segment after "analysts", not the last
 // segment — "/he/analysts/" used to switch to "/analysts/analysts".
@@ -9,11 +9,11 @@ export function analystPostSuffix(pathname) {
   const post = parts[parts.indexOf('analysts') + 1];
   return parts.includes('analysts') && post ? '/' + encodeURIComponent(post) : '';
 }
-export function GlobalHeader({ active, overview, go }) {
-  const [menu, setMenu] = useState(false),
-    [panel, setPanel] = useState(false);
-  const modalRef = useRef(null),
-    triggerRef = useRef(null);
+// 28.11 redesign step 2 (owner 27.11: «шапка непонятная и отвлекает»): the
+// header keeps the brand and the language switch only. The source counter
+// (21/23) and the owner's /ops gauge moved to the home footer line; the ☰ menu
+// is gone — below desktop the five sections are a bottom tab bar.
+export function GlobalHeader({ active, go }) {
   const he = UI_HE,
     section =
       active === '/events'
@@ -33,23 +33,51 @@ export function GlobalHeader({ active, overview, go }) {
     return path + (preserve && slug === section ? location.search + location.hash : '');
   };
   const names = [
-    ['', 'Обстановка', 'תמונת מצב'],
+    ['', 'Главная', 'ראשי'],
     ['feed', 'Лента', 'עדכונים'],
     ['events', 'События', 'אירועים'],
     ['data', 'Данные', 'נתונים'],
     ['analysts', 'Аналитики', 'פרשנים'],
   ];
-  const list = Array.isArray(overview?.sources) ? overview.sources : [];
-  const good = overview?.available,
-    number = overview?.total;
-  const status = Number.isFinite(good) && Number.isFinite(number) ? good + '/' + number : '—';
-  useEffect(() => {
-    const node = modalRef.current;
-    if (panel && node && !node.open) node.showModal();
-    return () => {
-      if (node?.open) node.close();
-    };
-  }, [panel]);
+  const sections = (className, id) =>
+    h(
+      'nav',
+      {
+        className,
+        id,
+        'aria-label': he ? 'ניווט ראשי' : 'Разделы сайта',
+      },
+      ...names.map(([slug, ru, iv]) =>
+        h(
+          'a',
+          {
+            key: slug,
+            href: href(he ? 'he' : 'ru', slug, false),
+            onClick: e => {
+              if (!go || e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+              e.preventDefault();
+              go(href(he ? 'he' : 'ru', slug, false));
+            },
+            className: section === slug ? 'active' : undefined,
+            'aria-current': section === slug ? 'page' : undefined,
+          },
+          h(UiIcon, {
+            name:
+              slug === 'events'
+                ? 'files'
+                : slug === 'feed'
+                  ? 'newspaper'
+                  : slug === 'data'
+                  ? 'database'
+                  : slug === 'analysts'
+                    ? 'users'
+                    : 'pulse',
+            size: 17,
+          }),
+          he ? iv : ru,
+        ),
+      ),
+    );
   const store = locale => {
     try {
       localStorage.setItem('rw-language', locale);
@@ -74,20 +102,6 @@ export function GlobalHeader({ active, overview, go }) {
       'div',
       { className: 'rw-site-actions' },
       h(
-        'button',
-        {
-          type: 'button',
-          ref: triggerRef,
-          className: 'rw-site-source',
-          onClick: () => setPanel(true),
-          'aria-haspopup': 'dialog',
-          'aria-label': he ? 'מצב מקורות' : 'Состояние источников',
-        },
-        h('span', { className: 'rw-source-label-full' }, he ? 'מקורות' : 'Источники'),
-        h('span', { className: 'rw-source-label-short' }, he ? 'מקורות' : 'Ист.'),
-        h('bdi', { className: 'rw-site-source-count', dir: 'ltr' }, status),
-      ),
-      h(
         'div',
         { className: 'rw-site-language', dir: 'ltr', 'aria-label': he ? 'בחירת שפה' : 'Выбор языка' },
         ...[
@@ -108,140 +122,13 @@ export function GlobalHeader({ active, overview, go }) {
           ),
         ),
       ),
-      // Owner's service page (owner 21.11: at the top, the same on every page).
-      h(
-        'a',
-        {
-          className: 'rw-ops-link',
-          href: '/ops',
-          title: he ? 'לוח בקרה' : 'Служебный пульт',
-          'aria-label': he ? 'לוח בקרה' : 'Служебный пульт',
-        },
-        h(UiIcon, { name: 'gauge', size: 18 }),
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'rw-site-menu',
-          'aria-label': he ? 'פתיחת תפריט' : 'Открыть меню',
-          'aria-expanded': menu,
-          'aria-controls': 'rw-site-links',
-          onClick: () => setMenu(x => !x),
-        },
-        menu ? '×' : '☰',
-      ),
     ),
-    h(
-      'nav',
-      {
-        className: 'rw-site-links',
-        id: 'rw-site-links',
-        'data-open': menu ? 'true' : 'false',
-        'aria-label': he ? 'ניווט ראשי' : 'Разделы сайта',
-      },
-      ...names.map(([slug, ru, iv]) =>
-        h(
-          'a',
-          {
-            key: slug,
-            href: href(he ? 'he' : 'ru', slug, false),
-            onClick: e => {
-              if (!go || e.button || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-              e.preventDefault();
-              setMenu(false);
-              go(href(he ? 'he' : 'ru', slug, false));
-            },
-            className: section === slug ? 'active' : undefined,
-            'aria-current': section === slug ? 'page' : undefined,
-          },
-          h(UiIcon, {
-            name:
-              slug === 'events'
-                ? 'files'
-                : slug === 'feed'
-                  ? 'newspaper'
-                  : slug === 'data'
-                  ? 'database'
-                  : slug === 'analysts'
-                    ? 'users'
-                    : 'pulse',
-            size: 17,
-          }),
-          he ? iv : ru,
-        ),
-      ),
-    ),
-    panel
-      ? h(
-          'dialog',
-          {
-            ref: modalRef,
-            className: 'rw-dlg',
-            'aria-labelledby': 'rw-dialog-title',
-            onClose: () => {
-              setPanel(false);
-              requestAnimationFrame(() => triggerRef.current?.focus());
-            },
-          },
-          h(
-            'div',
-            { className: 'rw-dlg-head' },
-            h('h2', { id: 'rw-dialog-title' }, he ? 'מצב מקורות' : 'Состояние источников'),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'rw-dlg-close',
-                onClick: () => {
-                  setPanel(false);
-                  requestAnimationFrame(() => triggerRef.current?.focus());
-                },
-              },
-              he ? 'סגירה' : 'Закрыть',
-            ),
-          ),
-          h('bdi', { className: 'rw-dlg-counter', dir: 'ltr' }, status),
-          list.length
-            ? h(
-                'div',
-                { className: 'rw-dlg-items' },
-                ...list.map((x, i) =>
-                  h(
-                    'div',
-                    { className: 'rw-dlg-row', key: x.id || i },
-                    h('span', null, (UI_HE ? x.label_he : x.label) || x.id || '—'),
-                    h(
-                      'span',
-                      { className: 'rw-dlg-state' },
-                      x.state === 'ok'
-                        ? he
-                          ? 'תקין'
-                          : 'Работает'
-                        : x.state === 'partial'
-                          ? he
-                            ? 'חלקי'
-                            : 'Частично'
-                          : x.state === 'error'
-                            ? he
-                              ? 'שגיאה'
-                              : 'Ошибка'
-                            : x.state === 'disabled'
-                              ? he
-                                ? 'מושבת זמנית'
-                                : 'Временно отключён'
-                              : x.state || '—',
-                    ),
-                  ),
-                ),
-              )
-            : t('p', 'hint', he ? 'אין כרגע פרטי מקור זמינים.' : 'Список источников пока недоступен.'),
-          h(
-            'a',
-            { className: 'rw-dlg-more', href: href(he ? 'he' : 'ru', 'data') },
-            he ? 'פרטים ומגבלות נתונים' : 'Подробнее о данных и ограничениях',
-          ),
-        )
+    sections('rw-site-links', 'rw-site-links'),
+    // 28.11: below desktop the sections are a bottom tab bar. It is portalled
+    // to <body>: inside the header a fixed bar painted under the page cards
+    // whatever its z-index (an ancestor stacking context).
+    typeof document !== 'undefined' && D?.createPortal
+      ? D.createPortal(sections('rw-tabbar', 'rw-tabbar'), document.body)
       : null,
   );
 }
