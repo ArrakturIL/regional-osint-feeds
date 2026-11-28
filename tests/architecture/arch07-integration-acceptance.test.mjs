@@ -15,7 +15,7 @@ const read = p => readFileSync(resolve(root, p), 'utf8');
 const contract = JSON.parse(read('deploy/release-contract.json'));
 const request = (path, options) => new Request('https://regional-watch.pages.dev' + path, options);
 const recentDate = new Date(Date.now() - 86400000).toISOString();
-function d1({ easa = [], statuses = [] } = {}) {
+function d1({ easa = [], statuses = [], recent = [], history = [], military = [] } = {}) {
   const queries = [];
   return {
     queries,
@@ -23,13 +23,27 @@ function d1({ easa = [], statuses = [] } = {}) {
       async batch(statements) {
         const sql = statements.map(stmt => stmt.sql);
         queries.push(...sql);
-        if (sql.length !== 2) throw Error('unexpected D1 request batch length');
-        if (sql[0].includes("WHERE source='easa'")) return [{ results: easa }, { results: statuses }];
-        if (sql[0].includes('FROM satellite_analysis')) return [{ results: [] }, { results: [] }];
+        if (sql.length === 5 && sql[0].includes("WHERE source='adsb'")) {
+          return [
+            { results: recent },
+            { results: history },
+            { results: easa },
+            { results: military },
+            { results: statuses },
+          ];
+        }
+        if (sql.length === 2 && sql[0].includes('FROM satellite_analysis'))
+          return [{ results: [] }, { results: [] }];
         throw Error('unexpected D1 source read: ' + sql[0]);
       },
       prepare(sql) {
-        return { sql };
+        return {
+          sql,
+          bind(...params) {
+            this.params = params;
+            return this;
+          },
+        };
       },
     },
   };
@@ -66,23 +80,30 @@ function services(options = {}) {
   return { pages, invocations, queries: d.queries };
 }
 
-test('ARCH-07: actual Pages -> Monitor aviation service returns only EASA-authored RU and HE bulletin; never sampled aircraft', async () => {
-  const bulletin = {
-    id: 'easa-report',
-    observed_at: Date.now(),
-    payload: JSON.stringify({
-      url: 'https://www.easa.europa.eu/domains/air-operations/czibs/2026-11-safety',
-      title: 'Conflict Zone Information Bulletin',
-      published: recentDate,
-      area: 'Middle East',
-      // Additional untrusted raw monitoring fields must not leak to public DTOs.
-      observed_aircraft: 10000,
-      secret: 'never-expose',
-    }),
-  };
+test('ARCH-07: Pages -> Monitor exposes bounded ADS-B samples and verified EASA bulletins in RU/HE', async () => {
+  const now = Date.now();
   const fixture = services({
-    easa: [bulletin],
-    statuses: [{ source: 'easa', state: 'ok', attempted_at: Date.now() }],
+    easa: [{
+      observed_at: now,
+      payload: JSON.stringify({
+        evidence: 'easa_official_index',
+        nid: '143861',
+        title: 'Airspace of Iran',
+        url: 'https://www.easa.europa.eu/en/domains/air-operations/czibs/czib-2026-04-r3',
+        published: recentDate,
+        status: 'active',
+        valid_until: new Date(now + 20 * 86400000).toISOString(),
+        area: 'Iran',
+        secret: 'never-expose',
+      }),
+    }],
+    recent: [{
+      area: 'tehran',
+      observed_at: now - 60000,
+      n: 0,
+      radius_nm: 100,
+    }],
+    statuses: [{ source: 'easa', state: 'ok', attempted_at: now }],
   });
   const ru = await handlePages(request('/api/rw/aviation'), fixture.pages);
   const he = await handlePages(request('/api/rw-localized/aviation'), fixture.pages);
@@ -91,25 +112,23 @@ test('ARCH-07: actual Pages -> Monitor aviation service returns only EASA-author
   const ruPayload = await ru.json(),
     hePayload = await he.json();
   assert.equal(ruPayload.display_policy, 'show');
-  assert.equal(ruPayload.has_publishable_content, true);
-  assert.equal(ruPayload.signals.length, 1);
-  assert.equal(ruPayload.signals[0].category, 'official_aviation_advisory');
-  assert.equal(ruPayload.signals[0].source.name, 'EASA');
   assert.equal(hePayload.display_policy, 'show');
-  assert.equal(hePayload.has_publishable_content, true);
+  assert.equal(ruPayload.measurements[0].current_count, 0);
+  assert.equal(hePayload.measurements[0].current_count, 0);
+  assert.equal(ruPayload.measurements[0].receiver_coverage_verified, false);
+  assert.equal(ruPayload.signals.length, 1);
+  assert.equal(ruPayload.signals[0].source.name, 'EASA');
   assert.equal(hePayload.signals.length, 1);
-  assert.equal(hePayload.items.length, 1);
-  assert.equal(hePayload.items[0].content_language, 'he');
+  assert.equal(hePayload.signals[0].content_language, 'he');
   assert.deepEqual(fixture.invocations, [
     { pathname: '/api/aviation-analysis', lang: 'ru' },
     { pathname: '/api/aviation-analysis', lang: 'he' },
   ]);
   for (const body of [ruPayload, hePayload]) {
-    assert.ok(!JSON.stringify(body).includes('observed_aircraft'));
     assert.ok(!JSON.stringify(body).includes('never-expose'));
     assert.ok(!JSON.stringify(body).includes('secret'));
   }
-  assert.equal(fixture.queries.length, 4, 'exactly two private D1 batch statements per service call');
+  assert.equal(fixture.queries.length, 10, 'five bounded D1 reads per service call');
 });
 
 test('ARCH-07: without independently publishable evidence, four real RU/HE aviation/satellite routes fail closed', async () => {
@@ -193,7 +212,7 @@ test('ARCH-07: missing Pages service bindings return safe 503 JSON, not secrets 
 test('ARCH-07: release candidate contains exactly three active module owners and canonical D1/AI/service/cron linkage', () => {
   const audit = auditActiveArchitecture(root);
   assert.equal(audit.graph.activeModuleCount, 107); // +28.11 editor localization/case-group, +pages api/uniques (21.11), +pages api/tension (21.11), +tension/indicators, +tension/tick (21.11), -satellite/catalog (21.11), +translations/numbers-ru (21.11), +B12 translations/watch, +B11 translations/meaning-check, +B11 translations/glossary-wikidata, +B10 translations/jobs, -Q12 centcom-rss (retired), +ops page API, +Q1 script-guard, +H-04 source-controls (monitor, editor), +SYS-01, +B1 budget, +B2 router/gemini, +B3 glossary, +B3 verify, +B4 display-policy, +B5 tier/sla, +B6 prompts/eval/eval-fixtures
-  assert.equal(audit.graph.activeImportEdges, 273); // +1 28.11 (stories-reader → case-group), +1 23.11 (pages ops → api/data githubJson), +2 21.11 (index, ops → api/uniques), +2 21.11 (overview, ops → api/tension), +3 21.11 (index→tension/tick, tick→indicators, tick→news/tier), -4 21.11 (satellite/catalog: its imports and sources→catalog), +2 21.11 (news-mirror, analysts/translation → numbers-ru), +6 B12 (watch→jobs/verify/semantic/fact-guard/shared, index→watch), +4 B11 meaning-check (→router, →prompts; RU/HE schedulers →meaning-check), +1 B11 glossary→glossary-wikidata, +4 B10 (jobs→budget; RU scheduler→jobs/shared; HE scheduler→jobs), -5 Q12 (centcom-rss: its 4 imports + sources→centcom-rss), +1 ops (pages index→api/ops), +2 19.11 (ru scheduler→router, router→prompts), +1 Q1 (verify→script-guard), +5 H-04 (dispatch→source-controls, runner→sql/source-controls, ingestion+api→news/source-controls), +5 B3 verify (verify→glossary/semantic, semantic→glossary, analysts→verify, news-reader→semantic), +5 B4 (policy→shared; api, news-reader, stories-reader, analyst-api→policy), +8 B5 (tier→events, sla→tier/policy, he+ru schedulers→tier/sla, api→tier), +1 news-mirror→shared (HE from original), +8 B6 (eval→fixtures/router/prompts/verify/mirror, index→eval, he+ru schedulers→prompts)
+  assert.equal(audit.graph.activeImportEdges, 271); // -2 28.11 step 6 (monitor api/aviation no longer imports config/constants and schedule/sources), +1 28.11 (stories-reader → case-group), +1 23.11 (pages ops → api/data githubJson), +2 21.11 (index, ops → api/uniques), +2 21.11 (overview, ops → api/tension), +3 21.11 (index→tension/tick, tick→indicators, tick→news/tier), -4 21.11 (satellite/catalog: its imports and sources→catalog), +2 21.11 (news-mirror, analysts/translation → numbers-ru), +6 B12 (watch→jobs/verify/semantic/fact-guard/shared, index→watch), +4 B11 meaning-check (→router, →prompts; RU/HE schedulers →meaning-check), +1 B11 glossary→glossary-wikidata, +4 B10 (jobs→budget; RU scheduler→jobs/shared; HE scheduler→jobs), -5 Q12 (centcom-rss: its 4 imports + sources→centcom-rss), +1 ops (pages index→api/ops), +2 19.11 (ru scheduler→router, router→prompts), +1 Q1 (verify→script-guard), +5 H-04 (dispatch→source-controls, runner→sql/source-controls, ingestion+api→news/source-controls), +5 B3 verify (verify→glossary/semantic, semantic→glossary, analysts→verify, news-reader→semantic), +5 B4 (policy→shared; api, news-reader, stories-reader, analyst-api→policy), +8 B5 (tier→events, sla→tier/policy, he+ru schedulers→tier/sla, api→tier), +1 news-mirror→shared (HE from original), +8 B6 (eval→fixtures/router/prompts/verify/mirror, index→eval, he+ru schedulers→prompts)
   assert.deepEqual(audit.graph.unreachableModules, []);
   assert.deepEqual(audit.graph.unresolvedImports, []);
   assert.deepEqual(audit.graph.crossWorkerSourceImports, []);

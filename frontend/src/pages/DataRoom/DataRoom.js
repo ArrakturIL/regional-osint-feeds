@@ -445,7 +445,7 @@ export function DataRoomV2({
         : null,
     ),
     panelNotice('aviation', L.aviation, aviation, aviationError, aviationPending),
-    isHe ? localized(L.aviation, aviation) : h(AviationExplainedV2, { data }),
+    h(AviationExplainedV2, { data: aviation }),
     panelNotice('satellite', L.satellite, satellite, satelliteError, satellitePending),
     isHe ? localized(L.satellite, satellite) : h(SatelliteCatalog, { data }),
     h(UcdpSection, { ucdp: data?.ucdp }),

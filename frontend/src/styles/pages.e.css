@@ -828,3 +828,66 @@ html[lang='he'] .rw-page .rw-analyst-links a {
     gap: 5px;
   }
 }
+/* Aviation data: sampled counts are measurements, not aviation incident cards. */
+.rw-aviation-data .rw-av-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+}
+.rw-av-measure {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.rw-av-measure h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.rw-av-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 12px;
+  margin: 0;
+}
+.rw-av-numbers strong {
+  font-size: clamp(20px, 3vw, 29px);
+  font-variant-numeric: tabular-nums;
+}
+.rw-av-numbers span {
+  grid-row: 2;
+  font-size: 11px;
+  color: var(--muted);
+}
+.rw-av-comparison {
+  margin: 10px 0 5px;
+}
+.rw-av-spark {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  height: 40px;
+  padding: 5px 0;
+  margin: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rw-av-spark-bar {
+  flex: 1;
+  min-width: 3px;
+  background: var(--mint);
+  opacity: 0.75;
+  border-radius: 2px 2px 0 0;
+}
+.rw-av-easa-title {
+  margin: 20px 0 10px;
+  font-size: 15px;
+}
+.rw-av-easa-list {
+  display: grid;
+  gap: 8px;
+}
+@media (max-width: 450px) {
+  .rw-aviation-data .rw-av-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -61,8 +61,28 @@ test('official: the first import of a source is history; a later revision is a n
   const v = hourValues(H, data, none);
   assert.equal(v.get('israel:official_notice').value, 1);
   assert.equal(v.get('iran:official_notice').value, 0);
-  assert.deepEqual(v.get('israel:official_notice').refs, [{ source: 'fcdo', at: H - 2 * HOUR, n: 1, places: ['israel'] }]);
+  assert.deepEqual(v.get('israel:official_notice').refs, [
+    { source: 'fcdo', at: H - 2 * HOUR, n: 1, places: ['israel'] },
+  ]);
   assert.equal(v.get('iran:official_notice').refs, undefined);
+});
+
+test('official: EASA validity-index rows restate standing CZIBs and are never a new notice', () => {
+  const first = H - 30 * DAY;
+  const data = {
+    obs: {
+      easa: [
+        row(first, { title: 'Airspace of Iran' }),
+        row(H - 2 * HOUR, { title: 'Airspace of Iran', evidence: 'easa_official_index', status: 'active' }),
+        row(H - HOUR, { title: 'Airspace of Israel', evidence: 'easa_official_index', status: 'active' }),
+      ],
+    },
+    news: [],
+    firstSeen: { easa: first },
+  };
+  const v = hourValues(H, data, none);
+  assert.equal(v.get('iran:official_notice').value, 0);
+  assert.equal(v.get('israel:official_notice').value, 0);
 });
 
 test('cyber, ground and news: outage start, FIRMS by day, urgent headlines by region', () => {
