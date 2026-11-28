@@ -176,7 +176,7 @@ const COUNTRY = {
 export function tensionReasons(d, L) {
   if (d.indicator === 'official_notice' && Array.isArray(d.refs) && d.refs.length) {
     const names = L === TENSION_L.he ? COUNTRY.he : COUNTRY.ru;
-    return d.refs.map(r => {
+    return d.refs.filter(r => r.source !== 'mscio').map(r => {
       const places = (Array.isArray(r.places) ? r.places : []).map(p => names[p]).filter(Boolean);
       const when = ddmm(r.at) ? ' — ' + ddmm(r.at) : '';
       if (places.length) return (L.bodies[r.source] || r.source) + ': ' + places.join(', ') + when;
