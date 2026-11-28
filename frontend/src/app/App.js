@@ -145,6 +145,7 @@ export function App() {
   const normalizedCases = cases.value
     ? {
         stories: readyCases,
+        groupCounts: cases.value.group_counts || null,
         sourceCoverage: {
           hasKnownGaps:
             Array.isArray(overview.value?.sources) &&

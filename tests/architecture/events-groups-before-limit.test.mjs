@@ -1,0 +1,84 @@
+// 28.11 (GPT audit): «События» filtered rubrics after a global LIMIT 40, so
+// «Авиация» showed one story while two more sat at ranks 44 and 86. The reader
+// now classifies the whole 45-day window first and returns honest counts.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { readLocalizedStories } from '../../backend/editor/src/localization/stories-reader.mjs';
+import { caseGroup } from '../../backend/editor/src/localization/case-group.mjs';
+if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
+const cat = i => (i === 14 || i === 44 || i === 86 ? 'aviation_logistics' : 'security_incident');
+const rows = Array.from({ length: 89 }, (_, i) => ({
+  event_id: 'e' + i,
+  cat: cat(i),
+  category: cat(i),
+  payload: JSON.stringify({ title_ru: 'Событие ' + i, summary_ru: 'Текст', category: cat(i) }),
+  updated_at_ms: Date.now() - i * 1000,
+}));
+function env() {
+  const queries = [];
+  return {
+    queries,
+    env: {
+      CORE_DB: {
+        prepare(sql) {
+          const q = { sql, args: [] };
+          const api = {
+            bind(...a) {
+              q.args = a;
+              return api;
+            },
+            async all() {
+              queries.push(q);
+              if (/json_valid/.test(sql))
+                return { results: rows.map(r => ({ event_id: r.event_id, cat: r.cat })) };
+              const ids = new Set(q.args);
+              return { results: rows.filter(r => ids.has(r.event_id)) };
+            },
+            async first() {
+              return null;
+            },
+          };
+          return api;
+        },
+      },
+    },
+  };
+}
+
+test('every aviation story of the window reaches the page, with honest counts', async () => {
+  const f = env();
+  const body = await (await readLocalizedStories(f.env, 'ru', 40)).json();
+  const aviation = body.stories.filter(s => s.group === 'aviation').map(s => s.id);
+  assert.deepEqual(aviation, ['e14', 'e44', 'e86']);
+  assert.deepEqual({ ...body.group_counts }, { all: 89, security: 86, aviation: 3, maritime: 0, other: 0 });
+  assert.equal(body.stories[0].id, 'e0', 'newest first');
+  assert.ok(body.stories.length <= 40 + 10 * 4);
+  assert.ok(f.queries[1].args.length <= 100, 'D1 bind limit');
+});
+
+test('server and browser classify categories the same way', () => {
+  const src = readFileSync(new URL('../../frontend/src/api/normalizeCase.js', import.meta.url), 'utf8')
+    .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\n/gm, '')
+    .replace(/^export /gm, '');
+  const ctx = { UI_HE: false, safeLink: () => true, HE_CATEGORY: {}, rwSourceLabel: () => '' };
+  vm.runInNewContext(src + '\nthis.cg = caseGroup;', ctx);
+  for (const c of [
+    'aviation_logistics',
+    'protective_relocation',
+    'air_defense_modernization',
+    'regional_air_campaign',
+    'carrier_force_posture',
+    'airport_security',
+    'airspace_closure',
+    'unverified_airstrike_report',
+    'high_level_military_coordination',
+    'aviation_security',
+    'iaea_inspection',
+    '',
+  ])
+    assert.equal(ctx.cg(c), caseGroup(c), c);
+});

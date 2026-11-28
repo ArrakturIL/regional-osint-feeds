@@ -1,3 +1,4 @@
+import { CASE_GROUPS, caseGroup } from './case-group.mjs';
 import { DAY, sourceText } from './shared.mjs';
 import { respond, localized, fieldLocale } from './read-core.mjs';
 import { allowedOnPage } from './display-policy.mjs';
@@ -98,18 +99,44 @@ export function storyProvenance(data) {
   };
 }
 
+// 28.11 (GPT audit): «События» filtered rubrics in the browser after a global
+// LIMIT 40, so «Авиация» showed one story while two more sat at ranks 71–72.
+// A light pass classifies every story of the 45-day window first; the page
+// gets the newest `lim` of all plus the newest PER_GROUP of each rubric, and
+// honest per-rubric counts.
+const PER_GROUP = 10;
+const WINDOW_ROWS = 500;
 export async function readLocalizedStories(env, lang, lim) {
+  const since = Date.now() - 45 * DAY;
+  const light = await env.CORE_DB.prepare(
+    "SELECT n.event_id,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?",
+  )
+    .bind(since, WINDOW_ROWS)
+    .all();
+  const index = (light.results || []).filter(r => r && r.event_id);
+  const group_counts = { all: index.length, ...Object.fromEntries(CASE_GROUPS.map(g => [g, 0])) };
+  const picked = new Set(index.slice(0, lim).map(r => r.event_id));
+  const perGroup = Object.fromEntries(CASE_GROUPS.map(g => [g, 0]));
+  for (const r of index) {
+    const g = caseGroup(r.cat);
+    group_counts[g] += 1;
+    if (perGroup[g] < PER_GROUP) {
+      perGroup[g] += 1;
+      picked.add(r.event_id);
+    }
+  }
+  if (!picked.size)
+    return respond({ requested_language: lang, stories: [], group_counts, localized_count: 0 });
+  const ids = [...picked];
   const cols = 'SELECT n.event_id,n.category,n.payload,n.updated_at_ms';
   const joined =
     " FROM monitor_events n LEFT JOIN regional_i18n t ON t.kind='story' AND t.item_id=n.event_id AND t.language='he'";
   const ext =
     ',t.source_hash he_hash,t.title he_title,t.body he_body,t.commentary he_comment,t.quality_score he_quality';
-  const sql =
-    lang === 'he'
-      ? cols + ext + joined + ' WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?'
-      : cols + ' FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?';
+  const where = ' WHERE n.event_id IN (' + ids.map(() => '?').join(',') + ') ORDER BY n.updated_at_ms DESC';
+  const sql = lang === 'he' ? cols + ext + joined + where : cols + ' FROM monitor_events n' + where;
   const rows = await env.CORE_DB.prepare(sql)
-    .bind(Date.now() - 45 * DAY, lim)
+    .bind(...ids)
     .all();
   const stories = await Promise.all(
     (rows.results || []).map(async n => {
@@ -139,6 +166,7 @@ export async function readLocalizedStories(env, lang, lim) {
         summary: t.body,
         ...storyProvenance(data),
         category: data.category || n.category || null,
+        group: caseGroup(data.category || n.category),
         updated_at_ms: n.updated_at_ms,
         content_language: t.content_language,
       };
@@ -149,6 +177,7 @@ export async function readLocalizedStories(env, lang, lim) {
   return respond({
     requested_language: lang,
     stories: valid,
+    group_counts,
     localized_count: valid.filter(x => x.localization_complete).length,
   });
 }
