@@ -1,18 +1,18 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-11-28T16:17:26Z",
+ "generated_at": "2026-11-28T19:17:27Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
-   "checked_at": "2026-11-28T16:17:26Z",
-   "flights": 36,
+   "checked_at": "2026-11-28T19:17:27Z",
+   "flights": 46,
    "cancelled": 0,
-   "foreign": 25,
+   "foreign": 28,
    "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 76,
-   "capped": false,
-   "avg_delay": 15,
+   "delayed": 0,
+   "rows": 100,
+   "capped": true,
+   "avg_delay": 0,
    "cancelled_by": {},
    "history": [
     [
@@ -336,17 +336,24 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-11-28T19:17:27Z",
+     46,
+     0,
+     0,
+     0
     ]
    ]
   },
   "IKA": {
-   "checked_at": "2026-11-28T13:17:28Z",
-   "flights": 7,
+   "checked_at": "2026-11-28T19:17:27Z",
+   "flights": 10,
    "cancelled": 0,
    "foreign": 2,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 7,
+   "rows": 10,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
@@ -518,21 +525,29 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-11-28T19:17:27Z",
+     10,
+     0,
+     0,
+     0
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2026-11-28T13:17:28Z",
-   "flights": 29,
-   "cancelled": 1,
-   "foreign": 19,
-   "foreign_cancelled": 1,
-   "delayed": 0,
-   "rows": 59,
+   "checked_at": "2026-11-28T19:17:27Z",
+   "flights": 25,
+   "cancelled": 2,
+   "foreign": 21,
+   "foreign_cancelled": 2,
+   "delayed": 1,
+   "rows": 52,
    "capped": false,
-   "avg_delay": 0,
+   "avg_delay": 60,
    "cancelled_by": {
-    "G9": 1
+    "G9": 1,
+    "MS": 1
    },
    "history": [
     [
@@ -702,22 +717,27 @@
      1,
      1,
      0
+    ],
+    [
+     "2026-11-28T19:17:27Z",
+     25,
+     2,
+     2,
+     1
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-11-28T13:17:28Z",
-   "flights": 55,
-   "cancelled": 1,
-   "foreign": 20,
+   "checked_at": "2026-11-28T19:17:27Z",
+   "flights": 48,
+   "cancelled": 0,
+   "foreign": 17,
    "foreign_cancelled": 0,
-   "delayed": 2,
-   "rows": 97,
-   "capped": false,
-   "avg_delay": 22,
-   "cancelled_by": {
-    "RJ": 1
-   },
+   "delayed": 1,
+   "rows": 100,
+   "capped": true,
+   "avg_delay": 48,
+   "cancelled_by": {},
    "history": [
     [
      "2026-11-22T23:47:22Z",
@@ -886,6 +906,13 @@
      1,
      0,
      2
+    ],
+    [
+     "2026-11-28T19:17:27Z",
+     48,
+     0,
+     0,
+     1
     ]
    ]
   },
