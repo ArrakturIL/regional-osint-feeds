@@ -243,6 +243,16 @@ export function hourValues(h, data, tierOf) {
   }
   // Official: a new advisory or a new revision in the last 72 h. The first
   // import of each source (its first hour) is history, not news.
+  // EASA: a bulletin seen for the first time is news only if EASA revised it
+  // recently. After a collection gap (16–28.11) the RSS returned revisions
+  // from weeks ago as new rows; the validity index gives the real revision.
+  const easaRevised = new Map();
+  for (const r of data.obs.easa || []) {
+    const p = json(r.payload);
+    const at = Date.parse(p.revision_at || '');
+    if (p.evidence === 'easa_official_index' && p.url && Number.isFinite(at))
+      easaRevised.set(p.url, Math.max(at, easaRevised.get(p.url) || 0));
+  }
   const notices = Object.entries(data.obs)
     .filter(([s]) => OFFICIAL.has(s))
     .flatMap(([s, rows]) =>
@@ -251,6 +261,11 @@ export function hourValues(h, data, tierOf) {
         // EASA validity-index rows (step 6) restate standing CZIBs every week;
         // only RSS items are new bulletins.
         .filter(r => !(s === 'easa' && json(r.payload).evidence === 'easa_official_index'))
+        .filter(r => {
+          if (s !== 'easa') return true;
+          const revised = easaRevised.get(json(r.payload).url);
+          return revised === undefined || revised >= h - 3 * DAY;
+        })
         .map(r => {
           const p = json(r.payload);
           const text = [p.title, p.area, p.country].join(' ');

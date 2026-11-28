@@ -85,6 +85,41 @@ test('official: EASA validity-index rows restate standing CZIBs and are never a 
   assert.equal(v.get('israel:official_notice').value, 0);
 });
 
+test('official: an EASA bulletin first seen after a gap counts only if EASA revised it in the last 72 h', () => {
+  const first = H - 30 * DAY;
+  const url = rev => 'https://www.easa.europa.eu/domains/air-operations/czibs/' + rev;
+  const iso = ms => new Date(ms).toISOString();
+  const data = {
+    obs: {
+      easa: [
+        row(first, { title: 'Airspace of Iran' }),
+        // Backlog: revised 12 days ago, seen now.
+        row(H - HOUR, { title: 'Airspace of Jordan', url: url('czib-2026-08-r4') }),
+        row(H - HOUR, {
+          evidence: 'easa_official_index',
+          url: url('czib-2026-08-r4'),
+          revision_at: iso(H - 12 * DAY),
+        }),
+        // Fresh revision: revised yesterday.
+        row(H - HOUR, { title: 'Airspace of Lebanon', url: url('czib-2026-06-r4') }),
+        row(H - HOUR, {
+          evidence: 'easa_official_index',
+          url: url('czib-2026-06-r4'),
+          revision_at: iso(H - DAY),
+        }),
+        // No index record: previous behaviour (the RSS row is the notice).
+        row(H - HOUR, { title: 'Airspace of Yemen', url: url('czib-2017-07r21') }),
+      ],
+    },
+    news: [],
+    firstSeen: { easa: first },
+  };
+  const v = hourValues(H, data, none);
+  // Jordan (backlog) and Lebanon (fresh) both map to lebanon_syria.
+  assert.equal(v.get('lebanon_syria:official_notice').refs[0].n, 1, 'only the fresh revision');
+  assert.equal(v.get('red_sea:official_notice').value, 1);
+});
+
 test('cyber, ground and news: outage start, FIRMS by day, urgent headlines by region', () => {
   const day = new Date(H - 1).toISOString().slice(0, 10);
   const data = {
@@ -233,9 +268,7 @@ test('retired MSCIO cannot produce official warning, MARAD maritime signal remai
   const first = H - 4 * DAY;
   const data = {
     obs: {
-      mscio: [
-        row(H - HOUR, { title: 'UKMTO Gulf of Aden warning', area: 'gulf of aden' }),
-      ],
+      mscio: [row(H - HOUR, { title: 'UKMTO Gulf of Aden warning', area: 'gulf of aden' })],
       marad_official: [
         row(first, { title: 'MARAD Gulf of Aden historical import', area: 'gulf of aden' }),
         row(H - 2 * HOUR, { title: 'MARAD Gulf of Aden maritime advisory', area: 'gulf of aden' }),
@@ -246,7 +279,10 @@ test('retired MSCIO cannot produce official warning, MARAD maritime signal remai
   };
   const values = hourValues(H, data, none);
   assert.equal(values.get('red_sea:official_notice').value, 1);
-  assert.deepEqual(values.get('red_sea:official_notice').refs.map(x => x.source), ['marad_official']);
+  assert.deepEqual(
+    values.get('red_sea:official_notice').refs.map(x => x.source),
+    ['marad_official'],
+  );
   const onlyRetired = hourValues(H, { ...data, obs: { mscio: data.obs.mscio } }, none);
   assert.equal(onlyRetired.get('red_sea:official_notice').value, 0);
 });
