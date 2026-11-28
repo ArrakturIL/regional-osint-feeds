@@ -52,9 +52,16 @@ export async function localizedAnalyticsResponse(response, request, kind) {
         content_language: 'he',
         translation_status: 'localized_template',
       }));
-    data.has_publishable_content = data.signals.length > 0;
-    data.display_policy = data.signals.length ? 'show' : 'hide';
-    data.interpretation = 'דגימות ADS-B חלקיות, כולל ספירה של אפס מטוסים, אינן הוכחה למצב המרחב האווירי.';
+    if (data.military_context)
+      data.military_context = {
+        ...data.military_context,
+        note: 'רק מטוסים שסומנו כצבאיים על ידי ספק הנתונים, באזורים גאוגרפיים חופפים. זו אינה ספירה מלאה של פעילות צבאית.',
+      };
+    const sampled = (data.measurements || []).some(m => m.status === 'sampled');
+    data.has_publishable_content = sampled || data.signals.length > 0;
+    data.display_policy = data.has_publishable_content ? 'show' : 'hide';
+    data.interpretation =
+      'ספירות ADS-B הן דגימות נקודתיות מרשת מקלטים חלקית. אפס זיהויים אינו מעיד על שמיים ריקים. ההשוואה היא לחציון הדגימות בשעה דומה בשבעת הימים הקודמים.';
   }
   return satellitePublicResponse(data, 200);
 }

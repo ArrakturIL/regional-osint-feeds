@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import monitor from '../src/index.js';
+import { activeEasaSignals, aviationMeasurements } from '../src/api/aviation.js';
 
 // ARCH-06: migrate historical Worker summary/security contracts to the actual
 // production Monitor entrypoint, not the archived worker/regional-osint-monitor.js.
@@ -155,4 +156,126 @@ test('near-simultaneous disagreeing provider counts remain unverified comparison
   assert.equal(body.aviation_focus_comparison.sample_gap_minutes, 2);
   assert.equal(body.aviation_focus.find(s => s.source === 'adsb').status, 'zero_in_sample');
   assert.equal(body.aviation_focus.find(s => s.source === 'adsb_alt').status, 'aircraft_observed');
+});
+
+test('aviation baseline uses seven distinct local days, not the latest 200 raw snapshots', () => {
+  const now = Date.parse('2026-11-28T12:00:00Z');
+  const current = [{
+    area: 'persian_gulf',
+    observed_at: now - 60_000,
+    n: 8,
+    radius_nm: 195,
+  }];
+  const counts = [2, 3, 4, 4, 4, 5, 6];
+  const history = counts.map((n, i) => ({
+    area: 'persian_gulf',
+    radius_nm: 195,
+    samples: String(now - (i + 1) * 86_400_000 - 60_000) + ':' + n,
+  }));
+  history.push({
+    area: 'persian_gulf',
+    radius_nm: 100,
+    samples: String(now - 86_400_000 - 60_000) + ':1000',
+  });
+  const result = aviationMeasurements(current, history, now);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].baseline_days, 7);
+  assert.equal(result[0].usual_count, 4);
+  assert.equal(result[0].current_count, 8);
+  assert.equal(result[0].ratio_to_usual, 2);
+  assert.equal(result[0].receiver_coverage_verified, false);
+});
+
+test('aviation zero sample is not empty airspace; no norm is published with only three days', () => {
+  const now = Date.parse('2026-11-28T12:00:00Z');
+  const recent = [{ area: 'tehran', observed_at: now - 60_000, n: 0, radius_nm: 100 }];
+  const history = [1, 2, 3].map(i => ({
+    area: 'tehran',
+    radius_nm: 100,
+    samples: String(now - i * 86_400_000 - 60_000) + ':5',
+  }));
+  const [row] = aviationMeasurements(recent, history, now);
+  assert.equal(row.current_count, 0);
+  assert.equal(row.usual_count, null);
+  assert.equal(row.ratio_to_usual, null);
+  assert.equal(row.baseline_days, 3);
+});
+
+test('EASA validity requires official index and rejects expired or suspended bulletins', () => {
+  const now = Date.parse('2026-11-28T12:00:00Z');
+  const base = {
+    evidence: 'easa_official_index',
+    nid: '143861',
+    title: 'Airspace of Iran',
+    url: 'https://www.easa.europa.eu/en/domains/air-operations/czibs/czib-2026-04-r3',
+    status: 'active',
+    valid_until: '2027-01-31T23:59:59.000Z',
+  };
+  const rows = [
+    { payload: JSON.stringify(base) },
+    { payload: JSON.stringify({ ...base, nid: '143862', valid_until: '2026-11-01T23:59:59.000Z' }) },
+    { payload: JSON.stringify({ ...base, nid: '143863', status: 'suspended' }) },
+    { payload: JSON.stringify({ ...base, nid: '143864', evidence: null }) },
+  ];
+  assert.deepEqual(activeEasaSignals(rows, now, false), []);
+  assert.deepEqual(activeEasaSignals(rows, now).map(x => x.id), ['easa:143861']);
+});
+
+test('ADS-B baseline includes exactly seven prior Israel-local dates, never eighth partial UTC day', () => {
+  const now = Date.parse('2026-11-28T19:30:00Z');
+  const recent = [{ area: 'hormuz', observed_at: now - 60_000, n: 20, radius_nm: 85 }];
+  const history = Array.from({ length: 8 }, (_, i) => ({
+    area: 'hormuz',
+    radius_nm: 85,
+    observed_at: now - (i + 1) * 86400000 - 60_000,
+    n: i === 7 ? 1000 : 10,
+  }));
+  const [row] = aviationMeasurements(recent, history, now);
+  assert.equal(row.baseline_days, 7);
+  assert.equal(row.usual_count, 10);
+  assert.equal(row.ratio_to_usual, 2);
+});
+
+test('EASA collector: validity index rows carry status, validity, revision and a weekly check stamp', async () => {
+  const { airBulletins } = await import('../src/collectors/official/easa.js');
+  const rss =
+    '<rss><channel><item><title>Airspace of Syria</title><link>https://www.easa.europa.eu/en/domains/air-operations/czibs/czib-2017-01r8</link><pubDate>Tue, 12 May 2026 13:42:06 +0000</pubDate></item></channel></rss>';
+  const index = {
+    conflict_zones: [
+      {
+        Nid: '20599',
+        issued_date: '2017-03-31T00:00:00+0300',
+        valid_until_date: '31/01/2027',
+        name: 'Airspace of Syria',
+        status: 'Active',
+        country: 'Syria',
+        updated: '2026-05-12T16:42:06+03:00',
+      },
+      { Nid: '1', name: 'Airspace of Mali', status: 'Active', country: 'Mali', valid_until_date: '31/01/2027' },
+    ],
+  };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async url =>
+    String(url).includes('export-json')
+      ? new Response(JSON.stringify(index), { status: 200 })
+      : new Response(rss, { status: 200 });
+  try {
+    const slot = Date.parse('2026-11-28T12:00:00Z');
+    const { entries, missing } = await airBulletins({}, slot);
+    assert.equal(missing, undefined);
+    const row = entries.find(e => e.id === 'easa-index:20599').payload;
+    assert.equal(row.status, 'active');
+    assert.equal(row.valid_until, '2027-01-31T23:59:59.000Z');
+    assert.equal(row.revision_at, '2026-05-12T16:42:06+03:00');
+    assert.equal(row.url, 'https://www.easa.europa.eu/en/domains/air-operations/czibs/czib-2017-01r8');
+    assert.ok(!entries.some(e => e.id === 'easa-index:1'), 'outside the region');
+    const nextWeek = await airBulletins({}, slot + 7 * 86_400_000);
+    assert.notEqual(
+      JSON.stringify(nextWeek.entries.find(e => e.id === 'easa-index:20599').payload),
+      JSON.stringify(row),
+      'an unchanged bulletin is re-recorded weekly',
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

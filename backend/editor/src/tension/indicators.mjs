@@ -248,6 +248,9 @@ export function hourValues(h, data, tierOf) {
     .flatMap(([s, rows]) =>
       within(rows, h - 3 * DAY, h)
         .filter(r => r.observed_at > (data.firstSeen?.[s] || 0) + HOUR)
+        // EASA validity-index rows (step 6) restate standing CZIBs every week;
+        // only RSS items are new bulletins.
+        .filter(r => !(s === 'easa' && json(r.payload).evidence === 'easa_official_index'))
         .map(r => {
           const p = json(r.payload);
           const text = [p.title, p.area, p.country].join(' ');

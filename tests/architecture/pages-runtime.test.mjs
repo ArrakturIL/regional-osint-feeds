@@ -240,3 +240,44 @@ test('integration release branch deploys isolated Pages preview with live API sm
   const prod = workflow.slice(workflow.indexOf('  pages-production:'));
   assert.doesNotMatch(prod, /rw-architecture-preview/);
 });
+
+test('public aviation boundary forwards only bounded sampled fields, never raw Monitor payload', () => {
+  const upstream = {
+    schema_version: 2,
+    display_policy: 'show',
+    has_publishable_content: true,
+    secret: 'hidden-secret',
+    signals: [],
+    measurements: [
+      {
+        area: 'tehran',
+        source: 'adsb.lol',
+        observed_at: '2026-11-28T12:00:00.000Z',
+        current_count: 0,
+        usual_count: 5,
+        baseline_days: 7,
+        ratio_to_usual: 0,
+        radius_nm: 100,
+        status: 'sampled',
+        sampled_only: true,
+        payload: { private_aircraft_ids: ['NEVER-PUBLISH'] },
+        series_24h: [{ at: '2026-11-28T12:00:00.000Z', count: 0, raw: 'hidden' }],
+      },
+      { area: 'invalid', source: 'untrusted', status: 'sampled', current_count: 900 },
+    ],
+  };
+  const ru = publicMonitorPayload(upstream, { lang: 'ru' });
+  const he = publicMonitorPayload(upstream, { lang: 'he', localized: true });
+  for (const response of [ru, he]) {
+    assert.equal(response.display_policy, 'show');
+    assert.equal(response.measurements.length, 1);
+    assert.equal(response.measurements[0].current_count, 0);
+    assert.equal(response.measurements[0].receiver_coverage_verified, false);
+    assert.equal(response.measurements[0].series_24h[0].count, 0);
+    assert.doesNotMatch(JSON.stringify(response), /NEVER-PUBLISH|hidden-secret|private_aircraft_ids|untrusted/);
+  }
+  assert.deepEqual(he.items, []);
+  const satellite = publicMonitorPayload({ ...upstream, schema_version: 1 }, { lang: 'he' });
+  assert.deepEqual(satellite.measurements, []);
+  assert.equal(satellite.display_policy, 'hide');
+});
