@@ -174,6 +174,7 @@ test('news order and sources count regression: stable grid and isolated LTR numb
     code(source('src/components/Header/Header.js')),
     /className:"rw-site-source|className:"rw-dlg|href:"\/ops"/,
   );
+  assert.match(code(source('src/app/App.js')), /h\("a",\{href:"\/ops",className:"rw-site-footer-ops"\}/);
   const bundle = assembleStyles();
   assert.ok(bundle.includes(layout), 'news grid must be present in emitted CSS');
 });

@@ -226,3 +226,29 @@ html[lang='he'] .rw-global-header .rw-site-links a.active {
     transition: none;
   }
 }
+
+/* 28.11 (owner): page footer with the owner's /ops link — quiet but findable. */
+.rw-site-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 32px;
+  padding: 14px 0 18px;
+  border-top: 1px solid var(--rw7-line);
+  color: var(--rw7-text-3);
+  font: 500 11px var(--rw7-mono);
+  letter-spacing: 0.1em;
+}
+.rw-site-footer-ops {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rw7-text-3);
+  text-decoration: underline;
+  text-decoration-color: var(--rw7-line-strong);
+  text-underline-offset: 3px;
+}
+.rw-site-footer-ops:hover {
+  color: var(--rw7-mint);
+}

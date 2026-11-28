@@ -57,7 +57,6 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         howText: 'תמונת המצב מבוססת על מקורות גלויים. אפשר לבדוק את מגבלות הנתונים ואת שיטת העבודה.',
         method: 'נתונים ומתודולוגיה ←',
         sources: (a, n) => 'מקורות: ' + a + ' מתוך ' + n + ' פועלים',
-        ops: 'לוח בקרה',
       }
     : {
         featured: 'Главные истории',
@@ -76,7 +75,6 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
           'Текущая картина строится по открытым источникам. Полноту данных, методологию и технические ограничения можно проверить отдельно.',
         method: 'Данные и методология →',
         sources: (a, n) => 'Источники: работают ' + a + ' из ' + n,
-        ops: 'Служебный пульт',
       };
   return h(
     'div',
@@ -150,8 +148,6 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
               'p',
               { className: 'rw-home-sources' },
               h('bdi', null, labels.sources(overview.available, overview.total)),
-              ' · ',
-              h('a', { href: '/ops' }, labels.ops),
             )
           : null,
       ),
