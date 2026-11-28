@@ -1,4 +1,4 @@
-import { UI_HE, fmtTime, h, t, useState } from '../../app/runtime.js';
+import { UI_HE, h, t, useState } from '../../app/runtime.js';
 import { NewsArchive } from '../../components/NewsArchive/NewsArchive.js';
 import { OfficialGroup, fmtDay } from '../../components/Official/OfficialGroup.js';
 import { External } from '../../components/External/External.js';
@@ -111,8 +111,8 @@ export function FeedPage({ data, officialPosts }) {
           { className: 'rw-official-compact-meta' },
           label,
           ' · ',
-          x.published
-            ? L.date + ': ' + fmtDay(x.published)
+          publicationMs(x) !== null
+            ? L.date + ': ' + fmtDay(publicationMs(x))
             : active
               ? L.unknownDate
               : '',
