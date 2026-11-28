@@ -3,13 +3,50 @@ import { Card } from '../Card/Card.js';
 import { External } from '../External/External.js';
 // Official messages, one card per body (owner 21.11, variant A: in «Лента»,
 // not in «Данные»). Moved from the Data page unchanged in look.
-export function OfficialGroup({ name, items, empty }) {
+// 28.11 (GPT audit, owner): a source that stopped feeding us must not look
+// current. `stale` = { days, site?, siteName? }: when the newest item is older
+// than `days`, a plain line says since when nothing new arrived (with the year)
+// and where the body publishes now. Standing advisories (MARAD, FCDO, State)
+// carry no `stale` — an old date there is the document's, not a gap.
+const DAY = 86400000;
+export const fmtDay = x =>
+  new Intl.DateTimeFormat(UI_HE ? 'he-IL' : 'ru-RU', {
+    timeZone: 'Asia/Jerusalem',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(x)).replace(/\s*г\.$/, '');
+export function staleSince(items, days, now = Date.now()) {
+  const newest = Math.max(...(items || []).map(x => Date.parse(x.published || '') || 0), 0);
+  return newest && now - newest > days * DAY ? newest : 0;
+}
+export function OfficialGroup({ name, items, empty, stale }) {
   const isHe = UI_HE;
+  const since = stale ? staleSince(items, stale.days) : 0;
   return (
     h(
       Card,
       null,
       h('h3', null, name),
+      since
+        ? h(
+            'p',
+            { className: 'rw-official-stale', role: 'note' },
+            (isHe ? 'אין הודעות חדשות במקור שלנו מאז ' : 'Новых сообщений в нашем источнике нет с ') +
+              fmtDay(since) +
+              '.',
+            stale.site
+              ? [
+                  ' ',
+                  h(
+                    External,
+                    { key: 'site', url: stale.site },
+                    (isHe ? 'עדכני — באתר ' : 'Актуальные — на сайте ') + (stale.siteName || name) + ' ↗',
+                  ),
+                ]
+              : null,
+          )
+        : null,
       Array.isArray(items) && items.length
         ? h(
             'div',
@@ -27,7 +64,13 @@ export function OfficialGroup({ name, items, empty }) {
                 (() => {
                   const parts = [];
                   if (x.published)
-                    parts.push(h('time', { key: 't', dateTime: x.published }, fmtTime(x.published)));
+                    parts.push(
+                      h(
+                        'time',
+                        { key: 't', dateTime: x.published },
+                        Date.now() - Date.parse(x.published) > 30 * DAY ? fmtDay(x.published) : fmtTime(x.published),
+                      ),
+                    );
                   if (pending)
                     parts.push(
                       h(

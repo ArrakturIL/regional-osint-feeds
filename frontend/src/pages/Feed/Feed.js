@@ -43,6 +43,11 @@ export function FeedPage({ data, officialPosts }) {
     ['fcdo', adv.fcdo],
     ['state', adv.state],
   ];
+  // Incident-type bodies: a gap means our feed stalled, not that all is quiet.
+  const stale = {
+    ukmto: { days: 14, site: 'https://www.ukmto.org/', siteName: 'UKMTO' },
+    centcom: { days: 14 },
+  };
   const pick = v => {
     setView(v);
     history.replaceState(history.state, '', location.pathname + location.search + (v === 'official' ? '#official' : ''));
@@ -74,7 +79,7 @@ export function FeedPage({ data, officialPosts }) {
           h(
             'div',
             { className: 'data-grid-2' },
-            ...groups.map(([k, items]) => h(OfficialGroup, { key: k, name: s.groups[k], items: items || [], empty: s.empty })),
+            ...groups.map(([k, items]) => h(OfficialGroup, { key: k, name: s.groups[k], items: items || [], empty: s.empty, stale: stale[k] })),
           ),
         ),
     t('p', 'rw-fineprint', s.fine),
