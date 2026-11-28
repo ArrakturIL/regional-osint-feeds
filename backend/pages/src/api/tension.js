@@ -15,18 +15,23 @@ export async function readTension(db, now = Date.now()) {
   }
 }
 
-const publicRefs = refs =>
-  refs
-    .filter(x => x.source !== 'mscio')
-    .slice(0, 4)
-    .map(x => ({
+function publicRefs(refs) {
+  const result = [];
+  for (const x of refs) {
+    if (x.source === 'mscio') continue;
+    const entry = {
       source: String(x.source),
       at: new Date(Number(x.at)).toISOString(),
       n: Math.max(1, Number(x.n) || 1),
-      ...(Array.isArray(x.places)
-        ? { places: x.places.filter(v => typeof v === 'string').slice(0, 6) }
-        : {}),
-    }));
+    };
+    if (Array.isArray(x.places)) {
+      entry.places = x.places.filter(v => typeof v === 'string').slice(0, 6);
+    }
+    result.push(entry);
+    if (result.length === 4) break;
+  }
+  return result;
+}
 
 // Public shape: codes and numbers only (labels live in the UI, RU and HE).
 export function publicTension(index) {
