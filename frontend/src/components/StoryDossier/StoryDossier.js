@@ -16,7 +16,7 @@ export function titleDir(lang) {
 export function StoryDossier({ story, open, onToggle }) {
   const labels = UI_HE
     ? {
-        updated: 'עודכן ',
+        sourcesInline: 'מקורות: ',
         additional: 'פרטים נוספים',
         expand: 'פרטים ומקורות +',
         close: 'סגירת פרטים −',
@@ -28,7 +28,7 @@ export function StoryDossier({ story, open, onToggle }) {
         recorded: 'נרשם: ',
       }
     : {
-        updated: 'Обновлено ',
+        sourcesInline: 'Источники: ',
         additional: 'Дополнительные факты',
         expand: 'Подробности и источники +',
         close: 'Свернуть подробности −',
@@ -42,6 +42,15 @@ export function StoryDossier({ story, open, onToggle }) {
   const sources = Array.isArray(story.sources) ? story.sources : [],
     date = story.eventDate || story.event_date,
     status = sourceAttribution(story.sources || sources, UI_HE);
+  // 28.11 (GPT audit, owner 23.11): the technical record time read as freshness
+  // («Обновлено» on a three-day-old event). The event date leads when known;
+  // the record time is a small secondary line, never «Обновлено».
+  // «Подробности» opened onto nothing but links: the toggle now exists only
+  // when there is a real timeline, a stated unknown or related coverage —
+  // otherwise the sources sit inline under the summary.
+  const timeline = !UI_HE ? rwMeaningfulTimeline(story) : null,
+    unknown = rwSpecificUnknown(story),
+    hasDetail = !!(timeline || unknown || story.related?.length);
   return h(
     'article',
     { className: 'rw-dossier', id: 'case-' + story.id, tabIndex: -1 },
@@ -52,7 +61,7 @@ export function StoryDossier({ story, open, onToggle }) {
         'div',
         { className: 'rw-story-meta' },
         story.type ? t('span', null, story.type) : null,
-        t('span', null, labels.updated + fmtTime(story.observedAt)),
+        date ? t('span', null, labels.event + eventDateLabel(date, UI_HE)) : t('span', null, labels.recorded + fmtTime(story.observedAt)),
       ),
       h(
         'div',
@@ -79,51 +88,48 @@ export function StoryDossier({ story, open, onToggle }) {
             originalLanguageNote(story.content_language, UI_HE),
           )
         : null,
-      date
-        ? t(
-            'p',
-            'rw-event-meta',
-            labels.event + eventDateLabel(date, UI_HE) + ' · ' + labels.recorded + fmtTime(story.observedAt),
-          )
-        : null,
+      date ? t('p', 'rw-event-meta', labels.recorded + fmtTime(story.observedAt)) : null,
       t('p', null, story.summary || story.excerpt || ''),
       story.context
         ? t('div', 'rw-dossier-insight', t('strong', null, labels.additional), t('p', null, story.context))
         : null,
-      h(
-        'div',
-        { className: 'rw-dossier-actions' },
-        h(
-          'button',
-          {
-            type: 'button',
-            'aria-expanded': !!open,
-            'aria-controls': 'case-details-' + story.id,
-            onClick: () => onToggle(open ? null : story.id),
-          },
-          open ? labels.close : labels.expand,
-        ),
-        t(
-          'span',
-          null,
-          [sourceCount(sources.length, UI_HE), relatedCount(story.related?.length, UI_HE)]
-            .filter(Boolean)
-            .join(' · '),
-        ),
-      ),
+      hasDetail
+        ? h(
+            'div',
+            { className: 'rw-dossier-actions' },
+            h(
+              'button',
+              {
+                type: 'button',
+                'aria-expanded': !!open,
+                'aria-controls': 'case-details-' + story.id,
+                onClick: () => onToggle(open ? null : story.id),
+              },
+              open ? labels.close : labels.expand,
+            ),
+            t(
+              'span',
+              null,
+              [sourceCount(sources.length, UI_HE), relatedCount(story.related?.length, UI_HE)]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+          )
+        : h(
+            'div',
+            { className: 'rw-dossier-sources-inline' },
+            t('span', null, sourceCount(sources.length, UI_HE) || labels.none),
+            sources.length ? t('span', null, ' · ') : null,
+            ...sources.map((s, i) => h(External, { key: s.url || i, url: s.url }, s.label + ' ↗')),
+          ),
     ),
-    open
+    open && hasDetail
       ? h(
           'div',
           { className: 'rw-dossier-detail', id: 'case-details-' + story.id },
-          !UI_HE ? rwMeaningfulTimeline(story) : null,
-          rwSpecificUnknown(story)
-            ? h(
-                'div',
-                { className: 'rw-dossier-unknown' },
-                t('strong', null, labels.unclear),
-                t('p', null, rwSpecificUnknown(story)),
-              )
+          timeline,
+          unknown
+            ? h('div', { className: 'rw-dossier-unknown' }, t('strong', null, labels.unclear), t('p', null, unknown))
             : null,
           t('strong', null, labels.sources),
           sources.length
