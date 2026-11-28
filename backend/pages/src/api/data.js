@@ -113,7 +113,7 @@ function officialGroups(rows) {
   return { home: by.idf_official, marad: by.marad_official, centcom: by.centcom_dvids };
 }
 // 21.11 (owner, variant A): the advisories Monitor already collects but the
-// site never showed — UKMTO, EASA, FCDO, US State Department — for «Лента».
+// site never showed — EASA, FCDO, US State Department — for «Лента».
 // Titles stay in the original language.
 const ADVISORY_SOURCES = Object.freeze(['easa', 'fcdo', 'state_dept']);
 function advisoryGroups(rows) {
