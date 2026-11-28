@@ -63,7 +63,7 @@ function rwMarketDelta(m, he, movedOnly = false) {
     : null;
 }
 
-export function MarketSeriesCard({ series, he }) {
+export function MarketSeriesCard({ series, he, visible = 5 }) {
   const L = RW_MARKET_TEXT[he ? 'he' : 'ru'];
   const [title, original] = rwMarketTitle(series, he);
   const items = series.items;
@@ -102,7 +102,7 @@ export function MarketSeriesCard({ series, he }) {
       h(External, { url: m.url }, L.link),
     );
   }
-  const RW_MARKET_VISIBLE = 5;
+  const RW_MARKET_VISIBLE = visible;
   const row = ({ m, label }) =>
     h(
       'li',

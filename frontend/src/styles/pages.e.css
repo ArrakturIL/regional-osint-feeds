@@ -828,66 +828,71 @@ html[lang='he'] .rw-page .rw-analyst-links a {
     gap: 5px;
   }
 }
-/* Aviation data: sampled counts are measurements, not aviation incident cards. */
-.rw-aviation-data .rw-av-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
-  gap: 12px;
-}
-.rw-av-measure {
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 12px;
-}
-.rw-av-measure h3 {
-  margin: 0 0 8px;
-  font-size: 15px;
-}
-.rw-av-numbers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px 12px;
-  margin: 0;
-}
-.rw-av-numbers strong {
-  font-size: clamp(20px, 3vw, 29px);
-  font-variant-numeric: tabular-nums;
-}
-.rw-av-numbers span {
-  grid-row: 2;
-  font-size: 11px;
-  color: var(--muted);
-}
-.rw-av-comparison {
-  margin: 10px 0 5px;
-}
-.rw-av-spark {
+
+/* 29.11 (owner): /data on a phone — a sticky one-row section bar, so the reader
+   jumps instead of scrolling ten screens. */
+.rw-page .rw-data-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
-  align-items: end;
-  gap: 4px;
-  height: 40px;
-  padding: 5px 0;
-  margin: 8px 0;
-  border-bottom: 1px solid var(--line);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 0 12px;
+  padding: 8px 0;
+  background: var(--rw7-bg);
+  border-bottom: 1px solid var(--rw7-line);
 }
-.rw-av-spark-bar {
-  flex: 1;
-  min-width: 3px;
-  background: var(--mint);
-  opacity: 0.75;
-  border-radius: 2px 2px 0 0;
+.rw-page .rw-data-nav::-webkit-scrollbar {
+  display: none;
 }
-.rw-av-easa-title {
-  margin: 20px 0 10px;
-  font-size: 15px;
+.rw-page .rw-data-nav a {
+  flex: 0 0 auto;
+  min-height: 36px;
 }
-.rw-av-easa-list {
-  display: grid;
-  gap: 8px;
+#data-room :is(#index, #markets, #sky, #conflict, #diagnostics) {
+  scroll-margin-top: 64px;
 }
-@media (max-width: 450px) {
-  .rw-aviation-data .rw-av-grid {
-    grid-template-columns: 1fr;
-  }
+.rw-tension-calm {
+  margin-top: 12px;
+}
+.rw-tension-calm > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--rw7-text-2);
+}
+.rw-tension-calm[open] > summary {
+  margin-bottom: 10px;
+}
+.rw-sky-lead {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.rw-sky-list > summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--rw7-mint);
+  font: 500 13px var(--rw7-mono);
+}
+.rw-sky-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rw-sky-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rw7-line);
+}
+.rw-sky-list li span {
+  flex: 1 1 auto;
+}
+.rw-sky-list li small {
+  color: var(--rw7-text-3);
 }

@@ -301,6 +301,7 @@ const TENSION_DETAIL = {
     median: 'медиана',
     upTo: 'до',
     calm: 'Все сигналы в пределах нормы.',
+    calmList: 'Как обычно: ',
     wait: 'Индекс ещё считается.',
   },
   he: {
@@ -313,6 +314,7 @@ const TENSION_DETAIL = {
     median: 'חציון',
     upTo: 'עד',
     calm: 'כל האותות בטווח הרגיל.',
+    calmList: 'כרגיל: ',
     wait: 'המדד עדיין מחושב.',
   },
 };
@@ -331,10 +333,10 @@ export function TensionDetail({ tension }) {
     ),
     !tension
       ? t('p', 'hint', D.wait)
-      : h(
-          'div',
-          { className: 'rw-tension-detail-grid' },
-          ...tension.regions.map(r =>
+      : (() => {
+          // 29.11 (owner): /data on a phone was ten screens. Deviating regions
+          // stay open; calm ones are one line, their tables behind a tap.
+          const card = r =>
             h(
               'article',
               { key: r.id, className: 'panel rw-tension-l' + r.level },
@@ -366,9 +368,23 @@ export function TensionDetail({ tension }) {
                   )
                 : t('p', 'hint', D.calm),
               r.coverage && r.coverage.total > r.coverage.seen ? t('p', 'rw-tension-seen', L.missing(r.coverage.total - r.coverage.seen)) : null,
-            ),
-          ),
-        ),
+            );
+          const hot = tension.regions.filter(r => r.level >= 2),
+            calm = tension.regions.filter(r => r.level < 2);
+          return h(
+            'div',
+            null,
+            hot.length ? h('div', { className: 'rw-tension-detail-grid' }, ...hot.map(card)) : null,
+            calm.length
+              ? h(
+                  'details',
+                  { className: 'rw-tension-calm' },
+                  h('summary', null, t('strong', null, D.calmList), calm.map(r => L.regions[r.id] || r.id).join(', ')),
+                  h('div', { className: 'rw-tension-detail-grid' }, ...calm.map(card)),
+                )
+              : null,
+          );
+        })(),
     tension ? t('p', 'rw-tension-note', tension.calibrating ? L.note(tension.baseline_days) + ' ' + L.lead : L.lead) : null,
   );
 }
