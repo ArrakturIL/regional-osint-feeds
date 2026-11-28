@@ -699,3 +699,13 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   color: var(--rw7-text-3);
   cursor: default;
 }
+/* 28.11: a stalled official source says so in plain words above its list. */
+.rw-official-stale {
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  border-inline-start: 2px solid #f0c674;
+  background: rgba(240, 198, 116, 0.08);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e3f2e9;
+}
