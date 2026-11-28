@@ -208,3 +208,25 @@ test('regions (22.11): Israel apart from Lebanon and Syria', () => {
   assert.deepEqual(textRegions('Hezbollah fires from Lebanon'), ['lebanon_syria']);
   assert.deepEqual(textRegions('Israel strikes Hezbollah in Beirut'), ['israel', 'lebanon_syria']);
 });
+
+test('retired MSCIO cannot produce official warning, MARAD maritime signal remains', () => {
+  const first = H - 4 * DAY;
+  const data = {
+    obs: {
+      mscio: [
+        row(H - HOUR, { title: 'UKMTO Gulf of Aden warning', area: 'gulf of aden' }),
+      ],
+      marad_official: [
+        row(first, { title: 'MARAD Gulf of Aden historical import', area: 'gulf of aden' }),
+        row(H - 2 * HOUR, { title: 'MARAD Gulf of Aden maritime advisory', area: 'gulf of aden' }),
+      ],
+    },
+    news: [],
+    firstSeen: { mscio: first, marad_official: first },
+  };
+  const values = hourValues(H, data, none);
+  assert.equal(values.get('red_sea:official_notice').value, 1);
+  assert.deepEqual(values.get('red_sea:official_notice').refs.map(x => x.source), ['marad_official']);
+  const onlyRetired = hourValues(H, { ...data, obs: { mscio: data.obs.mscio } }, none);
+  assert.equal(onlyRetired.get('red_sea:official_notice').value, 0);
+});
