@@ -49,7 +49,7 @@ export function FeedPage({ data, officialPosts }) {
         fcdo: 'FCDO — המלצות נסיעה',
         state: 'משרד החוץ האמריקאי',
         archiveEmpty: 'אין פרסומים.',
-        fine: 'פרסום של גוף רשמי הוא טענת אותו גוף, ולא אימות עצמאי של אירוע.',
+        fine: 'פרסום של גוף רשמי מוצג כהודעת אותו גוף; אנו מציינים מי פרסם מה.',
       }
     : {
         kicker: 'Все публикации · по времени',
@@ -78,7 +78,7 @@ export function FeedPage({ data, officialPosts }) {
         fcdo: 'FCDO — поездки',
         state: 'Госдеп США',
         archiveEmpty: 'Публикаций нет.',
-        fine: 'Официальное сообщение — заявление ведомства, а не независимое подтверждение события.',
+        fine: 'Официальное сообщение приводим как заявление ведомства и указываем, кто что опубликовал.',
       };
   const adv = data?.advisories || {};
   const idf = officialPosts?.items || data?.home || [];
