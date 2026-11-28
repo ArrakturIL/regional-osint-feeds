@@ -250,11 +250,7 @@ export function hourValues(h, data, tierOf) {
         .filter(r => r.observed_at > (data.firstSeen?.[s] || 0) + HOUR)
         .map(r => {
           const p = json(r.payload);
-          const text = [
-            p.title,
-            p.area,
-            p.country,
-          ].join(' ');
+          const text = [p.title, p.area, p.country].join(' ');
           // Country of a travel advisory (FCDO slug, State «Iran - Level 4»).
           const raw =
             s === 'fcdo' ? p.country : s === 'state_dept' ? String(p.title || '').split(' - ')[0] : '';
