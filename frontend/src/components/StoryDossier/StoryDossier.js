@@ -1,7 +1,7 @@
 import { UI_HE, fmtTime, h, t } from '../../app/runtime.js';
 import { External } from '../External/External.js';
 import { rwMeaningfulTimeline } from '../../utils/timeline.js';
-import { rwSpecificUnknown } from '../../utils/unknowns.js';
+import { rwUnknowns } from '../../utils/unknowns.js';
 import {
   sourceAttribution,
   eventDateLabel,
@@ -17,6 +17,9 @@ export function StoryDossier({ story, open, onToggle }) {
   const labels = UI_HE
     ? {
         sourcesInline: 'מקורות: ',
+        confirmed: 'מאומת',
+        unconfirmed: 'נטען, לא מאומת',
+        changed: 'עודכן לגופו של עניין: ',
         additional: 'פרטים נוספים',
         expand: 'פרטים ומקורות +',
         close: 'סגירת פרטים −',
@@ -29,6 +32,9 @@ export function StoryDossier({ story, open, onToggle }) {
       }
     : {
         sourcesInline: 'Источники: ',
+        confirmed: 'Подтверждено',
+        unconfirmed: 'Заявлено, но не подтверждено',
+        changed: 'Изменилось по существу: ',
         additional: 'Дополнительные факты',
         expand: 'Подробности и источники +',
         close: 'Свернуть подробности −',
@@ -48,9 +54,16 @@ export function StoryDossier({ story, open, onToggle }) {
   // «Подробности» opened onto nothing but links: the toggle now exists only
   // when there is a real timeline, a stated unknown or related coverage —
   // otherwise the sources sit inline under the summary.
-  const timeline = !UI_HE ? rwMeaningfulTimeline(story) : null,
-    unknown = rwSpecificUnknown(story),
-    hasDetail = !!(timeline || unknown || story.related?.length);
+  // 28.11 (variant Б): confirmed / claimed / unknown lists from the monitor.
+  const timeline = rwMeaningfulTimeline(story),
+    unknowns = rwUnknowns(story),
+    confirmed = Array.isArray(story.confirmed) ? story.confirmed : [],
+    unconfirmed = Array.isArray(story.unconfirmed) ? story.unconfirmed : [],
+    hasDetail = !!(timeline || unknowns.length || confirmed.length || unconfirmed.length || story.related?.length);
+  const list = (cls, head, items) =>
+    items.length
+      ? h('div', { className: cls }, t('strong', null, head), h('ul', null, ...items.map((x, i) => h('li', { key: i }, x))))
+      : null;
   return h(
     'article',
     { className: 'rw-dossier', id: 'case-' + story.id, tabIndex: -1 },
@@ -88,7 +101,11 @@ export function StoryDossier({ story, open, onToggle }) {
             originalLanguageNote(story.content_language, UI_HE),
           )
         : null,
-      date ? t('p', 'rw-event-meta', labels.recorded + fmtTime(story.observedAt)) : null,
+      story.last_material_change_at
+        ? t('p', 'rw-event-meta', labels.changed + fmtTime(story.last_material_change_at))
+        : date
+          ? t('p', 'rw-event-meta', labels.recorded + fmtTime(story.observedAt))
+          : null,
       t('p', null, story.summary || story.excerpt || ''),
       story.context
         ? t('div', 'rw-dossier-insight', t('strong', null, labels.additional), t('p', null, story.context))
@@ -128,9 +145,9 @@ export function StoryDossier({ story, open, onToggle }) {
           'div',
           { className: 'rw-dossier-detail', id: 'case-details-' + story.id },
           timeline,
-          unknown
-            ? h('div', { className: 'rw-dossier-unknown' }, t('strong', null, labels.unclear), t('p', null, unknown))
-            : null,
+          list('rw-dossier-confirmed', labels.confirmed, confirmed),
+          list('rw-dossier-claimed', labels.unconfirmed, unconfirmed),
+          list('rw-dossier-unknown', labels.unclear, unknowns),
           t('strong', null, labels.sources),
           sources.length
             ? h(

@@ -79,7 +79,7 @@ export function App() {
                   : 'home'
           ][0]
         : route === '/events'
-          ? 'События и контекст'
+          ? 'Истории: хронология и источники'
           : route === '/feed'
             ? 'Лента публикаций'
             : route === '/data'

@@ -49,7 +49,7 @@ const dossierSrc = readFileSync(
 )
   .replace(/^import\s[^;]*?from\s*['"][^'"]+['"];?\n/gm, '')
   .replace(/^export /gm, '');
-function renderDossier(story, he) {
+function renderDossier(story, he, open = false) {
   const h = (type, props, ...children) => ({ type, props, children: children.flat() });
   const ctx = {
     UI_HE: he,
@@ -58,14 +58,14 @@ function renderDossier(story, he) {
     fmtTime: () => '18.11 20:00',
     External: () => null,
     rwMeaningfulTimeline: () => null,
-    rwSpecificUnknown: () => '',
+    rwUnknowns: s => (Array.isArray(s.unknowns) ? s.unknowns : []),
     ...meta,
     String,
     Array,
   };
   vm.runInNewContext(dossierSrc + '\nthis.StoryDossier = StoryDossier;', ctx);
   const text = n => (typeof n === 'string' ? n : !n ? '' : (n.children || []).map(text).join(' '));
-  return text(ctx.StoryDossier({ story, open: false, onToggle() {} }));
+  return text(ctx.StoryDossier({ story, open, onToggle() {} }));
 }
 test('StoryDossier on live-shaped data: inflected counters, no "0 related", formatted range date', () => {
   const story = {
@@ -182,4 +182,30 @@ test('dossier leads with the event date and shows sources inline when there is n
   assert.doesNotMatch(noDate, /Обновлено|Событие:/);
   const he = renderDossier(story, true);
   assert.doesNotMatch(he, /עודכן|פרטים ומקורות/);
+});
+
+// 28.11 (variant Б): a structured story opens onto its timeline, confirmed,
+// claimed and unknown parts; the substantive change time replaces the record time.
+test('a structured story shows confirmed, claimed and unknown parts behind «Подробности»', () => {
+  const story = {
+    id: 's3',
+    title: 'T',
+    summary: 'S',
+    observedAt: '2026-11-28T10:00:00Z',
+    eventDate: '2026-11-28',
+    sources: [{ url: 'https://x', label: 'Reuters' }],
+    related: [],
+    confirmed: ['Удар нанесён утром'],
+    unconfirmed: ['ХАМАС: погибли мирные жители'],
+    unknowns: ['Число пострадавших'],
+    last_material_change_at: '2026-11-28T12:00:00Z',
+  };
+  const closed = renderDossier(story, false);
+  assert.match(closed, /Подробности и источники/);
+  assert.match(closed, /Изменилось по существу: /);
+  assert.doesNotMatch(closed, /В журнале/);
+  const open = renderDossier(story, false, true);
+  assert.match(open, /Подтверждено\s+Удар нанесён утром/);
+  assert.match(open, /Заявлено, но не подтверждено\s+ХАМАС: погибли мирные жители/);
+  assert.match(open, /Что остаётся неясным\s+Число пострадавших/);
 });
