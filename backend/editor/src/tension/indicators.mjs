@@ -121,7 +121,7 @@ const IODA_COUNTRY = {
   KW: 'gulf',
   OM: 'gulf',
 };
-const OFFICIAL = new Set(['easa', 'marad_official', 'mscio', 'fcdo', 'state_dept']);
+const OFFICIAL = new Set(['easa', 'marad_official', 'fcdo', 'state_dept']);
 
 /**
  * Values for the hour ending at `h` (exclusive), per region and indicator.
@@ -254,7 +254,6 @@ export function hourValues(h, data, tierOf) {
             p.title,
             p.area,
             p.country,
-            s === 'mscio' ? 'gulf of aden red sea persian gulf' : '',
           ].join(' ');
           // Country of a travel advisory (FCDO slug, State «Iran - Level 4»).
           const raw =
