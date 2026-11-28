@@ -78,27 +78,6 @@
   font-size: 16px;
   font-weight: 500;
 }
-.rw-home-top-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  color: var(--rw7-text-3);
-  font: 500 12px/1.6 var(--rw7-mono);
-}
-.rw-home-top-status a {
-  color: var(--rw7-text-2);
-  text-decoration: none;
-}
-.rw-home-top-status a.rw-home-top-hot {
-  color: var(--rw7-important);
-}
-.rw-home-top-status a.rw-home-top-hot::before {
-  content: '● ';
-}
-.rw-home-top-status a.rw-home-top-hot strong {
-  font-weight: 600;
-}
 @media (max-width: 640px) {
   .rw-home-top {
     --rw7-gutter: 15px;
