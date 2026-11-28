@@ -35,7 +35,7 @@ export function publicTension(index) {
         ...(f.rule !== undefined ? { rule: f.rule } : { p95: f.p95, median: f.median }),
         ...(Array.isArray(f.refs)
           ? {
-              refs: f.refs.slice(0, 4).map(x => ({
+              refs: f.refs.filter(x => x.source !== 'mscio').slice(0, 4).map(x => ({
                 source: String(x.source),
                 at: new Date(Number(x.at)).toISOString(),
                 n: Math.max(1, Number(x.n) || 1),
