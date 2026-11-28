@@ -15,6 +15,19 @@ export async function readTension(db, now = Date.now()) {
   }
 }
 
+const publicRefs = refs =>
+  refs
+    .filter(x => x.source !== 'mscio')
+    .slice(0, 4)
+    .map(x => ({
+      source: String(x.source),
+      at: new Date(Number(x.at)).toISOString(),
+      n: Math.max(1, Number(x.n) || 1),
+      ...(Array.isArray(x.places)
+        ? { places: x.places.filter(v => typeof v === 'string').slice(0, 6) }
+        : {}),
+    }));
+
 // Public shape: codes and numbers only (labels live in the UI, RU and HE).
 export function publicTension(index) {
   if (!index || !Array.isArray(index.regions)) return null;
@@ -33,19 +46,8 @@ export function publicTension(index) {
         indicator: f.indicator,
         value: f.value,
         ...(f.rule !== undefined ? { rule: f.rule } : { p95: f.p95, median: f.median }),
-        ...(Array.isArray(f.refs)
-          ? {
-              refs: f.refs
-                .filter(x => x.source !== 'mscio')
-                .slice(0, 4)
-                .map(x => ({
-                source: String(x.source),
-                at: new Date(Number(x.at)).toISOString(),
-                n: Math.max(1, Number(x.n) || 1),
-                  ...(Array.isArray(x.places)
-                    ? { places: x.places.filter(v => typeof v === 'string').slice(0, 6) }
-                    : {}),
-                })),
+        ...(Array.isArray(f.refs) ? { refs: publicRefs(f.refs) } : {}),
+      })),
             }
           : {}),
       })),
