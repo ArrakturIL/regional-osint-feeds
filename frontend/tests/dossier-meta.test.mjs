@@ -150,13 +150,36 @@ test('19.11: the dossier badge says who says it, not what was not checked', asyn
     readdirSync(d).flatMap(f =>
       statSync(d + '/' + f).isDirectory() ? (f === 'legacy' ? [] : walk(d + '/' + f)) : [d + '/' + f],
     );
+  // unknowns.js filters such placeholders out
   for (const f of walk(new URL('../src', import.meta.url).pathname).filter(
     f => f.endsWith('.js') && !f.endsWith('/utils/unknowns.js'),
   ))
-    // unknowns.js filters such placeholders out
     assert.doesNotMatch(
       readFileSync(f, 'utf8'),
       /без независимого подтверждения|не независимое подтверждение|Статус подтверждения|не подтверждает (?:событие|факт)|ללא אימות עצמאי|אינו אימות עצמאי/,
       f,
     );
+});
+
+// 28.11 (GPT audit, owner 23.11): event date leads; no «Обновлено»; no empty toggle.
+test('dossier leads with the event date and shows sources inline when there is nothing to expand', () => {
+  const story = {
+    id: 's2',
+    title: 'T',
+    summary: 'S',
+    observedAt: '2026-11-23T02:33:00Z',
+    sources: [{ url: 'https://x', label: 'ToI' }],
+    related: [],
+    eventDate: '2026-11-20',
+  };
+  const ru = renderDossier(story, false);
+  assert.match(ru, /^\s*Событие: /);
+  assert.match(ru, /В журнале: /);
+  assert.doesNotMatch(ru, /Обновлено|Подробности и источники/);
+  assert.match(ru, /1 первоисточник/);
+  const noDate = renderDossier({ ...story, eventDate: null }, false);
+  assert.match(noDate, /В журнале: /);
+  assert.doesNotMatch(noDate, /Обновлено|Событие:/);
+  const he = renderDossier(story, true);
+  assert.doesNotMatch(he, /עודכן|פרטים ומקורות/);
 });
