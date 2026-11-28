@@ -23,12 +23,11 @@ const SOURCES = Object.freeze({
   gdelt_context: DAY,
   easa: 3 * DAY,
   marad_official: 3 * DAY,
-  mscio: 3 * DAY,
   fcdo: 3 * DAY,
   state_dept: 3 * DAY,
 });
 const OFFICIAL_SQL =
-  "SELECT source,min(observed_at) t FROM observations WHERE source IN ('easa','marad_official','mscio','fcdo','state_dept') GROUP BY source";
+  "SELECT source,min(observed_at) t FROM observations WHERE source IN ('easa','marad_official','fcdo','state_dept') GROUP BY source";
 
 export const ensureTension = db =>
   db
