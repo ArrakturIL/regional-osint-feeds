@@ -14,14 +14,6 @@ export function rwSourceLabel(item, i) {
       h = u.hostname.toLowerCase().replace(/^www\./, '');
     if (h === 'reuters.com' || h.endsWith('.reuters.com'))
       return UI_HE ? 'Reuters · דיווח' : 'Reuters · публикация';
-    if (h === 'ukmto.org' || h.endsWith('.ukmto.org'))
-      return /\/(?:advisories|notices)\/?$/i.test(u.pathname)
-        ? UI_HE
-          ? 'UKMTO · רשימת הודעות'
-          : 'UKMTO · список предупреждений'
-        : UI_HE
-          ? 'UKMTO · הודעה'
-          : 'UKMTO · уведомление';
     if (h === 'justice.gov' || h.endsWith('.justice.gov'))
       return UI_HE ? 'משרד המשפטים האמריקאי · מסמך' : 'Минюст США · документ';
     if (h === 'apnews.com' || h.endsWith('.apnews.com')) return UI_HE ? 'AP · דיווח' : 'AP · публикация';
