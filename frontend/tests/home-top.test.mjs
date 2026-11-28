@@ -36,6 +36,10 @@ const render = (he, tension) => {
     t: (tag, cls, ...c) => h(tag, { className: cls }, ...c),
     fmtTime: () => '16:00',
     TENSION_L,
+    tensionReason: d =>
+      d.indicator === 'sar_dark_vessels'
+        ? 'Судов с выключенным маячком — в 1,5 раза больше, чем неделю назад'
+        : d.indicator,
     RW_MAP_W: 600,
     RW_MAP_H: 390,
     RW_MAP_LAND,
@@ -47,7 +51,11 @@ const render = (he, tension) => {
   vm.runInNewContext(src + '\nthis.out = HomeTop({ tension: this.__t });', ctx);
   return ctx.out;
 };
-const region = (id, level) => ({ id, level });
+const region = (id, level) => ({
+  id,
+  level,
+  details: level > 1 ? [{ indicator: 'sar_dark_vessels', value: 1.5, rule: 1.3 }] : [],
+});
 const ids = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq'];
 
 test('one line says who we are, in both languages', () => {
@@ -55,15 +63,14 @@ test('one line says who we are, in both languages', () => {
   assert.match(text(render(true, null)), /ישראל והמזרח התיכון\.אירועים וניתוחים\./);
 });
 
-test('a deviating region lights its point and is named; calm says so', () => {
+test('a deviating region lights its point; the top carries no text line about it', () => {
   const hot = render(false, { as_of: 'x', regions: ids.map(id => region(id, id === 'gulf' ? 2 : 1)) });
   const lit = all(hot, n => /rw-home-map-point--hot/.test(n.props?.className || ''));
   assert.equal(lit.length, 1);
-  assert.match(text(hot), /Залив — выше нормы/);
+  assert.doesNotMatch(text(hot), /Необычная активность|Залив|данные на/);
   const calm = render(false, { as_of: 'x', regions: ids.map(id => region(id, 1)) });
   assert.equal(all(calm, n => /--hot/.test(n.props?.className || '')).length, 0);
-  assert.match(text(calm), /Во всех шести регионах — как обычно/);
-  assert.match(text(render(true, { regions: ids.map(id => region(id, 1)) })), /בכל ששת האזורים — כרגיל/);
+  assert.doesNotMatch(text(calm), /как обычно/);
 });
 
 test("the map carries all six regions and Israel's outline", () => {
@@ -72,9 +79,4 @@ test("the map carries all six regions and Israel's outline", () => {
   for (const [x, y] of Object.values(RW_MAP_REGIONS)) assert.ok(x > 0 && x < 600 && y > 0 && y < 390);
   const out = render(false, null);
   assert.equal(all(out, n => n.tag === 'circle').length, 12);
-  assert.equal(
-    all(out, n => /rw-home-top-status/.test(n.props?.className || '')).length,
-    0,
-    'no data, no status line',
-  );
 });

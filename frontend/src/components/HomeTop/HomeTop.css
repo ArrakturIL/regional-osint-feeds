@@ -78,46 +78,41 @@
   font-size: 16px;
   font-weight: 500;
 }
-.rw-home-top-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  color: var(--rw7-text-3);
-  font: 500 12px/1.6 var(--rw7-mono);
-}
-.rw-home-top-status a {
-  color: var(--rw7-text-2);
-  text-decoration: none;
-}
-.rw-home-top-status a.rw-home-top-hot {
-  color: var(--rw7-important);
-}
-.rw-home-top-status a.rw-home-top-hot::before {
-  content: '● ';
-}
 @media (max-width: 640px) {
   .rw-home-top {
     --rw7-gutter: 15px;
   }
 }
+/* Desktop (owner 28.11: the slice crop looked out of proportion): the map
+   keeps its own 600:390 proportions on the inline end and sets the height of
+   the block; its inner edge fades into the page; text sits on the start side. */
 @media (min-width: 900px) {
   .rw-home-top {
-    min-height: 360px;
+    min-height: 0;
     margin-inline: 0;
+    display: flex;
+    justify-content: flex-end;
   }
   .rw-home-map {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-    width: 64%;
+    position: relative;
+    inset: auto;
+    width: min(62%, 720px);
+    height: auto;
+    aspect-ratio: 600 / 390;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%);
+    mask-image: linear-gradient(to right, transparent 0, #000 22%);
   }
   .rw-home-top-text {
-    inset-inline-end: 40%;
-    bottom: 24px;
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+    bottom: 50%;
+    transform: translateY(50%);
+    max-width: 46%;
+    padding: 0;
     background: none;
   }
   .rw-home-top h1 {
-    font-size: 34px;
+    font-size: 36px;
   }
   .rw-home-top h1 span {
     font-size: 20px;
@@ -126,5 +121,11 @@
 @media (prefers-reduced-motion: reduce) {
   .rw-home-map-point--hot .rw-home-map-ring {
     animation: none;
+  }
+}
+@media (min-width: 900px) {
+  html[dir='rtl'] .rw-home-map {
+    -webkit-mask-image: linear-gradient(to left, transparent 0, #000 22%);
+    mask-image: linear-gradient(to left, transparent 0, #000 22%);
   }
 }

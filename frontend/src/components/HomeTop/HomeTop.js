@@ -1,5 +1,4 @@
-import { UI_HE, fmtTime, h, t } from '../../app/runtime.js';
-import { TENSION_L } from '../Tension/Tension.js';
+import { UI_HE, h } from '../../app/runtime.js';
 import { RW_MAP_H, RW_MAP_ISRAEL, RW_MAP_LAND, RW_MAP_REGIONS, RW_MAP_W } from './regionMapData.js';
 // Home top (owner 27–28.11, redesign step 2): who we are in one line over a
 // map of the region (variant Б: coastlines and Israel's outline — Golan, Judea
@@ -11,35 +10,22 @@ export const HOMETOP_TEXT = {
   ru: {
     title: 'Израиль и Ближний Восток.',
     sub: 'События и аналитика.',
-    calm: 'Во всех шести регионах — как обычно',
-    above: 'выше нормы',
-    asOf: 'данные на ',
   },
   he: {
     title: 'ישראל והמזרח התיכון.',
     sub: 'אירועים וניתוחים.',
-    calm: 'בכל ששת האזורים — כרגיל',
-    above: 'מעל הרגיל',
-    asOf: 'נתונים נכון ל־',
   },
 };
+// 28.11 (owner): the top is only the title over the map. A text line about
+// the lit regions repeated the «Необычная активность» block right below it.
 // Regions whose level is above «as usual» (1), in the map's fixed order.
 export function homeTopHot(tension) {
   const regions = Array.isArray(tension?.regions) ? tension.regions : [];
   return regions.filter(r => r && RW_MAP_REGIONS[r.id] && Number(r.level) >= 2).map(r => r.id);
 }
 export function HomeTop({ tension, go }) {
-  const he = UI_HE,
-    L = HOMETOP_TEXT[he ? 'he' : 'ru'],
-    names = TENSION_L[he ? 'he' : 'ru'].short;
+  const L = HOMETOP_TEXT[UI_HE ? 'he' : 'ru'];
   const hot = homeTopHot(tension);
-  const hasData = Array.isArray(tension?.regions) && tension.regions.length > 0;
-  const toTension = e => {
-    const el = document.getElementById('rw-tension-head');
-    if (!el) return;
-    e.preventDefault();
-    el.scrollIntoView({ block: 'start', behavior: 'auto' });
-  };
   return h(
     'section',
     { className: 'rw-home-top', 'aria-labelledby': 'rw-home-top-title' },
@@ -68,20 +54,6 @@ export function HomeTop({ tension, go }) {
       'div',
       { className: 'rw-home-top-text' },
       h('h1', { id: 'rw-home-top-title' }, L.title, h('span', null, L.sub)),
-      hasData
-        ? h(
-            'p',
-            { className: 'rw-home-top-status' },
-            hot.length
-              ? h(
-                  'a',
-                  { href: '#rw-tension-head', className: 'rw-home-top-hot', onClick: toTension },
-                  hot.map(id => names[id] || id).join(', ') + ' — ' + L.above,
-                )
-              : h('a', { href: '#rw-tension-head', onClick: toTension }, L.calm),
-            tension.as_of ? t('span', 'rw-home-top-asof', L.asOf + fmtTime(tension.as_of)) : null,
-          )
-        : null,
     ),
   );
 }
