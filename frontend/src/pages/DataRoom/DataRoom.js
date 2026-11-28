@@ -16,7 +16,7 @@ import { ruPlural } from '../../utils/ruPlural.js';
 // picture. Collapsed by default with a warning: the content is casualty counts.
 const UCDP_L = UI_HE
   ? {
-      nav: 'אלימות מאורגנת',
+      nav: 'אלימות',
       title: 'אלימות מאורגנת: אירועים והרוגים',
       sub: 'נתוני UCDP (אוניברסיטת אופסלה) בפיגור של כחודש. זה רקע, לא התמונה הנוכחית.',
       open: 'להצגת הנתונים',
@@ -42,7 +42,7 @@ const UCDP_L = UI_HE
       release: 'גרסה ',
     }
   : {
-      nav: 'Вооружённое насилие',
+      nav: 'Насилие',
       title: 'Вооружённое насилие: события и погибшие',
       sub: 'Данные UCDP (Уппсальский университет) с отставанием около месяца. Это фон, а не текущая обстановка.',
       open: 'Показать данные',
@@ -216,11 +216,12 @@ export function DataRoomV2({
         title: 'נתונים',
         accent: 'ומקורות',
         intro:
-          'מדידות בלבד: פעילות חריגה לפי אזורים ואותות, ציפיות השוק, תעופה ולוויינים, ומגבלות הניטור. הודעות רשמיות — בעמוד העדכונים.',
+          'מדידות: פעילות חריגה, ציפיות השוק, אזהרות לתעופה ואלימות לפי אזורים. הודעות רשמיות — בעמוד העדכונים.',
         nav: 'חלקי הנתונים',
-        index: 'פעילות חריגה',
-        markets: 'ציפיות השוק',
-        diagnostics: 'שיטת העבודה',
+        index: 'פעילות',
+        markets: 'שווקים',
+        sky: 'שמיים',
+        diagnostics: 'שיטה',
         marketsTitle: 'Polymarket: ציפיות המשתתפים',
         marketSub:
           'האחוזים הם מחיר חוזה ה״כן״ ב־Polymarket: כך משתתפי השוק מעריכים את הסיכוי. זו אינה תחזית של המערכת ואינה אישור שהאירוע יתרחש.',
@@ -254,11 +255,12 @@ export function DataRoomV2({
         kicker: 'ИССЛЕДОВАТЕЛЬСКИЙ УРОВЕНЬ / ОТКРЫТЫЕ ДАННЫЕ',
         title: 'Данные',
         accent: 'и источники',
-        intro: 'Только измерения: необычная активность по регионам и сигналам, ожидания рынка, авиация и спутники, ограничения мониторинга. Официальные сообщения — в «Ленте».',
+        intro: 'Измерения: необычная активность, ожидания рынка, предупреждения для авиации, насилие по регионам. Официальные сообщения — в «Ленте».',
         nav: 'Разделы данных',
-        index: 'Необычная активность',
-        markets: 'Ожидания рынка',
-        diagnostics: 'Методология',
+        index: 'Активность',
+        markets: 'Рынки',
+        sky: 'Небо',
+        diagnostics: 'Методика',
         marketsTitle: 'Polymarket: ожидания участников рынка',
         marketSub:
           'Проценты — цена контракта «Да» на Polymarket: так участники рынка оценивают шансы. Это не прогноз редакции и не подтверждение события.',
@@ -293,7 +295,7 @@ export function DataRoomV2({
       .filter(x => filter === 'all' || classifyMarket(x.question) === filter)
       .sort((a, b) => (b.volume || 0) - (a.volume || 0)),
     marketCards = rwMarketSeries(markets),
-    selected = showAll ? marketCards : marketCards.slice(0, 6);
+    selected = showAll ? marketCards : marketCards.slice(0, 3);
   const allSources = Array.isArray(data?.sources) ? data.sources : [],
     issues = allSources.filter(x => x.state === 'error' || x.state === 'partial');
   const heReady = v => {
@@ -383,6 +385,7 @@ export function DataRoomV2({
       ...[
         ['#index', L.index],
         ['#markets', L.markets],
+        ...(aviation && aviation.display_policy !== 'hide' ? [['#sky', L.sky]] : []),
         ...(data?.ucdp ? [['#conflict', UCDP_L.nav]] : []),
         ['#diagnostics', L.diagnostics],
       ].map(([href, label]) => h('a', { href, key: href }, label)),
@@ -433,14 +436,14 @@ export function DataRoomV2({
         ? h(
             'div',
             { className: 'data-grid' },
-            ...selected.map(series => h(MarketSeriesCard, { key: series.key, series, he: isHe })),
+            ...selected.map(series => h(MarketSeriesCard, { key: series.key, series, he: isHe, visible: 3 })),
           )
         : t('p', 'hint', L.noMarket),
-      marketCards.length > 6
+      marketCards.length > 3
         ? h(
             'button',
             { type: 'button', className: 'more', onClick: () => setShowAll(!showAll) },
-            showAll ? L.less : L.more + ' (' + (marketCards.length - 6) + ')',
+            showAll ? L.less : L.more + ' (' + (marketCards.length - 3) + ')',
           )
         : null,
     ),
