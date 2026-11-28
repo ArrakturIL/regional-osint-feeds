@@ -1,5 +1,4 @@
 export const EASA = 'https://www.easa.europa.eu/en/taxonomy/term/2518/all/feed.xml';
-export const MSCIO = 'https://mscio.eu/folder/documents/UKMTO%20Advisories/';
 export const IODA = 'https://api.ioda.inetintel.cc.gatech.edu/v2/outages/events';
 export const AIS = 'wss://stream.aisstream.io/v0/stream';
 export const HOUR = 3_600_000;

@@ -265,16 +265,12 @@ test('21.11: ?lang=he drops the Russian market caveat and Russian source labels'
   );
 });
 
-test('21.11: advisories for «Лента» — UKMTO title and date from the file name, FCDO change note, newest first', () => {
+test('official advisories exclude retired UKMTO records and keep FCDO updates', () => {
   const at = Date.parse('2026-11-21T10:00:00Z');
   const r = (source, payload) => ({ source, observed_at: at, payload: JSON.stringify(payload) });
   const d = assembleData({
     advisoryRows: [
-      r('mscio', {
-        url: 'https://mscio.eu/media/documents/20250611-UKMTO_MSCIO_JMIC_ADVISORY_INCIDENT__021-251.pdf',
-      }),
-      r('mscio', { url: 'https://mscio.eu/media/documents/20260909-UKMTO_ADVISORY_129-26_fAkhO2Z.pdf' }),
-      r('mscio', { url: 'https://mscio.eu/media/documents/20250704-UKMTO_ADVISORY_INCIDENT_025-25.pdf' }),
+      r('mscio', { url: 'https://mscio.eu/media/documents/20260909-UKMTO_ADVISORY_129-26.pdf' }),
       r('fcdo', {
         url: 'https://www.gov.uk/foreign-travel-advice/iran',
         title: 'Iran travel advice',
@@ -284,27 +280,9 @@ test('21.11: advisories for «Лента» — UKMTO title and date from the fil
       r('easa', { url: 'http://insecure.example/czib', title: 'Airspace of Iran' }),
     ],
   });
-  assert.deepEqual(d.advisories.ukmto[0].title, 'UKMTO Advisory 129/26');
-  assert.equal(
-    d.advisories.ukmto[0].published,
-    '2026-09-09T00:00:00.000Z',
-    'newest file first, whatever the batch order',
-  );
-  assert.deepEqual(
-    d.advisories.ukmto.map(x => x.title),
-    ['UKMTO Advisory 129/26', 'UKMTO Advisory 025/25', 'UKMTO Advisory 021/25'],
-  );
+  assert.equal(Object.hasOwn(d.advisories, 'ukmto'), false);
   assert.equal(d.advisories.fcdo[0].description, 'Updated information about regional tensions');
   assert.equal(d.advisories.easa.length, 0, 'only https links');
-  const many = assembleData({
-    advisoryRows: Array.from({ length: 7 }, (_, i) =>
-      r('mscio', {
-        url: 'https://mscio.eu/media/documents/2026090' + (i + 1) + '-UKMTO_ADVISORY_10' + i + '-26.pdf',
-      }),
-    ),
-  });
-  assert.equal(many.advisories.ukmto.length, 3, 'three per body');
-  assert.equal(many.advisories.ukmto[0].title, 'UKMTO Advisory 106/26');
   const easa = assembleData({
     advisoryRows: [
       r('easa', {

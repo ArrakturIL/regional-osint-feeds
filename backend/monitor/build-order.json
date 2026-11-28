@@ -14,7 +14,6 @@
     "collectors/aviation/alternatives.js",
     "collectors/aviation/airbridge.js",
     "collectors/official/easa.js",
-    "collectors/maritime/mscio.js",
     "collectors/network/ioda.js",
     "collectors/satellite/firms.js",
     "collectors/maritime/ais.js",

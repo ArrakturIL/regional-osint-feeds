@@ -15,6 +15,24 @@ export async function readTension(db, now = Date.now()) {
   }
 }
 
+function publicRefs(refs) {
+  const result = [];
+  for (const x of refs) {
+    if (x.source === 'mscio') continue;
+    const entry = {
+      source: String(x.source),
+      at: new Date(Number(x.at)).toISOString(),
+      n: Math.max(1, Number(x.n) || 1),
+    };
+    if (Array.isArray(x.places)) {
+      entry.places = x.places.filter(v => typeof v === 'string').slice(0, 6);
+    }
+    result.push(entry);
+    if (result.length === 4) break;
+  }
+  return result;
+}
+
 // Public shape: codes and numbers only (labels live in the UI, RU and HE).
 export function publicTension(index) {
   if (!index || !Array.isArray(index.regions)) return null;
@@ -33,18 +51,7 @@ export function publicTension(index) {
         indicator: f.indicator,
         value: f.value,
         ...(f.rule !== undefined ? { rule: f.rule } : { p95: f.p95, median: f.median }),
-        ...(Array.isArray(f.refs)
-          ? {
-              refs: f.refs.slice(0, 4).map(x => ({
-                source: String(x.source),
-                at: new Date(Number(x.at)).toISOString(),
-                n: Math.max(1, Number(x.n) || 1),
-                ...(Array.isArray(x.places)
-                  ? { places: x.places.filter(v => typeof v === 'string').slice(0, 6) }
-                  : {}),
-              })),
-            }
-          : {}),
+        ...(Array.isArray(f.refs) ? { refs: publicRefs(f.refs) } : {}),
       })),
       coverage: r.coverage,
     })),

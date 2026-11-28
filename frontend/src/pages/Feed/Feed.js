@@ -1,13 +1,27 @@
 import { UI_HE, h, t, useState } from '../../app/runtime.js';
 import { NewsArchive } from '../../components/NewsArchive/NewsArchive.js';
-import { OfficialGroup } from '../../components/Official/OfficialGroup.js';
+import { OfficialGroup, fmtDay } from '../../components/Official/OfficialGroup.js';
+import { External } from '../../components/External/External.js';
 import { Intro } from '../../components/PageIntro/Intro.js';
-// «Лента» (owner 21.11, variant A): every publication in time order. Two views
-// of one page: outlets (the archive) and official bodies (IDF, CENTCOM, MARAD,
-// UKMTO, EASA, FCDO, US State Department).
+
+// Publication date, not ingestion time: an old document is never a fresh event.
+const publicationMs = x => {
+  const n = Date.parse(x?.published || x?.published_at || '');
+  return Number.isFinite(n) ? n : null;
+};
+export function recentOfficial(items, now = Date.now()) {
+  return items
+    .filter(x => {
+      const p = publicationMs(x);
+      return p !== null && p <= now + 3600000 && p >= now - 72 * 3600000;
+    })
+    .sort((a, b) => publicationMs(b) - publicationMs(a))
+    .slice(0, 5);
+}
+
 export function FeedPage({ data, officialPosts }) {
   const [view, setView] = useState(() => (location.hash === '#official' ? 'official' : 'media'));
-  const s = UI_HE
+  const L = UI_HE
     ? {
         kicker: 'כל הפרסומים · לפי סדר הזמן',
         title: 'עדכונים',
@@ -15,10 +29,27 @@ export function FeedPage({ data, officialPosts }) {
         desc: 'כל מה שדווח, החדש ביותר קודם: כלי תקשורת וגופים רשמיים.',
         media: 'כלי תקשורת',
         official: 'גופים רשמיים',
-        origin: 'כותרות של גופים זרים מוצגות בשפת המקור.',
-        empty: 'אין כרגע פרסומים.',
-        groups: { idf: 'צה״ל', centcom: 'CENTCOM', marad: 'MARAD — אזהרות ימיות', ukmto: 'UKMTO — אזהרות ימיות', easa: 'EASA — אזורי סכסוך', fcdo: 'FCDO — הנחיות נסיעה', state: 'משרד החוץ האמריקאי' },
-        fine: 'אנו מציגים את דברי המקור ומציינים מי דיווח מה; דיווח אינו אימות.',
+        origin: 'כותרות של גופים זרים מוצגות בשפת המקור. תאריך האיסוף אינו תאריך הפרסום.',
+        fresh: 'פרסומים רשמיים חדשים',
+        freshHelp: 'פרסומים מ־72 השעות האחרונות לפי תאריך המקור.',
+        noFresh: 'אין פרסומים רשמיים חדשים ב־72 השעות האחרונות במקורות המנוטרים.',
+        sea: 'בטיחות ימית',
+        seaHelp: 'אזהרות MARAD שעדיין מוגדרות פעילות. מסמך פעיל אינו אירוע חדש.',
+        noSea: 'אין כרגע אזהרות MARAD פעילות במידע שהתקבל.',
+        standing: 'הנחיות קבועות וארכיון',
+        standingHelp: 'מסמכי נסיעה ומרחב אווירי ופרסומים ישנים. התאריך הוא תאריך המסמך או עדכונו, לא בהכרח סוף תוקפו.',
+        source: 'למקור',
+        date: 'פורסם',
+        active: 'בתוקף לפי המקור בעת הבדיקה',
+        unknownDate: 'תאריך פרסום לא ידוע',
+        older: 'פרסומי CENTCOM ישנים',
+        centcom: 'CENTCOM',
+        marad: 'MARAD',
+        easa: 'EASA — אזורי סכסוך',
+        fcdo: 'FCDO — המלצות נסיעה',
+        state: 'משרד החוץ האמריקאי',
+        archiveEmpty: 'אין פרסומים.',
+        fine: 'פרסום של גוף רשמי מוצג כהודעת אותו גוף; אנו מציינים מי פרסם מה.',
       }
     : {
         kicker: 'Все публикации · по времени',
@@ -27,45 +58,89 @@ export function FeedPage({ data, officialPosts }) {
         desc: 'Всё, что сообщили, — сначала новое: издания и официальные ведомства.',
         media: 'Издания',
         official: 'Официальные',
-        origin: 'Заголовки иностранных ведомств приведены в оригинале.',
-        empty: 'Публикаций пока нет.',
-        groups: { idf: 'ЦАХАЛ', centcom: 'CENTCOM', marad: 'MARAD — морские предупреждения', ukmto: 'UKMTO — морские предупреждения', easa: 'EASA — зоны конфликтов', fcdo: 'FCDO — рекомендации для поездок', state: 'Госдеп США' },
-        fine: 'Мы пересказываем источник и указываем, кто что сообщил; сообщение — не подтверждение.',
+        origin: 'Заголовки иностранных ведомств приведены в оригинале. Дата сбора не равна дате публикации.',
+        fresh: 'Новые официальные публикации',
+        freshHelp: 'Сообщения за последние 72 часа по дате первоисточника.',
+        noFresh: 'За последние 72 часа новых публикаций в отслеживаемых официальных каналах нет.',
+        sea: 'Морская безопасность',
+        seaHelp: 'Действующие предупреждения MARAD. Действующий документ не означает новое происшествие.',
+        noSea: 'В полученных данных нет действующих предупреждений MARAD.',
+        standing: 'Постоянные рекомендации и архив',
+        standingHelp: 'Рекомендации для поездок, воздушного пространства и старые пресс-релизы. Дата документа не означает окончания его действия.',
+        source: 'Первоисточник',
+        date: 'Опубликовано',
+        active: 'Действует по состоянию на последнюю проверку',
+        unknownDate: 'Дата выпуска неизвестна',
+        older: 'Старые публикации CENTCOM',
+        centcom: 'CENTCOM',
+        marad: 'MARAD',
+        easa: 'EASA — зоны конфликтов',
+        fcdo: 'FCDO — поездки',
+        state: 'Госдеп США',
+        archiveEmpty: 'Публикаций нет.',
+        fine: 'Официальное сообщение приводим как заявление ведомства и указываем, кто что опубликовал.',
       };
   const adv = data?.advisories || {};
   const idf = officialPosts?.items || data?.home || [];
-  const groups = [
-    ['idf', idf],
-    ['centcom', data?.centcom],
-    ['marad', data?.marad],
-    ['ukmto', adv.ukmto],
-    ['easa', adv.easa],
-    ['fcdo', adv.fcdo],
-    ['state', adv.state],
-  ];
-  // Incident-type bodies: a gap means our feed stalled, not that all is quiet.
-  const stale = {
-    ukmto: { days: 14, site: 'https://www.ukmto.org/', siteName: 'UKMTO' },
-    centcom: { days: 14 },
-  };
+  const centcom = data?.centcom || [];
+  const marine = (data?.marad || []).filter(x => x.active === true);
+  const now = Date.now();
+  const fresh = recentOfficial([
+    ...idf.map(x => ({ ...x, agency: UI_HE ? 'צה״ל' : 'ЦАХАЛ' })),
+    ...centcom.map(x => ({ ...x, agency: L.centcom })),
+  ], now);
+  const olderCentcom = centcom.filter(x => !fresh.some(y => y.url === x.url));
   const pick = v => {
     setView(v);
-    history.replaceState(history.state, '', location.pathname + location.search + (v === 'official' ? '#official' : ''));
+    history.replaceState(
+      history.state,
+      '',
+      location.pathname + location.search + (v === 'official' ? '#official' : ''),
+    );
   };
+  const compact = (x, label, active = false) =>
+    h(
+      'article',
+      { className: 'rw-official-compact', key: x.url || x.id },
+      h(
+        'div',
+        { className: 'rw-official-compact-main' },
+        h('strong', { lang: x.content_language || 'en', dir: 'auto' }, x.title || label),
+        h(
+          'small',
+          { className: 'rw-official-compact-meta' },
+          label,
+          ' · ',
+          publicationMs(x) !== null
+            ? L.date + ': ' + fmtDay(publicationMs(x))
+            : active
+              ? L.unknownDate
+              : '',
+          active ? ' · ' + L.active : '',
+        ),
+      ),
+      x.url ? h(External, { url: x.url }, L.source) : null,
+    );
   return h(
     'div',
     { className: 'rw-page', id: 'feed-page' },
-    h(Intro, { kicker: s.kicker, title: s.title, accent: s.accent, desc: s.desc }),
+    h(Intro, { kicker: L.kicker, title: L.title, accent: L.accent, desc: L.desc }),
     h(
       'div',
       { className: 'filters rw-feed-views', role: 'group' },
       ...[
-        ['media', s.media],
-        ['official', s.official],
+        ['media', L.media],
+        ['official', L.official],
       ].map(([v, label]) =>
         h(
           'button',
-          { type: 'button', key: v, 'aria-pressed': view === v, className: view === v ? 'active' : '', onClick: () => pick(v) },
+          {
+            type: 'button',
+            key: v,
+            'aria-pressed': view === v,
+            className: view === v ? 'active' : '',
+            onClick: () => pick(v),
+          },
           label,
         ),
       ),
@@ -74,14 +149,54 @@ export function FeedPage({ data, officialPosts }) {
       ? h(NewsArchive, {})
       : h(
           'section',
-          { className: 'section', id: 'official' },
-          t('p', 'hint', s.origin),
+          { className: 'section rw-official-layers', id: 'official' },
+          t('p', 'hint', L.origin),
           h(
-            'div',
-            { className: 'data-grid-2' },
-            ...groups.map(([k, items]) => h(OfficialGroup, { key: k, name: s.groups[k], items: items || [], empty: s.empty, stale: stale[k] })),
+            'section',
+            { className: 'rw-official-layer', 'aria-label': L.fresh },
+            h('h2', null, L.fresh),
+            t('p', 'hint', L.freshHelp),
+            fresh.length
+              ? h('div', { className: 'rw-official-compact-list' }, ...fresh.map(x => compact(x, x.agency)))
+              : t('p', 'hint', L.noFresh),
+          ),
+          h(
+            'section',
+            { className: 'rw-official-layer', 'aria-label': L.sea },
+            h('h2', null, L.sea),
+            t('p', 'hint', L.seaHelp),
+            marine.length
+              ? h(
+                  'div',
+                  { className: 'rw-official-compact-list' },
+                  ...marine.slice(0, 3).map(x => compact(x, L.marad, true)),
+                )
+              : t('p', 'hint', L.noSea),
+          ),
+          h(
+            'details',
+            { className: 'rw-official-layer rw-official-archive' },
+            h('summary', null, L.standing),
+            t('p', 'hint', L.standingHelp),
+            h(
+              'div',
+              { className: 'rw-official-archive-grid' },
+              ...[
+                [L.easa, adv.easa],
+                [L.fcdo, adv.fcdo],
+                [L.state, adv.state],
+                [L.older, olderCentcom],
+              ].map(([name, items]) =>
+                h(OfficialGroup, {
+                  key: name,
+                  name,
+                  items: items || [],
+                  empty: L.archiveEmpty,
+                }),
+              ),
+            ),
           ),
         ),
-    t('p', 'rw-fineprint', s.fine),
+    t('p', 'rw-fineprint', L.fine),
   );
 }

@@ -751,3 +751,80 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   font-size: 14.5px;
   line-height: 1.55;
 }
+
+
+/* 28.11: official publications have three compact, distinct reading layers. */
+.rw-page .rw-official-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.rw-official-layer {
+  border: 1px solid var(--rw7-line);
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+.rw-official-layer > h2,
+.rw-official-archive > summary {
+  font-size: 18px;
+  font-weight: 650;
+  color: var(--rw7-text);
+  margin: 0 0 6px;
+}
+.rw-official-layer > .hint {
+  margin: 0 0 10px;
+}
+.rw-official-compact-list {
+  display: flex;
+  flex-direction: column;
+}
+.rw-official-compact {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: start;
+  border-top: 1px solid var(--rw7-line);
+  padding: 9px 0;
+}
+.rw-official-compact:first-child {
+  border-top: 0;
+}
+.rw-official-compact-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rw-official-compact-main > strong {
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--rw7-text);
+}
+.rw-official-compact-meta {
+  color: var(--rw7-text-3);
+  line-height: 1.5;
+}
+.rw-official-compact > a {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.rw-official-archive > summary {
+  cursor: pointer;
+}
+.rw-official-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+@media (max-width: 540px) {
+  .rw-official-layer {
+    padding: 12px;
+  }
+  .rw-official-compact {
+    flex-direction: column;
+    gap: 5px;
+  }
+}

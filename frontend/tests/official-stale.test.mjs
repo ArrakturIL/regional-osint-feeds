@@ -1,4 +1,4 @@
-// 28.11 (GPT audit, owner): UKMTO's feed stalled in September 2026 while the
+// 28.11 (GPT audit, owner): CENTCOM's monitored feed stopped publishing new releases while the
 // tab showed its last items as if current. A stalled incident source now says
 // since when nothing arrived; standing advisories are untouched.
 import test from 'node:test';
@@ -29,28 +29,28 @@ const render = (he, props) => {
   return ctx;
 };
 const sept = [
-  { title: 'UKMTO Advisory 129/26', url: 'https://mscio.eu/a.pdf', published: '2026-09-09T00:00:00.000Z' },
+  { title: 'CENTCOM public statement', url: 'https://dvidshub.net/news/1', published: '2026-09-09T00:00:00.000Z' },
 ];
 
 test('a stalled incident source says since when, with the year, and links the live site', () => {
   const ru = text(
     render(false, {
-      name: 'UKMTO',
+      name: 'CENTCOM',
       items: sept,
       empty: '',
-      stale: { days: 14, site: 'https://www.ukmto.org/', siteName: 'UKMTO' },
+      stale: { days: 14, site: 'https://www.centcom.mil/', siteName: 'CENTCOM' },
     }).out,
   );
   assert.match(ru, /Новых сообщений в нашем источнике нет с 9 сентября 2026\./);
-  assert.match(ru, /Актуальные — на сайте UKMTO/);
-  const he = text(render(true, { name: 'UKMTO', items: sept, empty: '', stale: { days: 14 } }).out);
+  assert.match(ru, /Актуальные — на сайте CENTCOM/);
+  const he = text(render(true, { name: 'CENTCOM', items: sept, empty: '', stale: { days: 14 } }).out);
   assert.match(he, /אין הודעות חדשות במקור שלנו מאז/);
 });
 
 test('fresh items and standing advisories get no notice', () => {
   const fresh = [{ title: 'x', url: 'https://a', published: new Date().toISOString() }];
   assert.doesNotMatch(
-    text(render(false, { name: 'UKMTO', items: fresh, empty: '', stale: { days: 14 } }).out),
+    text(render(false, { name: 'CENTCOM', items: fresh, empty: '', stale: { days: 14 } }).out),
     /нет с/,
   );
   assert.doesNotMatch(text(render(false, { name: 'MARAD', items: sept, empty: '' }).out), /нет с/);

@@ -49,7 +49,6 @@ export const TENSION_L = {
       state_dept: 'Госдеп США обновил предупреждение для поездок',
       easa: 'EASA выпустило бюллетень о зонах конфликта',
       marad_official: 'Морская администрация США выпустила предупреждение для судов',
-      mscio: 'MSCIO выпустил предупреждение для судоходства',
     },
     quiet: 'Как обычно',
     missing: n => 'нет данных по ' + n + ' сигн.',
@@ -105,7 +104,6 @@ export const TENSION_L = {
       state_dept: 'מחלקת המדינה האמריקאית עדכנה את אזהרת הנסיעה',
       easa: 'EASA פרסמה עלון על אזורי עימות',
       marad_official: 'מינהל הספנות האמריקאי פרסם אזהרה לכלי שיט',
-      mscio: 'MSCIO פרסם אזהרה לספנות',
     },
     quiet: 'כרגיל',
     missing: n => 'אין נתונים ל־' + n + ' אותות',
@@ -178,7 +176,7 @@ const COUNTRY = {
 export function tensionReasons(d, L) {
   if (d.indicator === 'official_notice' && Array.isArray(d.refs) && d.refs.length) {
     const names = L === TENSION_L.he ? COUNTRY.he : COUNTRY.ru;
-    return d.refs.map(r => {
+    return d.refs.filter(r => r.source !== 'mscio').map(r => {
       const places = (Array.isArray(r.places) ? r.places : []).map(p => names[p]).filter(Boolean);
       const when = ddmm(r.at) ? ' — ' + ddmm(r.at) : '';
       if (places.length) return (L.bodies[r.source] || r.source) + ': ' + places.join(', ') + when;

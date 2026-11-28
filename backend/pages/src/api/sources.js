@@ -9,7 +9,6 @@ export const SOURCE_LABELS = Object.freeze({
   firms: 'NASA FIRMS',
   idf_official: 'ЦАХАЛ',
   marad_official: 'MARAD',
-  mscio: 'UKMTO',
   polymarket: 'Polymarket',
   state_dept: 'Госдеп США',
   mil_lol: 'Военный ADS-B',
@@ -26,7 +25,6 @@ export const SOURCE_LABELS_HE = Object.freeze({
   firms: 'NASA FIRMS',
   idf_official: 'צה״ל',
   marad_official: 'MARAD',
-  mscio: 'UKMTO',
   polymarket: 'Polymarket',
   state_dept: 'משרד החוץ האמריקאי',
   mil_lol: 'ADS-B צבאי',
@@ -50,7 +48,7 @@ const text = x => (typeof x === 'string' ? x.trim() : '');
 const validStatus = new Set(['ok', 'partial', 'empty', 'error', 'retired', 'key_missing', 'disabled']);
 export function assembleSources(statusRows = []) {
   return statusRows
-    .filter(row => text(row.source) && row.state !== 'retired')
+    .filter(row => text(row.source) && row.source !== 'mscio' && row.state !== 'retired')
     .map(row => ({
       id: row.source,
       label: SOURCE_LABELS[row.source] || row.source,

@@ -12,7 +12,7 @@ export function scheduledSourceNames(minute) {
       : minute % 5 === 1
         ? ['ais']
         : minute % 15 === 2
-          ? ['easa', 'mscio', 'ioda']
+          ? ['easa', 'ioda']
           : minute % 60 === 3
             ? ['firms']
             : minute % 60 === 4

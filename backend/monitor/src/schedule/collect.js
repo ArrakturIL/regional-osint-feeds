@@ -1,11 +1,11 @@
-import { AIS, EASA, MSCIO } from '../config/constants.js';
+import { AIS, EASA } from '../config/constants.js';
 import { statusSql } from '../storage/sql.js';
 export async function collect(db, env, source, slot) {
   let result;
   try {
     result = await source.read(env, slot);
   } catch (error) {
-    const detail = /^(upstream |unexpected |EASA |MSCIO |AIS |GFW_|CEMS_|UNOSAT_)/.test(error.message)
+    const detail = /^(upstream |unexpected |EASA |AIS |GFW_|CEMS_|UNOSAT_)/.test(error.message)
       ? error.message
       : 'invalid upstream data';
     await db.prepare(statusSql).bind(source.name, slot, null, 'error', detail).run();

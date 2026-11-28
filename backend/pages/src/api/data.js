@@ -113,23 +113,12 @@ function officialGroups(rows) {
   return { home: by.idf_official, marad: by.marad_official, centcom: by.centcom_dvids };
 }
 // 21.11 (owner, variant A): the advisories Monitor already collects but the
-// site never showed — UKMTO, EASA, FCDO, US State Department — for «Лента».
+// site never showed — EASA, FCDO, US State Department — for «Лента».
 // Titles stay in the original language.
-const ADVISORY_SOURCES = Object.freeze(['mscio', 'easa', 'fcdo', 'state_dept']);
-// UKMTO files are named «YYYYMMDD-UKMTO_[…_]ADVISORY[_INCIDENT]_NNN-YY….pdf»;
-// all of them were first seen in one batch, so the file name gives the order.
-function ukmtoTitle(url) {
-  const name = decodeURIComponent(String(url).split('/').pop() || '');
-  const date = name.match(/^(\d{4})(\d{2})(\d{2})-/);
-  const num = name.match(/ADVISORY(?:_[A-Z]+)*_+(\d{1,3})[-_](\d{2})/i);
-  return {
-    title: 'UKMTO Advisory' + (num ? ' ' + num[1] + '/' + num[2] : ''),
-    published: date ? date[1] + '-' + date[2] + '-' + date[3] : null,
-  };
-}
+const ADVISORY_SOURCES = Object.freeze(['easa', 'fcdo', 'state_dept']);
 function advisoryGroups(rows) {
-  const out = { ukmto: [], easa: [], fcdo: [], state: [] };
-  const key = { mscio: 'ukmto', easa: 'easa', fcdo: 'fcdo', state_dept: 'state' };
+  const out = { easa: [], fcdo: [], state: [] };
+  const key = { easa: 'easa', fcdo: 'fcdo', state_dept: 'state' };
   const seen = new Set();
   for (const row of rows) {
     const k = key[row.source];
@@ -138,10 +127,9 @@ function advisoryGroups(rows) {
       url = validHttps(raw.url);
     if (!url || seen.has(url)) continue;
     seen.add(url);
-    const ukmto = row.source === 'mscio' ? ukmtoTitle(url) : null;
-    const published = ukmto ? ukmto.published : str(raw.updated_at) || str(raw.published) || null;
+    const published = str(raw.updated_at) || str(raw.published) || null;
     const item = {
-      title: ukmto ? ukmto.title : str(raw.title),
+      title: str(raw.title),
       url,
       published:
         published && Number.isFinite(Date.parse(published))

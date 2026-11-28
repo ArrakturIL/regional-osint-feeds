@@ -47,8 +47,9 @@ test('automatic eligibility is data-only and never skips the real high-priority 
   if (typeof scheduler.scheduledSourceNames !== 'function') return;
   assert.ok(scheduler.scheduledSourceNames(0).includes('adsb'), 'ADS-B 15min focus cadence');
   assert.ok(scheduler.scheduledSourceNames(1).includes('ais'), 'AIS cadence remains 5min');
-  assert.ok(scheduler.scheduledSourceNames(2).includes('easa'), 'EASA and MSCIO remain paired');
-  assert.ok(scheduler.scheduledSourceNames(2).includes('mscio'));
+  assert.ok(scheduler.scheduledSourceNames(2).includes('easa'), 'EASA remains scheduled');
+  assert.ok(!scheduler.scheduledSourceNames(2).includes('mscio'));
+  assert.ok(!sources.some(x => x.name === 'mscio'));
   assert.ok(scheduler.scheduledSourceNames(2).includes('ioda'));
   assert.deepEqual(scheduler.scheduledSourceNames(-1 + 1440), scheduler.scheduledSourceNames(1439));
 });
