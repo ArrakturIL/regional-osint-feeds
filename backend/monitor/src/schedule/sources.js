@@ -6,7 +6,6 @@ import { vessels } from '../collectors/maritime/ais.js';
 import { gfwSarBaseline } from '../collectors/maritime/gfw-baseline.js';
 import { gfwAuth, gfwSar } from '../collectors/maritime/gfw.js';
 import { maradAdvisories } from '../collectors/maritime/marad.js';
-import { seaBulletins } from '../collectors/maritime/mscio.js';
 import { polymarketSnapshots } from '../collectors/markets/polymarket.js';
 import { gdeltContext } from '../collectors/media/gdelt.js';
 import { outages } from '../collectors/network/ioda.js';
@@ -41,7 +40,6 @@ export const sources = [
   { name: 'adsb_alt', every: 30, read: aviationAlternative },
   { name: 'airbridge_context', every: 60, read: airbridgeContext },
   { name: 'easa', every: 15, read: airBulletins },
-  { name: 'mscio', every: 15, read: seaBulletins },
   { name: 'ioda', every: 15, read: outages },
   { name: 'ais', every: 5, secret: 'AIS_KEY', read: vessels },
   { name: 'firms', every: 60, secret: 'FIRMS_KEY', read: hotspots },
