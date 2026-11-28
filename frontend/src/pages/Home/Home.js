@@ -1,10 +1,9 @@
-import { UI_HE, h, t, useState } from '../../app/runtime.js';
+import { UI_HE, h, t } from '../../app/runtime.js';
 import { Editorial } from '../../components/Editorial/Editorial.js';
 import { Loading } from '../../components/Loading/Loading.js';
 import { GoLink } from '../../components/Navigation/GoLink.js';
-import { NewsMasonry } from '../../components/NewsMasonry/NewsMasonry.js';
 import { HomeTop } from '../../components/HomeTop/HomeTop.js';
-import { TopNow, topEvents } from '../../components/TopNow/TopNow.js';
+import { TopNow, outletOf, topAge, topEvents } from '../../components/TopNow/TopNow.js';
 import { Tension } from '../../components/Tension/Tension.js';
 import { CivilDefense } from '../../components/CivilDefense/CivilDefense.js';
 import { FeedState } from '../../components/FeedState/FeedState.js';
@@ -12,34 +11,10 @@ import { Head } from '../../components/SectionHead/Head.js';
 import { StoryTeaser } from '../../components/StoryTeaser/StoryTeaser.js';
 import { UiIcon } from '../../components/UiIcon/UiIcon.js';
 export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
-  const [expandedId, setExpandedId] = useState(null);
-  const [read, setRead] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('rw-react-read-v1') || '{}');
-    } catch {
-      return {};
-    }
-  });
-  const readIt = id => {
-    const next = { ...read, [id]: Date.now() };
-    setRead(next);
-    try {
-      localStorage.setItem(
-        'rw-react-read-v1',
-        JSON.stringify(
-          Object.fromEntries(
-            Object.entries(next)
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, 100),
-          ),
-        ),
-      );
-    } catch {}
-  };
   // 28.11: «Главное» is computed once; its items do not repeat in «В эфире».
   const events = topEvents(news?.stories, UI_HE ? 'he' : 'ru');
   const inTop = new Set(events.flatMap(e => e.items.map(x => x.id)));
-  const stories = (Array.isArray(news?.stories) ? news.stories : []).filter(x => !inTop.has(x.id)).slice(0, 6);
+  const stories = (Array.isArray(news?.stories) ? news.stories : []).filter(x => !inTop.has(x.id)).slice(0, 5);
   const featured = Array.isArray(cases?.stories) ? cases.stories.slice(0, 3) : [];
   const toEvents = (UI_HE ? '/he' : '') + '/events',
     toFeed = (UI_HE ? '/he' : '') + '/feed',
@@ -51,7 +26,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         allEvents: 'לכל האירועים ←',
         awaitCases: 'ממתינים לתיקי אירועים מתורגמים…',
         onAir: 'בשידור',
-        onAirSub: 'עד שש ידיעות אחרונות בעברית.',
+        onAirSub: 'הידיעות האחרונות, בקצרה.',
         fullFeed: 'לכל העדכונים ←',
         awaitNews: 'טוענים ידיעות בעברית…',
         noNews: 'אין כרגע ידיעות מוכנות בעברית.',
@@ -67,8 +42,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         allEvents: 'Все события →',
         awaitCases: 'Формируем досье из наблюдений и источников…',
         onAir: 'В эфире',
-        onAirSub:
-          'Свежие русскоязычные публикации. Комментарий добавляется лишь там, где помогает понять новость.',
+        onAirSub: 'Последние публикации — коротко.',
         fullFeed: 'Вся лента →',
         awaitNews: 'Получаем свежие публикации…',
         noNews: 'Пока нет публикаций.',
@@ -122,7 +96,29 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         }),
         errors?.news ? h(FeedState, { feed: feeds?.news }) : null,
         stories.length
-          ? h(NewsMasonry, { stories, expandedId, onToggle: setExpandedId, read, markRead: readIt })
+          ? // 28.11 (owner): compact rows — headline, outlet, time; the full cards
+            // live in «Лента».
+            h(
+              'ol',
+              { className: 'rw-onair' },
+              ...stories.map(x =>
+                h(
+                  'li',
+                  { key: x.id, className: 'rw-onair-row rw-onair-' + (x.tier || 'normal') },
+                  h(
+                    'a',
+                    { href: x.url, target: '_blank', rel: 'noopener noreferrer', dir: 'auto' },
+                    x.title,
+                  ),
+                  h(
+                    'span',
+                    { className: 'rw-onair-meta' },
+                    outletOf(x),
+                    x.time ? ' · ' + topAge(x.time, Date.now(), UI_HE) : '',
+                  ),
+                ),
+              ),
+            )
           : errors?.news
             ? null
             : !news || news.feedPending
