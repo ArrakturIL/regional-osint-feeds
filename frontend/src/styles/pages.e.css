@@ -708,6 +708,7 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   font-size: 12.5px;
   line-height: 1.5;
   color: #e3f2e9;
+}
 /* 28.11: a dossier with nothing behind «Подробности» shows its sources inline. */
 .rw-page .rw-dossier-sources-inline {
   flex-basis: 100%;
