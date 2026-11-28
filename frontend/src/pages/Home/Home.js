@@ -4,7 +4,7 @@ import { Loading } from '../../components/Loading/Loading.js';
 import { GoLink } from '../../components/Navigation/GoLink.js';
 import { NewsMasonry } from '../../components/NewsMasonry/NewsMasonry.js';
 import { HomeTop } from '../../components/HomeTop/HomeTop.js';
-import { TopNow } from '../../components/TopNow/TopNow.js';
+import { TopNow, topEvents } from '../../components/TopNow/TopNow.js';
 import { Tension } from '../../components/Tension/Tension.js';
 import { CivilDefense } from '../../components/CivilDefense/CivilDefense.js';
 import { FeedState } from '../../components/FeedState/FeedState.js';
@@ -36,7 +36,10 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
       );
     } catch {}
   };
-  const stories = (Array.isArray(news?.stories) ? news.stories : []).slice(0, 6);
+  // 28.11: «Главное» is computed once; its items do not repeat in «В эфире».
+  const events = topEvents(news?.stories, UI_HE ? 'he' : 'ru');
+  const inTop = new Set(events.flatMap(e => e.items.map(x => x.id)));
+  const stories = (Array.isArray(news?.stories) ? news.stories : []).filter(x => !inTop.has(x.id)).slice(0, 6);
   const featured = Array.isArray(cases?.stories) ? cases.stories.slice(0, 3) : [];
   const toEvents = (UI_HE ? '/he' : '') + '/events',
     toFeed = (UI_HE ? '/he' : '') + '/feed',
@@ -80,7 +83,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
     'div',
     { className: 'rw-page', hidden: !visible, id: 'overview' },
     h(HomeTop, { tension: overview?.tension, go }),
-    h(TopNow, { stories: news?.stories, overview, go }),
+    news?.stories ? h(TopNow, { events, go }) : null,
     h(Tension, { tension: overview?.tension }),
     h(CivilDefense, {}),
     h('div', { className: 'rw-editorial-lead' }, h(Editorial, { notes: news?.editorials })),

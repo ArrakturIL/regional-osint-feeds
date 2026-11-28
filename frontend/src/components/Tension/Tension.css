@@ -219,3 +219,29 @@ html[lang='he'] .rw-tension-level {
 .rw-tension-l1 .rw-tension-level {
   color: var(--rw7-text-3);
 }
+/* 28.11: calm regions are one line on the home page. */
+.rw-tension-calmline {
+  margin: 10px 0 0;
+  color: var(--rw7-text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rw-tension-calmline a {
+  white-space: nowrap;
+}
+.rw-tension-calm {
+  padding-bottom: 4px;
+}
+/* 28.11: Home Front Command links in one line (owner: not half a screen). */
+.rw-civil.rw-civil-line {
+  margin: 0 0 28px;
+  padding: 10px 14px;
+  border-inline-start: 2px solid var(--rw7-urgent);
+  background: rgba(243, 165, 155, 0.06);
+  color: var(--rw7-text-2);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.rw-civil.rw-civil-line a {
+  white-space: nowrap;
+}

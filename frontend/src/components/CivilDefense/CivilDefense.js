@@ -5,30 +5,27 @@ import { External } from '../External/External.js';
 export function CivilDefense() {
   const L = UI_HE
     ? {
-        head: 'פיקוד העורף',
-        note: 'אין במערכת חיבור ישיר להתרעות בזמן אמת. התרעות — רק מהמקורות הרשמיים:',
+        note: 'התרעות בזמן אמת — רק במקורות הרשמיים:',
         oref: 'פיקוד העורף',
         history: 'היסטוריית התרעות',
         notices: 'הודעות רשמיות',
       }
     : {
-        head: 'Служба тыла',
-        note: 'Действующие тревоги мы не транслируем. Тревоги — только из официальных источников:',
+        note: 'Тревоги мы не транслируем — только официальные источники:',
         oref: 'Служба тыла',
         history: 'История предупреждений',
         notices: 'Официальные сообщения',
       };
+  // 28.11 (owner, redesign): one line instead of a half-screen block.
   return h(
-    'section',
-    { className: 'rw-civil', 'aria-labelledby': 'rw-civil-head' },
-    h('h2', { className: 'rw-top-head', id: 'rw-civil-head' }, L.head),
-    t('p', 'rw-civil-note', L.note),
-    h(
-      'div',
-      { className: 'links' },
-      h(External, { url: 'https://www.oref.org.il/' }, L.oref + ' ↗'),
-      h(External, { url: 'https://alerts-history.oref.org.il/' }, L.history + ' ↗'),
-      h(External, { url: 'https://t.me/PikudHaOref_all' }, L.notices + ' ↗'),
-    ),
+    'p',
+    { className: 'rw-civil rw-civil-line', role: 'note' },
+    h('span', null, L.note),
+    ' ',
+    h(External, { url: 'https://www.oref.org.il/' }, L.oref + ' ↗'),
+    ' · ',
+    h(External, { url: 'https://alerts-history.oref.org.il/' }, L.history + ' ↗'),
+    ' · ',
+    h(External, { url: 'https://t.me/PikudHaOref_all' }, L.notices + ' ↗'),
   );
 }

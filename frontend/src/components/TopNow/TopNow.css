@@ -307,3 +307,36 @@ html[lang='he'] .rw-top-meta {
     padding: 18px 18px 18px;
   }
 }
+/* 28.11 (owner): up to three events of equal weight; no side column. */
+.rw-top {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 28px 0 40px;
+}
+.rw-top-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.rw-top-list .rw-top-card .rw-top-title {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.rw-top-list .rw-top-excerpt {
+  margin: 8px 0 0;
+  color: var(--rw7-article, var(--rw7-text-2));
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rw-top-list .rw-top-verify {
+  margin: 10px 0 0;
+  color: var(--rw7-text-3);
+  font: 500 11.5px/1.5 var(--rw7-mono);
+}
+.rw-top-none {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--rw7-line-strong);
+  color: var(--rw7-text-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
