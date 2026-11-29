@@ -16,11 +16,62 @@ export const fmtDay = x =>
     month: 'long',
     year: 'numeric',
   }).format(new Date(x)).replace(/\s*г\.$/, '');
+// 29.11 (GPT audit): every official item says which date it shows —
+// published (a release), updated (a standing page: FCDO, State Department),
+// revised and valid-until (EASA CZIB, from its validity index), or that the
+// source gives no date (MARAD) — and the layer says when we last checked.
+const OFFICIAL_DATE_L = {
+  ru: {
+    published: 'Опубликовано',
+    updated: 'Обновлено',
+    revised: 'Пересмотрено',
+    until: 'Действует до',
+    active: 'Действует',
+    unknown: 'Дата выпуска не указана',
+    checked: 'Проверено',
+  },
+  he: {
+    published: 'פורסם',
+    updated: 'עודכן',
+    revised: 'נוסח מעודכן',
+    until: 'בתוקף עד',
+    active: 'בתוקף',
+    unknown: 'תאריך ההוצאה לא צוין',
+    checked: 'נבדק',
+  },
+};
+export function officialDates(x, he = UI_HE) {
+  const L = OFFICIAL_DATE_L[he ? 'he' : 'ru'];
+  const ms = v => {
+    const n = Date.parse(v || '');
+    return Number.isFinite(n) ? n : null;
+  };
+  const parts = [];
+  const published = ms(x?.published || x?.published_at);
+  // Fresh releases keep the hour; older documents show the day with the year.
+  const when = n => (Date.now() - n < 3 * DAY ? fmtTime(new Date(n).toISOString()) : fmtDay(n));
+  if (published !== null) parts.push((x?.date_kind === 'updated' ? L.updated : L.published) + ' ' + when(published));
+  else if (x?.active === true) parts.push(L.unknown);
+  const revised = ms(x?.revised);
+  if (revised !== null && (published === null || Math.abs(revised - published) > DAY))
+    parts.push(L.revised + ' ' + fmtDay(revised));
+  const until = ms(x?.valid_until);
+  if (until !== null) parts.push(L.until + ' ' + fmtDay(until));
+  else if (x?.active === true) parts.push(L.active);
+  return parts;
+}
+export function checkedLine(sources, ids, he = UI_HE) {
+  const times = (sources || [])
+    .filter(x => ids.includes(x.id))
+    .map(x => Date.parse(x.succeededAt || ''))
+    .filter(Number.isFinite);
+  return times.length ? OFFICIAL_DATE_L[he ? 'he' : 'ru'].checked + ': ' + fmtTime(new Date(Math.max(...times)).toISOString()) : '';
+}
 export function staleSince(items, days, now = Date.now()) {
   const newest = Math.max(...(items || []).map(x => Date.parse(x.published || '') || 0), 0);
   return newest && now - newest > days * DAY ? newest : 0;
 }
-export function OfficialGroup({ name, items, empty, stale }) {
+export function OfficialGroup({ name, items, empty, stale, checked }) {
   const isHe = UI_HE;
   const since = stale ? staleSince(items, stale.days) : 0;
   return (
@@ -28,6 +79,7 @@ export function OfficialGroup({ name, items, empty, stale }) {
       Card,
       null,
       h('h3', null, name),
+      checked ? t('p', 'rw-official-checked', checked) : null,
       since
         ? h(
             'p',
@@ -63,14 +115,8 @@ export function OfficialGroup({ name, items, empty, stale }) {
                 // under the title instead of badges inside the title line.
                 (() => {
                   const parts = [];
-                  if (x.published)
-                    parts.push(
-                      h(
-                        'time',
-                        { key: 't', dateTime: x.published },
-                        Date.now() - Date.parse(x.published) > 30 * DAY ? fmtDay(x.published) : fmtTime(x.published),
-                      ),
-                    );
+                  const dates = officialDates(x, isHe);
+                  if (dates.length) parts.push(h('span', { key: 't' }, dates.join(' · ')));
                   if (pending)
                     parts.push(
                       h(
