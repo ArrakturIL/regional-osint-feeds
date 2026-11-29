@@ -76,19 +76,34 @@ export function CasesPageV2({ visible, cases, error, feed }) {
   // (aviation is often one story) reads as rare rather than broken.
   const inGroup = key => all.filter(x => key === 'all' || x.group === key);
   const filtered = inGroup(group);
+  // 29.11 (owner): «не больше 10 на категорию, включая „Все“»; each tap adds 10.
+  const STEP = 10;
+  const [cap, setCap] = useState({});
+  const limit = cap[group] || STEP;
+  const visibleList = filtered.slice(0, limit);
   // 28.11: chip numbers are the server's per-rubric totals for 45 days, not a
   // count inside whatever slice the page happens to hold.
   const total = key => (Number.isFinite(cases?.groupCounts?.[key]) ? cases.groupCounts[key] : inGroup(key).length);
   const loadMore = async () => {
-    const shown = filtered.map(x => x.updated_at_ms).filter(Number.isFinite);
+    const g = group,
+      next = limit + STEP;
+    // The first page is contiguous only at the top (newest 40 + newest 10 per
+    // rubric), so every tap asks the server for the 10 right after the last
+    // visible story; anything already held merges by id.
+    if (pages[g]?.done) {
+      setCap(c => ({ ...c, [g]: next }));
+      return;
+    }
+    const shown = visibleList.map(x => x.updated_at_ms).filter(Number.isFinite);
     if (!shown.length || paging?.state === 'loading') return;
-    const g = group;
     setPaging({ group: g, state: 'loading' });
     try {
       const r = await fetch(
         '/api/stories?lang=' +
           (UI_HE ? 'he' : 'ru') +
-          '&limit=20&group=' +
+          '&limit=' +
+          STEP +
+          '&group=' +
           encodeURIComponent(g) +
           '&before=' +
           Math.min(...shown),
@@ -97,17 +112,24 @@ export function CasesPageV2({ visible, cases, error, feed }) {
       const body = await r.json();
       const items = Array.isArray(body?.stories) ? body.stories : [];
       setPages(p => ({ ...p, [g]: { items: [...(p[g]?.items || []), ...items], done: !body.has_more } }));
+      setCap(c => ({ ...c, [g]: next }));
       setPaging(null);
     } catch {
       setPaging({ group: g, state: 'error' });
     }
   };
-  const canMore = !!cases && filtered.length > 0 && total(group) > filtered.length && !pages[group]?.done;
+  const canMore =
+    !!cases &&
+    visibleList.length > 0 &&
+    total(group) > visibleList.length &&
+    (filtered.length > visibleList.length || !pages[group]?.done);
   const id = new URLSearchParams(location.search).get('story');
   useEffect(() => {
     if (!id || deepLinkVisited.current === id || !all.some(x => x.id === id)) return;
     deepLinkVisited.current = id;
     setGroup('all');
+    const at = all.findIndex(x => x.id === id);
+    if (at >= STEP) setCap(c => ({ ...c, all: Math.ceil((at + 1) / STEP) * STEP }));
     setExpanded(id);
     const timer = setTimeout(() => {
       const el = document.getElementById('case-' + id);
@@ -176,7 +198,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         ? h(
             'div',
             { className: 'rw-dossier-list' },
-            ...filtered.map(story =>
+            ...visibleList.map(story =>
               h(StoryDossier, { key: story.id, story, open: expanded === story.id, onToggle: setExpanded }),
             ),
           )
@@ -184,8 +206,8 @@ export function CasesPageV2({ visible, cases, error, feed }) {
           ? h(FeedState, { feed })
           : h(Loading, { label: strings.load }),
       cases && !filtered.length ? t('p', 'hint', strings.empty) : null,
-      cases && filtered.length && total(group) > filtered.length
-        ? t('p', 'hint', strings.shown(filtered.length, total(group)))
+      cases && visibleList.length && total(group) > visibleList.length
+        ? t('p', 'hint', strings.shown(visibleList.length, total(group)))
         : null,
       canMore
         ? h(
