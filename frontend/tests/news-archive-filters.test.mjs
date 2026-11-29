@@ -112,57 +112,78 @@ test('F-07 rejects malformed body or wrong locale instead of showing stale/mixed
   assert.throws(() => rwArchiveValidatePayload({ ...valid, offset: 12 }, 'ru', 0, 1), /Invalid/);
 });
 
-test('C-06 archive renders accessible sort and filter controls in Russian and Hebrew without duplicating news fetch', () => {
-  for (const he of [false, true]) {
-    const h = (type, props, ...children) => ({ type, props: props || {}, children });
-    const runtime = {
-      URLSearchParams,
-      Date,
-      RangeError,
-      Error,
-      Number,
-      String,
-      Array,
-      Object,
-      Set,
-      UI_HE: he,
-      h,
-      t: (tag, cls, body) => h(tag, { className: cls }, body),
-      useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
-      useRef: initial => ({ current: initial }),
-      useEffect: () => {},
-      rwNormalizeNewsArticle: x => x,
-      Loading() {},
-      NewsMasonry() {},
-      Head() {},
-    };
-    const root = vm.runInNewContext(src + '\nNewsArchive()', runtime, { filename: 'NewsArchive.js' });
-    const nodes = [];
-    const walk = x => {
-      if (!x || typeof x !== 'object') return;
-      nodes.push(x);
-      for (const y of x.children || []) walk(y);
-    };
-    walk(root);
-    const sort = nodes.filter(n => n.type === 'button' && typeof n.props['aria-pressed'] === 'boolean');
-    assert.deepEqual(
-      sort.map(x => x.children[0]),
-      he ? ['החדשות ביותר', 'החשובות'] : ['Последние', 'Важные'],
-    );
-    assert.deepEqual(
-      sort.map(x => x.props['aria-pressed']),
-      [true, false],
-    );
-    const inputs = nodes.filter(n => n.type === 'input');
-    assert.equal(inputs.filter(x => x.props.type === 'search').length, 1);
-    const selects = nodes.filter(n => n.type === 'select');
-    assert.deepEqual(
-      selects.map(x => x.props.id),
-      ['rw-archive-category', 'rw-archive-verification', 'rw-archive-minPriority', 'rw-archive-period'],
-    );
-    const form = nodes.find(n => n.type === 'form');
-    assert.equal(typeof form.props.onSubmit, 'function');
-    assert.ok(nodes.some(n => n.type === 'button' && n.props.type === 'reset') === false);
-    assert.ok(nodes.some(n => n.type === 'button' && n.children[0] === (he ? 'איפוס' : 'Сбросить')));
-  }
+// 29.11 (owner): one row (order + «Фильтры»), filters in a bottom sheet that
+// changes the feed at once; no «importance 4/7/9», no free-text outlet name.
+test('C-06 archive: one row of controls; the sheet holds chips, a toggle and an outlet list', () => {
+  for (const he of [false, true])
+    for (const open of [false, true]) {
+      const h = (type, props, ...children) => ({
+        type,
+        props: props || {},
+        children: children.flat(Infinity),
+      });
+      const runtime = {
+        URLSearchParams,
+        Date,
+        RangeError,
+        Error,
+        Number,
+        String,
+        Array,
+        Object,
+        Set,
+        UI_HE: he,
+        D: { createPortal: x => x },
+        document: { body: {} },
+        h,
+        t: (tag, cls, body) => h(tag, { className: cls }, body),
+        useState: initial => [
+          initial === false ? open : typeof initial === 'function' ? initial() : initial,
+          () => {},
+        ],
+        useRef: initial => ({ current: initial }),
+        useEffect: () => {},
+        rwNormalizeNewsArticle: x => x,
+        Loading() {},
+        NewsMasonry() {},
+        Head() {},
+      };
+      const root = vm.runInNewContext(src + '\nNewsArchive()', runtime, { filename: 'NewsArchive.js' });
+      const nodes = [];
+      const walk = x => {
+        if (!x || typeof x !== 'object') return;
+        nodes.push(x);
+        for (const y of x.children || []) walk(y);
+      };
+      walk(root);
+      const text = n => (typeof n === 'string' ? n : (n?.children || []).map(text).join(''));
+      const sort = nodes.filter(
+        n =>
+          n.type === 'button' && ['Последние', 'Важные', 'החדשות ביותר', 'החשובות'].includes(n.children[0]),
+      );
+      assert.deepEqual(
+        sort.map(x => x.props['aria-pressed']),
+        [true, false],
+      );
+      const opener = nodes.find(n => n.props?.['aria-haspopup'] === 'dialog');
+      assert.equal(text(opener), he ? 'מסננים' : 'Фильтры');
+      const all = text(root);
+      assert.doesNotMatch(all, /От 4|От 7|От 9|ומעלה|Точное название/);
+      assert.equal(
+        nodes.some(n => n.type === 'form'),
+        false,
+        'no Apply form',
+      );
+      const dialog = nodes.find(n => n.props?.role === 'dialog');
+      if (!open) {
+        assert.equal(dialog, undefined);
+        continue;
+      }
+      assert.equal(dialog.props['aria-modal'], 'true');
+      assert.equal(nodes.filter(n => n.type === 'input' && n.props.type === 'checkbox').length, 1);
+      assert.equal(nodes.filter(n => n.type === 'select').length, 1, 'outlet list');
+      assert.equal(nodes.filter(n => n.type === 'input' && n.props.type === 'search').length, 0);
+      assert.match(all, he ? /תקיפה/ : /Удары/);
+      assert.match(all, he ? /24 שעות/ : /24 часа/);
+    }
 });
