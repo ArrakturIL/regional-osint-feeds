@@ -67,7 +67,12 @@ export function topEvents(stories, lang, now = Date.now()) {
   );
   const groups = [];
   for (const s of pool) {
-    const k = { s, words: topWords(s.title), names: topNames(s.title) };
+    // 29.11 (live): grouped by the translated title, Hebrew found 1 event where
+    // Russian found 3 — Hebrew prefixes (ו/ה/ב/ל…) and the lack of capitals
+    // break word and name matching. The source headline is the same for both
+    // pages, so «Главное» is the same set of events in RU and HE.
+    const key = s.original_headline || s.title;
+    const k = { s, words: topWords(key), names: topNames(key) };
     const g = groups.find(x => x.items.some(y => topSame(k, y)));
     if (g) g.items.push(k);
     else groups.push({ items: [k] });

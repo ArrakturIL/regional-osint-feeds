@@ -138,3 +138,52 @@ test('lead excerpt ends on a whole sentence or a whole word, never mid-word (own
   assert.equal(ctx.trimExcerpt('Источники говорят о давлении израильско…'), 'Источники говорят о давлении…');
   assert.equal(ctx.trimExcerpt('Короткое описание.'), 'Короткое описание.');
 });
+
+// 29.11 (live): grouped by the translated title, Hebrew found 1 event where
+// Russian found 3 (and Russian merged different events). Both pages group by
+// the source headline, so they show the same events.
+test('RU and HE pages group by the source headline and show the same events', () => {
+  const pair = (en, ru, he, source) => [
+    s(ru, source, { original_headline: en }),
+    s(he, source, { original_headline: en }),
+  ];
+  const rows = [
+    pair(
+      'Eisenkot-Netanyahu unity talks said to collapse, no further meetings planned',
+      'Сообщается о срыве переговоров о единстве между Айзенкотом и Нетаньяху',
+      'דיווח: שיחות האיחוד בין אייזנקוט לנתניהו קרסו',
+      'Times of Israel',
+    ),
+    pair(
+      'Likud says Netanyahu and Eisenkot unity talks collapse',
+      'Переговоры Нетаньяху и Айзенкота о единстве провалились, заявили в «Ликуде»',
+      'השיחות בין נתניהו ואייזנקוט על אחדות קרסו, כך לפי הליכוד',
+      'Jerusalem Post',
+    ),
+    pair(
+      'IDF chief: settler attacks a breakdown in state governance',
+      'Начальник генштаба ЦАХАЛа: нападения поселенцев — крах госуправления',
+      'הרמטכ"ל: תקיפות המתנחלים הן קריסת המשילות',
+      'Times of Israel',
+    ),
+    pair(
+      'IDF Military Prosecution seeks death penalty for terrorist',
+      'Военная прокуратура ЦАХАЛа требует смертной казни для террориста',
+      'הפרקליטות הצבאית מבקשת עונש מוות למחבל',
+      'Jerusalem Post',
+    ),
+  ];
+  const ru = ctx.topEvents(
+    rows.map(x => x[0]),
+    'ru',
+    now,
+  );
+  const he = ctx.topEvents(
+    rows.map(x => x[1]),
+    'he',
+    now,
+  );
+  assert.equal(ru.length, 1, 'the settler and death-penalty stories are different events');
+  assert.equal(he.length, 1);
+  assert.deepEqual([...ru[0].outlets].sort(), [...he[0].outlets].sort());
+});
