@@ -43,6 +43,7 @@ export async function fetchLocalized(request, env, analystService) {
   if (path === '/api/stories') {
     return readLocalizedStories(env, lang, lim, {
       group: url.searchParams.get('group') || 'all',
+      region: url.searchParams.get('region') || '',
       before: Number(url.searchParams.get('before')),
     });
   }

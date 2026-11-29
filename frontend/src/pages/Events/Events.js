@@ -6,6 +6,7 @@ import { Intro } from '../../components/PageIntro/Intro.js';
 import { Head } from '../../components/SectionHead/Head.js';
 import { ruPlural } from '../../utils/ruPlural.js';
 import { StoryDossier } from '../../components/StoryDossier/StoryDossier.js';
+const STORY_REGION_KEYS = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq', 'other'];
 export function CasesPageV2({ visible, cases, error, feed }) {
   const [group, setGroup] = useState('all'),
     [expanded, setExpanded] = useState(null),
@@ -34,6 +35,17 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         moreError: 'הטעינה נכשלה. אפשר לנסות שוב.',
         load: 'טוענים תיקי אירועים…',
         disclaimer: 'אנו מסכמים מקורות ומציינים מי דיווח מה.',
+        regionLabel: 'אזור',
+        allRegions: 'כל האזורים',
+        regions: {
+          israel: 'ישראל ועזה',
+          lebanon_syria: 'לבנון וסוריה',
+          iran: 'איראן',
+          gulf: 'המפרץ',
+          red_sea: 'תימן וים סוף',
+          iraq: 'עיראק',
+          other: 'אחר',
+        },
       }
     : {
         kicker: 'ИСТОРИИ · ОТ ПЕРВОИСТОЧНИКА ДО ВЫВОДА',
@@ -57,6 +69,17 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         moreError: 'Не удалось загрузить. Попробуй ещё раз.',
         load: 'Загружаем журнал мониторинга…',
         disclaimer: 'Мы пересказываем источники и указываем, кто что сообщил.',
+        regionLabel: 'Регион',
+        allRegions: 'Все регионы',
+        regions: {
+          israel: 'Израиль и Газа',
+          lebanon_syria: 'Ливан и Сирия',
+          iran: 'Иран',
+          gulf: 'Залив',
+          red_sea: 'Йемен и Красное море',
+          iraq: 'Ирак',
+          other: 'Прочее',
+        },
       };
   const list = Array.isArray(cases?.stories) ? cases.stories : [];
   // 29.11 (GPT audit, owner): older stories of a rubric load page by page;
@@ -75,17 +98,26 @@ export function CasesPageV2({ visible, cases, error, feed }) {
   // Owner 21.11: a chip shows how many stories it holds, so a rare group
   // (aviation is often one story) reads as rare rather than broken.
   const inGroup = key => all.filter(x => key === 'all' || x.group === key);
-  const filtered = inGroup(group);
+  // 29.11 (owner): «Безопасность» — 2/3 of all stories — splits by region.
+  const [region, setRegion] = useState('all');
+  const byRegion = group === 'security' && region !== 'all';
+  const filtered = inGroup(group).filter(x => !byRegion || (x.regions || []).includes(region));
+  const pk = byRegion ? 'security:' + region : group;
   // 29.11 (owner): «не больше 10 на категорию, включая „Все“»; each tap adds 10.
   const STEP = 10;
   const [cap, setCap] = useState({});
-  const limit = cap[group] || STEP;
+  const limit = cap[pk] || STEP;
   const visibleList = filtered.slice(0, limit);
   // 28.11: chip numbers are the server's per-rubric totals for 45 days, not a
   // count inside whatever slice the page happens to hold.
   const total = key => (Number.isFinite(cases?.groupCounts?.[key]) ? cases.groupCounts[key] : inGroup(key).length);
+  const regionTotal = key =>
+    Number.isFinite(cases?.regionCounts?.[key])
+      ? cases.regionCounts[key]
+      : inGroup('security').filter(x => (x.regions || []).includes(key)).length;
+  const shownTotal = byRegion ? regionTotal(region) : total(group);
   const loadMore = async () => {
-    const g = group,
+    const g = pk,
       next = limit + STEP;
     // The first page is contiguous only at the top (newest 40 + newest 10 per
     // rubric), so every tap asks the server for the 10 right after the last
@@ -104,7 +136,8 @@ export function CasesPageV2({ visible, cases, error, feed }) {
           '&limit=' +
           STEP +
           '&group=' +
-          encodeURIComponent(g) +
+          encodeURIComponent(group) +
+          (byRegion ? '&region=' + encodeURIComponent(region) : '') +
           '&before=' +
           Math.min(...shown),
       );
@@ -121,8 +154,13 @@ export function CasesPageV2({ visible, cases, error, feed }) {
   const canMore =
     !!cases &&
     visibleList.length > 0 &&
-    total(group) > visibleList.length &&
-    (filtered.length > visibleList.length || !pages[group]?.done);
+    shownTotal > visibleList.length &&
+    (filtered.length > visibleList.length || !pages[pk]?.done);
+  // A region holds fewer than 10 of the first page → fetch up to 10 at once.
+  useEffect(() => {
+    if (byRegion && cases && visibleList.length < Math.min(STEP, shownTotal) && !pages[pk]?.done && !paging)
+      loadMore();
+  }, [pk, cases, pages[pk]?.done]);
   const id = new URLSearchParams(location.search).get('story');
   useEffect(() => {
     if (!id || deepLinkVisited.current === id || !all.some(x => x.id === id)) return;
@@ -161,7 +199,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         title: strings.head,
         sub: strings.sub,
         icon: 'files',
-        right: t('span', 'hint', strings.count(total(group))),
+        right: t('span', 'hint', strings.count(shownTotal)),
       }),
       h(
         'div',
@@ -183,6 +221,31 @@ export function CasesPageV2({ visible, cases, error, feed }) {
           );
         }),
       ),
+      group === 'security' && cases
+        ? h(
+            'div',
+            { className: 'filters rw-region-filters', role: 'group', 'aria-label': strings.regionLabel },
+            ...[['all', strings.allRegions], ...STORY_REGION_KEYS.map(k => [k, strings.regions[k]])].map(
+              ([key, label]) => {
+                const n = key === 'all' ? total('security') : regionTotal(key);
+                return key !== 'all' && !n
+                  ? null
+                  : h(
+                      'button',
+                      {
+                        type: 'button',
+                        key,
+                        'aria-pressed': region === key,
+                        className: region === key ? 'active' : '',
+                        onClick: () => setRegion(key),
+                      },
+                      label,
+                      h('b', { className: 'rw-filter-count' }, String(n)),
+                    );
+              },
+            ),
+          )
+        : null,
       cases && error ? h(FeedState, { feed }) : null,
       id && cases && !all.some(s => s.id === id)
         ? h(
@@ -206,8 +269,8 @@ export function CasesPageV2({ visible, cases, error, feed }) {
           ? h(FeedState, { feed })
           : h(Loading, { label: strings.load }),
       cases && !filtered.length ? t('p', 'hint', strings.empty) : null,
-      cases && visibleList.length && total(group) > visibleList.length
-        ? t('p', 'hint', strings.shown(visibleList.length, total(group)))
+      cases && visibleList.length && shownTotal > visibleList.length
+        ? t('p', 'hint', strings.shown(visibleList.length, shownTotal))
         : null,
       canMore
         ? h(
@@ -218,10 +281,10 @@ export function CasesPageV2({ visible, cases, error, feed }) {
               disabled: paging?.state === 'loading',
               onClick: loadMore,
             },
-            paging?.state === 'loading' && paging.group === group ? strings.moreLoading : strings.more,
+            paging?.state === 'loading' && paging.group === pk ? strings.moreLoading : strings.more,
           )
         : null,
-      paging?.state === 'error' && paging.group === group ? t('p', 'hint', strings.moreError) : null,
+      paging?.state === 'error' && paging.group === pk ? t('p', 'hint', strings.moreError) : null,
     ),
     t('p', 'rw-fineprint', strings.disclaimer),
   );
