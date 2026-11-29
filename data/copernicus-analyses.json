@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "copernicus_ems",
-  "checked_at": "2026-11-27T21:15:00.423424Z",
+  "checked_at": "2026-11-29T07:22:00.975867Z",
   "state": "partial",
   "products": [
     {
@@ -21,7 +21,7 @@
       "report_url": null,
       "source_api": "unified",
       "evidence_type": "official_activation_metadata_not_damage_confirmation",
-      "collected_at": "2026-11-27T21:15:00.423424Z"
+      "collected_at": "2026-11-29T07:22:00.975867Z"
     },
     {
       "code": "EMSR750",
@@ -40,7 +40,7 @@
       "report_url": null,
       "source_api": "unified",
       "evidence_type": "official_activation_metadata_not_damage_confirmation",
-      "collected_at": "2026-11-27T21:15:00.423424Z"
+      "collected_at": "2026-11-29T07:22:00.975867Z"
     }
   ],
   "pages": {
