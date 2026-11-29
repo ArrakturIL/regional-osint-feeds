@@ -1052,3 +1052,8 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   font-size: 11px;
   white-space: nowrap;
 }
+.rw-official-checked {
+  margin: -4px 0 10px;
+  color: var(--rw7-text-3);
+  font: 12px var(--rw7-mono);
+}

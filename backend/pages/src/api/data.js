@@ -120,11 +120,22 @@ function advisoryGroups(rows) {
   const out = { easa: [], fcdo: [], state: [] };
   const key = { easa: 'easa', fcdo: 'fcdo', state_dept: 'state' };
   const seen = new Set();
+  // 29.11 (GPT audit): explicit dates. EASA's validity index (step 6) gives the
+  // revision, status and «valid until» of each CZIB page; the RSS row is the
+  // item, the index row enriches it and is never shown on its own.
+  const easaIndex = new Map();
+  for (const row of rows) {
+    if (row.source !== 'easa') continue;
+    const raw = json(row.payload);
+    const url = validHttps(raw.url);
+    if (raw.evidence === 'easa_official_index' && url && !easaIndex.has(url)) easaIndex.set(url, raw);
+  }
   for (const row of rows) {
     const k = key[row.source];
     if (!k) continue;
     const raw = json(row.payload),
       url = validHttps(raw.url);
+    if (raw.evidence === 'easa_official_index') continue;
     if (!url || seen.has(url)) continue;
     seen.add(url);
     const published = str(raw.updated_at) || str(raw.published) || null;
@@ -142,7 +153,16 @@ function advisoryGroups(rows) {
             ? str(raw.description).slice(0, 300)
             : '',
       observed: ISO(row.observed_at),
+      // FCDO and the State Department date a standing page by its last update.
+      date_kind: row.source === 'easa' ? 'published' : 'updated',
     };
+    const index = row.source === 'easa' ? easaIndex.get(url) : null;
+    if (index) {
+      const iso = v => (v && Number.isFinite(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null);
+      item.valid_until = iso(index.valid_until);
+      item.revised = iso(index.revision_at);
+      item.active = String(index.status || '').toLowerCase() === 'active';
+    }
     if (item.title) out[k].push(item);
   }
   // Newest first by the source's own date, three per body.
@@ -208,7 +228,7 @@ export async function dataFromD1(env, nowMs = Date.now(), lang = 'ru') {
   const scenesSql =
     "WITH ranked AS (SELECT observed_at,payload,ROW_NUMBER() OVER(PARTITION BY json_extract(payload,'$.scene_id') ORDER BY observed_at DESC) n FROM observations WHERE source='sentinel_catalog') SELECT observed_at,payload FROM ranked WHERE n=1 ORDER BY observed_at DESC,json_extract(payload,'$.acquired_at') DESC LIMIT 10";
   const advisorySql =
-    "WITH latest AS (SELECT source,observed_at,payload,ROW_NUMBER() OVER(PARTITION BY source,json_extract(payload,'$.url') ORDER BY observed_at DESC) ver FROM observations WHERE source IN ('" +
+    "WITH latest AS (SELECT source,observed_at,payload,ROW_NUMBER() OVER(PARTITION BY source,json_extract(payload,'$.url'),json_extract(payload,'$.evidence') ORDER BY observed_at DESC) ver FROM observations WHERE source IN ('" +
     ADVISORY_SOURCES.join("','") +
     "')), unique_rows AS (SELECT source,observed_at,payload,ROW_NUMBER() OVER(PARTITION BY source ORDER BY observed_at DESC) n FROM latest WHERE ver=1) SELECT source,observed_at,payload FROM unique_rows WHERE n<=40 ORDER BY source,observed_at DESC";
   const [markets, official, scenes, status, advisories] = await db.batch([

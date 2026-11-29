@@ -300,3 +300,40 @@ test('official advisories exclude retired UKMTO records and keep FCDO updates', 
   assert.equal(easa.length, 1, 'one bulletin, its newest revision');
   assert.match(easa[0].url, /-r4$/);
 });
+
+// 29.11 (GPT audit): official items say which date they show; EASA RSS items
+// carry revision, status and «valid until» from the validity index, and the
+// index row itself is never listed.
+test('advisories: date kind per body; EASA enriched from its validity index', () => {
+  const url = 'https://www.easa.europa.eu/domains/air-operations/czibs/czib-2026-04-r3';
+  const row = (source, payload, at = Date.parse('2026-11-28T22:47:00Z')) => ({
+    source,
+    observed_at: at,
+    payload: JSON.stringify(payload),
+  });
+  const d = assembleData({
+    advisoryRows: [
+      row('easa', { title: 'Airspace of Iran', url, published: 'Tue, 12 May 2026 13:42:06 +0000' }),
+      row('easa', {
+        title: 'Airspace of Iran',
+        url,
+        evidence: 'easa_official_index',
+        status: 'active',
+        valid_until: '2027-01-31T23:59:59.000Z',
+        revision_at: '2026-11-16T09:43:00+02:00',
+      }),
+      row('fcdo', {
+        title: 'Syria travel advice',
+        url: 'https://www.gov.uk/foreign-travel-advice/syria',
+        updated_at: '2026-11-18T16:36:20Z',
+      }),
+    ],
+  });
+  assert.equal(d.advisories.easa.length, 1, 'the index row is not an item');
+  const e = d.advisories.easa[0];
+  assert.equal(e.date_kind, 'published');
+  assert.equal(e.valid_until, '2027-01-31T23:59:59.000Z');
+  assert.equal(e.revised, '2026-11-16T07:43:00.000Z');
+  assert.equal(e.active, true);
+  assert.equal(d.advisories.fcdo[0].date_kind, 'updated');
+});

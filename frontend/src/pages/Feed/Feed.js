@@ -1,6 +1,6 @@
 import { UI_HE, h, t, useState } from '../../app/runtime.js';
 import { NewsArchive } from '../../components/NewsArchive/NewsArchive.js';
-import { OfficialGroup, fmtDay } from '../../components/Official/OfficialGroup.js';
+import { OfficialGroup, checkedLine, officialDates } from '../../components/Official/OfficialGroup.js';
 import { External } from '../../components/External/External.js';
 import { Intro } from '../../components/PageIntro/Intro.js';
 
@@ -37,11 +37,8 @@ export function FeedPage({ data, officialPosts }) {
         seaHelp: 'אזהרות MARAD שעדיין מוגדרות פעילות. מסמך פעיל אינו אירוע חדש.',
         noSea: 'אין כרגע אזהרות MARAD פעילות במידע שהתקבל.',
         standing: 'הנחיות קבועות וארכיון',
-        standingHelp: 'מסמכי נסיעה ומרחב אווירי ופרסומים ישנים. התאריך הוא תאריך המסמך או עדכונו, לא בהכרח סוף תוקפו.',
+        standingHelp: 'מסמכי נסיעה ומרחב אווירי ופרסומים ישנים. לכל אחד מצוין איזה תאריך מוצג: פרסום, עדכון או תוקף.',
         source: 'למקור',
-        date: 'פורסם',
-        active: 'בתוקף לפי המקור בעת הבדיקה',
-        unknownDate: 'תאריך פרסום לא ידוע',
         older: 'פרסומי CENTCOM ישנים',
         centcom: 'CENTCOM',
         marad: 'MARAD',
@@ -66,11 +63,8 @@ export function FeedPage({ data, officialPosts }) {
         seaHelp: 'Действующие предупреждения MARAD. Действующий документ не означает новое происшествие.',
         noSea: 'В полученных данных нет действующих предупреждений MARAD.',
         standing: 'Постоянные рекомендации и архив',
-        standingHelp: 'Рекомендации для поездок, воздушного пространства и старые пресс-релизы. Дата документа не означает окончания его действия.',
+        standingHelp: 'Рекомендации для поездок, воздушного пространства и старые пресс-релизы. У каждого — какая это дата: публикация, обновление или срок действия.',
         source: 'Первоисточник',
-        date: 'Опубликовано',
-        active: 'Действует по состоянию на последнюю проверку',
-        unknownDate: 'Дата выпуска неизвестна',
         older: 'Старые публикации CENTCOM',
         centcom: 'CENTCOM',
         marad: 'MARAD',
@@ -109,14 +103,7 @@ export function FeedPage({ data, officialPosts }) {
         h(
           'small',
           { className: 'rw-official-compact-meta' },
-          label,
-          ' · ',
-          publicationMs(x) !== null
-            ? L.date + ': ' + fmtDay(publicationMs(x))
-            : active
-              ? L.unknownDate
-              : '',
-          active ? ' · ' + L.active : '',
+          [label, ...officialDates(active ? { ...x, active: true } : x)].join(' · '),
         ),
       ),
       x.url ? h(External, { url: x.url }, L.source) : null,
@@ -155,7 +142,7 @@ export function FeedPage({ data, officialPosts }) {
             'section',
             { className: 'rw-official-layer', 'aria-label': L.fresh },
             h('h2', null, L.fresh),
-            t('p', 'hint', L.freshHelp),
+            t('p', 'hint', [L.freshHelp, checkedLine(data?.sources, ['idf_official', 'centcom_dvids'])].filter(Boolean).join(' ')),
             fresh.length
               ? h('div', { className: 'rw-official-compact-list' }, ...fresh.map(x => compact(x, x.agency)))
               : t('p', 'hint', L.noFresh),
@@ -164,7 +151,7 @@ export function FeedPage({ data, officialPosts }) {
             'section',
             { className: 'rw-official-layer', 'aria-label': L.sea },
             h('h2', null, L.sea),
-            t('p', 'hint', L.seaHelp),
+            t('p', 'hint', [L.seaHelp, checkedLine(data?.sources, ['marad_official'])].filter(Boolean).join(' ')),
             marine.length
               ? h(
                   'div',
@@ -182,16 +169,17 @@ export function FeedPage({ data, officialPosts }) {
               'div',
               { className: 'rw-official-archive-grid' },
               ...[
-                [L.easa, adv.easa],
-                [L.fcdo, adv.fcdo],
-                [L.state, adv.state],
-                [L.older, olderCentcom],
-              ].map(([name, items]) =>
+                [L.easa, adv.easa, ['easa']],
+                [L.fcdo, adv.fcdo, ['fcdo']],
+                [L.state, adv.state, ['state_dept']],
+                [L.older, olderCentcom, ['centcom_dvids']],
+              ].map(([name, items, ids]) =>
                 h(OfficialGroup, {
                   key: name,
                   name,
                   items: items || [],
                   empty: L.archiveEmpty,
+                  checked: checkedLine(data?.sources, ids),
                 }),
               ),
             ),
