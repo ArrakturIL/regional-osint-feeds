@@ -36,8 +36,9 @@ export function GlobalHeader({ active, go }) {
     ['', 'Главная', 'ראשי'],
     ['feed', 'Лента', 'עדכונים'],
     ['events', 'Истории', 'אירועים'],
-    ['data', 'Данные', 'נתונים'],
+    // 29.11 (owner): «Аналитики» before «Данные».
     ['analysts', 'Аналитики', 'פרשנים'],
+    ['data', 'Данные', 'נתונים'],
   ];
   const sections = (className, id) =>
     h(
