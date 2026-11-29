@@ -13,6 +13,7 @@ export function rwNormalizeNewsArticle(x) {
     source: x.source,
     title: x.headline || '',
     original: x.headline,
+    original_headline: x.original_headline || '',
     excerpt: x.summary || '',
     comment: x.comment,
     url: x.url,
