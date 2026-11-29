@@ -2,6 +2,7 @@ import { CASE_GROUPS, caseGroup } from './case-group.mjs';
 import { DAY, sourceText } from './shared.mjs';
 import { respond, localized, fieldLocale } from './read-core.mjs';
 import { allowedOnPage } from './display-policy.mjs';
+import { textRegions } from '../tension/indicators.mjs';
 
 const DATE_PREFIX = /^\d{4}-\d{2}(?:-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?)?/;
 
@@ -133,6 +134,21 @@ export function storyDetails(data, lang) {
     last_material_change_at: changed,
   };
 }
+// 29.11 (owner): «Безопасность» is 2/3 of the stories, so it splits by region.
+// GPT may name them (payload.region / payload.regions with the tension-index
+// ids); otherwise the title decides, then the summary. A story can sit in two
+// regions; none found → 'other'.
+export const STORY_REGIONS = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq', 'other'];
+export function storyRegions(row) {
+  const named = [row?.region, ...(Array.isArray(row?.regions) ? row.regions : [])]
+    .map(x => String(x || '').trim())
+    .filter(x => STORY_REGIONS.includes(x) && x !== 'other');
+  if (named.length) return [...new Set(named)];
+  const byTitle = textRegions(row?.title);
+  if (byTitle.length) return byTitle;
+  const bySummary = textRegions(row?.summary);
+  return bySummary.length ? bySummary : ['other'];
+}
 // 28.11 (GPT audit): «События» filtered rubrics in the browser after a global
 // LIMIT 40, so «Авиация» showed one story while two more sat at ranks 71–72.
 // A light pass classifies every story of the 45-day window first; the page
@@ -145,22 +161,40 @@ const WINDOW_ROWS = 500;
 export async function readLocalizedStories(env, lang, lim, page = {}) {
   const since = Date.now() - 45 * DAY;
   const light = await env.CORE_DB.prepare(
-    "SELECT n.event_id,n.updated_at_ms,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?",
+    "SELECT n.event_id,n.updated_at_ms,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat,CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.region') END region,CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.regions') END regions,CASE WHEN json_valid(n.payload) THEN COALESCE(json_extract(n.payload,'$.title_ru'),json_extract(n.payload,'$.headline_ru'),json_extract(n.payload,'$.title')) END title,CASE WHEN json_valid(n.payload) THEN substr(COALESCE(json_extract(n.payload,'$.summary_ru'),json_extract(n.payload,'$.description_ru'),''),1,600) END summary FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?",
   )
     .bind(since, WINDOW_ROWS)
     .all();
   const index = (light.results || []).filter(r => r && r.event_id);
+  const regionsOf = new Map();
+  for (const r of index) {
+    let list = r.regions;
+    try {
+      if (typeof list === 'string') list = JSON.parse(list);
+    } catch {
+      list = null;
+    }
+    regionsOf.set(r.event_id, storyRegions({ ...r, regions: list }));
+  }
+  const region_counts = Object.fromEntries(STORY_REGIONS.map(x => [x, 0]));
   const group_counts = { all: index.length, ...Object.fromEntries(CASE_GROUPS.map(g => [g, 0])) };
   const paging =
     Number.isFinite(page.before) && page.before > 0 && ['all', ...CASE_GROUPS].includes(page.group);
+  const region =
+    paging && page.group === 'security' && STORY_REGIONS.includes(page.region) ? page.region : null;
   const picked = new Set(paging ? [] : index.slice(0, lim).map(r => r.event_id));
   const perGroup = Object.fromEntries(CASE_GROUPS.map(g => [g, 0]));
   let more = 0;
   for (const r of index) {
     const g = caseGroup(r.cat);
     group_counts[g] += 1;
+    if (g === 'security') for (const x of regionsOf.get(r.event_id)) region_counts[x] += 1;
     if (paging) {
-      if ((page.group === 'all' || page.group === g) && r.updated_at_ms < page.before) {
+      if (
+        (page.group === 'all' || page.group === g) &&
+        (!region || regionsOf.get(r.event_id).includes(region)) &&
+        r.updated_at_ms < page.before
+      ) {
         if (picked.size < lim) picked.add(r.event_id);
         else more += 1;
       }
@@ -218,6 +252,7 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
         ...storyDetails(data, lang),
         category: data.category || n.category || null,
         group: caseGroup(data.category || n.category),
+        regions: regionsOf.get(n.event_id) || ['other'],
         updated_at_ms: n.updated_at_ms,
         content_language: t.content_language,
       };
@@ -229,6 +264,7 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
     requested_language: lang,
     stories: valid,
     group_counts,
+    region_counts,
     ...(paging ? { has_more: more > 0 } : {}),
     localized_count: valid.filter(x => x.localization_complete).length,
   });

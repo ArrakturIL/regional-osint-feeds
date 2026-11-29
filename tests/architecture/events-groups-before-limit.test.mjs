@@ -121,3 +121,66 @@ test('paging: a bad group or cursor falls back to the first page', async () => {
   assert.equal(body.stories[0].id, 'e0');
   assert.equal(body.has_more, undefined);
 });
+
+// 29.11 (owner): «Безопасность» splits by region — named by GPT, else from the
+// title, then the summary; counts are honest and pages filter by region.
+test('story regions: GPT field first, then title, then summary, else other', async () => {
+  const { storyRegions } = await import('../../backend/editor/src/localization/stories-reader.mjs');
+  assert.deepEqual(storyRegions({ region: 'iran', title: 'Удар по Газе' }), ['iran']);
+  assert.deepEqual(storyRegions({ regions: ['gulf', 'red_sea', 'mars'] }), ['gulf', 'red_sea']);
+  assert.deepEqual(storyRegions({ title: 'Хуситы атаковали судно у берегов Йемена' }), ['red_sea']);
+  assert.deepEqual(storyRegions({ title: 'Удар по складу', summary: 'В Багдаде…' }), ['iraq']);
+  assert.deepEqual(storyRegions({ title: 'Санкции против посредников' }), ['other']);
+});
+
+test('security pages by region: counts per region, region filter, other rubrics unaffected', async () => {
+  const regionRows = Array.from({ length: 30 }, (_, i) => ({
+    event_id: 'r' + i,
+    cat: 'security_incident',
+    region: null,
+    regions: null,
+    title:
+      i % 3 === 0
+        ? 'Удар по Газе ' + i
+        : i % 3 === 1
+          ? 'Атака хуситов в Йемене ' + i
+          : 'Пуск ракет из Ливана ' + i,
+    summary: '',
+    payload: JSON.stringify({ title_ru: 'Событие ' + i, summary_ru: 'Текст', category: 'security_incident' }),
+    updated_at_ms: Date.now() - i * 1000,
+  }));
+  const env = {
+    CORE_DB: {
+      prepare(sql) {
+        let args = [];
+        const api = {
+          bind(...a) {
+            args = a;
+            return api;
+          },
+          async all() {
+            if (/json_valid/.test(sql) && /LIMIT \?/.test(sql)) return { results: regionRows };
+            const ids = new Set(args);
+            return { results: regionRows.filter(r => ids.has(r.event_id)) };
+          },
+          async first() {
+            return null;
+          },
+        };
+        return api;
+      },
+    },
+  };
+  const first = await (await readLocalizedStories(env, 'ru', 40)).json();
+  assert.deepEqual(
+    { ...first.region_counts },
+    { israel: 10, lebanon_syria: 10, iran: 0, gulf: 0, red_sea: 10, iraq: 0, other: 0 },
+  );
+  assert.ok(first.stories.every(s => Array.isArray(s.regions) && s.regions.length));
+  const page = await (
+    await readLocalizedStories(env, 'ru', 5, { group: 'security', region: 'red_sea', before: Date.now() + 1 })
+  ).json();
+  assert.equal(page.stories.length, 5);
+  assert.ok(page.stories.every(s => s.regions.includes('red_sea')));
+  assert.equal(page.has_more, true);
+});

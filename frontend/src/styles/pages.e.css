@@ -1032,3 +1032,23 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   color: var(--rw7-text);
   font: 15px inherit;
 }
+
+/* 29.11 (owner): «Безопасность» by region — one scrollable row of small chips. */
+.rw-page .filters.rw-region-filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
+  margin-top: 8px;
+  padding-bottom: 2px;
+}
+.rw-page .filters.rw-region-filters::-webkit-scrollbar {
+  display: none;
+}
+.rw-page .filters.rw-region-filters button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}

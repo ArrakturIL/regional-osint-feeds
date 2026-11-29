@@ -146,6 +146,7 @@ export function App() {
     ? {
         stories: readyCases,
         groupCounts: cases.value.group_counts || null,
+        regionCounts: cases.value.region_counts || null,
         sourceCoverage: {
           hasKnownGaps:
             Array.isArray(overview.value?.sources) &&
