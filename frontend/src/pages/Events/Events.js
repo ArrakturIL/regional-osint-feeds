@@ -29,6 +29,9 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         switchOriginal: 'הצג את הגרסה הרוסית',
         empty: 'אין כרגע תיקים בקטגוריה זו.',
         shown: (n, m) => 'מוצגים ' + n + ' האחרונים מתוך ' + m + ' מ־45 הימים האחרונים.',
+        more: 'הצגת עוד',
+        moreLoading: 'טוענים…',
+        moreError: 'הטעינה נכשלה. אפשר לנסות שוב.',
         load: 'טוענים תיקי אירועים…',
         disclaimer: 'אנו מסכמים מקורות ומציינים מי דיווח מה.',
       }
@@ -49,11 +52,26 @@ export function CasesPageV2({ visible, cases, error, feed }) {
         switchOriginal: 'Открыть оригинал',
         empty: 'В этой категории пока нет записей.',
         shown: (n, m) => 'Показаны последние ' + n + ' из ' + m + ' за 45 дней.',
+        more: 'Показать ещё',
+        moreLoading: 'Загружаем…',
+        moreError: 'Не удалось загрузить. Попробуй ещё раз.',
         load: 'Загружаем журнал мониторинга…',
         disclaimer: 'Мы пересказываем источники и указываем, кто что сообщил.',
       };
   const list = Array.isArray(cases?.stories) ? cases.stories : [];
-  const all = list.map(normalizeCase);
+  // 29.11 (GPT audit, owner): older stories of a rubric load page by page;
+  // pages are kept per rubric and merged with the first page by id.
+  const [pages, setPages] = useState({}),
+    [paging, setPaging] = useState(null);
+  const seenIds = new Set(list.map(x => x.id));
+  const all = [
+    ...list,
+    ...Object.values(pages)
+      .flatMap(p => p.items)
+      .filter(x => x?.id && !seenIds.has(x.id) && seenIds.add(x.id)),
+  ]
+    .sort((a, b) => (b.updated_at_ms || 0) - (a.updated_at_ms || 0))
+    .map(normalizeCase);
   // Owner 21.11: a chip shows how many stories it holds, so a rare group
   // (aviation is often one story) reads as rare rather than broken.
   const inGroup = key => all.filter(x => key === 'all' || x.group === key);
@@ -61,6 +79,30 @@ export function CasesPageV2({ visible, cases, error, feed }) {
   // 28.11: chip numbers are the server's per-rubric totals for 45 days, not a
   // count inside whatever slice the page happens to hold.
   const total = key => (Number.isFinite(cases?.groupCounts?.[key]) ? cases.groupCounts[key] : inGroup(key).length);
+  const loadMore = async () => {
+    const shown = filtered.map(x => x.updated_at_ms).filter(Number.isFinite);
+    if (!shown.length || paging?.state === 'loading') return;
+    const g = group;
+    setPaging({ group: g, state: 'loading' });
+    try {
+      const r = await fetch(
+        '/api/stories?lang=' +
+          (UI_HE ? 'he' : 'ru') +
+          '&limit=20&group=' +
+          encodeURIComponent(g) +
+          '&before=' +
+          Math.min(...shown),
+      );
+      if (!r.ok) throw new Error(String(r.status));
+      const body = await r.json();
+      const items = Array.isArray(body?.stories) ? body.stories : [];
+      setPages(p => ({ ...p, [g]: { items: [...(p[g]?.items || []), ...items], done: !body.has_more } }));
+      setPaging(null);
+    } catch {
+      setPaging({ group: g, state: 'error' });
+    }
+  };
+  const canMore = !!cases && filtered.length > 0 && total(group) > filtered.length && !pages[group]?.done;
   const id = new URLSearchParams(location.search).get('story');
   useEffect(() => {
     if (!id || deepLinkVisited.current === id || !all.some(x => x.id === id)) return;
@@ -145,6 +187,19 @@ export function CasesPageV2({ visible, cases, error, feed }) {
       cases && filtered.length && total(group) > filtered.length
         ? t('p', 'hint', strings.shown(filtered.length, total(group)))
         : null,
+      canMore
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'more',
+              disabled: paging?.state === 'loading',
+              onClick: loadMore,
+            },
+            paging?.state === 'loading' && paging.group === group ? strings.moreLoading : strings.more,
+          )
+        : null,
+      paging?.state === 'error' && paging.group === group ? t('p', 'hint', strings.moreError) : null,
     ),
     t('p', 'rw-fineprint', strings.disclaimer),
   );

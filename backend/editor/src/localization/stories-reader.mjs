@@ -140,27 +140,43 @@ export function storyDetails(data, lang) {
 // honest per-rubric counts.
 const PER_GROUP = 10;
 const WINDOW_ROWS = 500;
-export async function readLocalizedStories(env, lang, lim) {
+// 29.11 (GPT audit, owner): older stories of a rubric load page by page —
+// `group` + `before` (updated_at_ms of the oldest story already shown).
+export async function readLocalizedStories(env, lang, lim, page = {}) {
   const since = Date.now() - 45 * DAY;
   const light = await env.CORE_DB.prepare(
-    "SELECT n.event_id,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?",
+    "SELECT n.event_id,n.updated_at_ms,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?",
   )
     .bind(since, WINDOW_ROWS)
     .all();
   const index = (light.results || []).filter(r => r && r.event_id);
   const group_counts = { all: index.length, ...Object.fromEntries(CASE_GROUPS.map(g => [g, 0])) };
-  const picked = new Set(index.slice(0, lim).map(r => r.event_id));
+  const paging =
+    Number.isFinite(page.before) && page.before > 0 && ['all', ...CASE_GROUPS].includes(page.group);
+  const picked = new Set(paging ? [] : index.slice(0, lim).map(r => r.event_id));
   const perGroup = Object.fromEntries(CASE_GROUPS.map(g => [g, 0]));
+  let more = 0;
   for (const r of index) {
     const g = caseGroup(r.cat);
     group_counts[g] += 1;
-    if (perGroup[g] < PER_GROUP) {
+    if (paging) {
+      if ((page.group === 'all' || page.group === g) && r.updated_at_ms < page.before) {
+        if (picked.size < lim) picked.add(r.event_id);
+        else more += 1;
+      }
+    } else if (perGroup[g] < PER_GROUP) {
       perGroup[g] += 1;
       picked.add(r.event_id);
     }
   }
   if (!picked.size)
-    return respond({ requested_language: lang, stories: [], group_counts, localized_count: 0 });
+    return respond({
+      requested_language: lang,
+      stories: [],
+      group_counts,
+      localized_count: 0,
+      has_more: false,
+    });
   const ids = [...picked];
   const cols = 'SELECT n.event_id,n.category,n.payload,n.updated_at_ms';
   const joined =
@@ -213,6 +229,7 @@ export async function readLocalizedStories(env, lang, lim) {
     requested_language: lang,
     stories: valid,
     group_counts,
+    ...(paging ? { has_more: more > 0 } : {}),
     localized_count: valid.filter(x => x.localization_complete).length,
   });
 }
