@@ -47,7 +47,7 @@ for (const he of [false, true]) {
   test(`${he ? 'HE' : 'RU'}: section link click routes in-app`, () => {
     const calls = [];
     const links = render(he, p => calls.push(p));
-    assert.equal(links.length, 5, 'Обстановка, Лента, События, Данные, Аналитики (21.11)');
+    assert.equal(links.length, 5, 'Главная, Лента, Истории, Аналитики, Данные (29.11)');
     assert.equal(click(links[1]), true);
     assert.equal(click(links[2]), true);
     assert.deepEqual(calls, he ? ['/he/feed', '/he/events'] : ['/feed', '/events']);
