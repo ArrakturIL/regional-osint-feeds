@@ -1,6 +1,6 @@
 import { classifyFailure, failureText } from '../../utils/feedFailure.js';
 import { rwNormalizeNewsArticle } from '../../api/normalizeNewsArticle.js';
-import { UI_HE, h, t, useEffect, useRef, useState } from '../../app/runtime.js';
+import { D, UI_HE, h, t, useEffect, useRef, useState } from '../../app/runtime.js';
 import { Loading } from '../Loading/Loading.js';
 import { NewsMasonry } from '../NewsMasonry/NewsMasonry.js';
 import { Head } from '../SectionHead/Head.js';
@@ -96,10 +96,10 @@ export function NewsArchive() {
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(null),
     [refresh, setRefresh] = useState(0);
-  const [draft, setDraft] = useState(archiveDefaults),
-    [applied, setApplied] = useState(() => ({ ...archiveDefaults(), fromMs: null, toMs: null }));
-  const [formError, setFormError] = useState(null),
-    [notice, setNotice] = useState(null);
+  const [applied, setApplied] = useState(() => ({ ...archiveDefaults(), fromMs: null, toMs: null })),
+    [sheet, setSheet] = useState(false),
+    [outlets, setOutlets] = useState([]);
+  const [notice, setNotice] = useState(null);
   const orderHash = useRef(null);
   const pageSize = 12,
     label = UI_HE;
@@ -139,6 +139,11 @@ export function NewsArchive() {
         p7min: '7 ומעלה',
         p9: '9 ומעלה',
         apply: 'החל מסננים',
+        filters: 'מסננים',
+        done: 'סיום',
+        anySource: 'כל המקורות',
+        multiOnly: 'רק מה שדיווחו כמה מערכות',
+        remove: 'הסרת המסנן',
         reset: 'איפוס',
         badDate: 'טווח תאריכים לא תקין.',
         changed: 'הסדר השתנה. חזרנו לעמוד הראשון כדי למנוע כפילויות.',
@@ -187,6 +192,11 @@ export function NewsArchive() {
         p7min: 'От 7',
         p9: 'От 9',
         apply: 'Применить',
+        filters: 'Фильтры',
+        done: 'Готово',
+        anySource: 'Все издания',
+        multiOnly: 'Только то, о чём сообщили несколько редакций',
+        remove: 'Убрать фильтр',
         reset: 'Сбросить',
         badDate: 'Некорректный диапазон дат.',
         changed: 'Лента изменилась. Перешли к первой странице, чтобы не дублировать новости.',
@@ -257,37 +267,30 @@ export function NewsArchive() {
   const pages = Math.max(1, Math.ceil(total / pageSize)),
     current = Math.min(page, pages),
     begin = (page - 1) * pageSize;
-  const setField = (key, value) => setDraft(x => ({ ...x, [key]: value }));
-  const apply = () => {
-    try {
-      const dates = rwArchiveRange(draft, Date.now());
-      setFormError(null);
-      setNotice(null);
-      orderHash.current = null;
-      setExpanded(null);
-      setPage(1);
-      setApplied({ ...draft, ...dates });
-    } catch {
-      setFormError(strings.badDate);
-    }
+  // 29.11 (owner): the filter box took ~650 px on a phone and asked for an
+  // «importance from 4/7/9» and an exact outlet name. One row now: order and a
+  // «Фильтры» button; the sheet changes the feed at once; active filters are
+  // chips with a cross.
+  const restart = () => {
+    orderHash.current = null;
+    setExpanded(null);
+    setNotice(null);
+    setPage(1);
+  };
+  const setFilter = (key, value) => {
+    setApplied(x => {
+      const next = { ...x, [key]: value };
+      return key === 'period' ? { ...next, ...rwArchiveRange({ period: value }, Date.now()) } : next;
+    });
+    restart();
   };
   const reset = () => {
-    setDraft(archiveDefaults());
-    setApplied({ ...archiveDefaults(), fromMs: null, toMs: null });
-    orderHash.current = null;
-    setExpanded(null);
-    setFormError(null);
-    setNotice(null);
-    setPage(1);
+    setApplied(x => ({ ...archiveDefaults(), sort: x.sort, fromMs: null, toMs: null }));
+    restart();
   };
   const sortBy = sort => {
-    if (applied.sort === sort && draft.sort === sort) return;
-    setDraft(x => ({ ...x, sort }));
-    setApplied(x => ({ ...x, sort }));
-    orderHash.current = null;
-    setExpanded(null);
-    setPage(1);
-    setNotice(null);
+    if (applied.sort === sort) return;
+    setFilter('sort', sort);
   };
   const move = next => {
     if (next < 1 || next > pages) return;
@@ -297,154 +300,179 @@ export function NewsArchive() {
       document.getElementById('all-news')?.scrollIntoView({ block: 'start', behavior: 'auto' }),
     );
   };
-  const field = (name, title, element) =>
-    h('label', { className: 'rw-archive-field', key: name }, h('span', null, title), element);
-  const choose = (name, value, options) =>
+  // Outlets for the sheet: those present in the newest page of the feed.
+  useEffect(() => {
+    if (!sheet || outlets.length) return;
+    fetch('/api/news?lang=' + (label ? 'he' : 'ru') + '&limit=40&sort=latest')
+      .then(r => (r.ok ? r.json() : null))
+      .then(body => {
+        const names = (body?.articles || []).map(x => x?.source).filter(Boolean);
+        setOutlets([...new Set(names)].sort((a, b) => a.localeCompare(b)));
+      })
+      .catch(() => {});
+  }, [sheet]);
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = e => e.key === 'Escape' && setSheet(false);
+    document.addEventListener('keydown', onKey);
+    document.getElementById('rw-filter-sheet')?.querySelector('button')?.focus();
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sheet]);
+  const CATEGORIES = [
+    ['strike', strings.strike],
+    ['military', strings.military],
+    ['negotiation', strings.negotiation],
+    ['diplomacy', strings.diplomacy],
+    ['election', strings.election],
+    ['governance', strings.governance],
+    ['sanctions', strings.sanctions],
+    ['statement', strings.statement],
+    ['other', strings.other],
+  ];
+  const PERIODS = [
+    ['all', strings.any],
+    ['24h', strings.p24],
+    ['72h', strings.p72],
+    ['7d', strings.p7],
+  ];
+  const active = [
+    applied.category && ['category', (CATEGORIES.find(c => c[0] === applied.category) || [])[1] || applied.category, ''],
+    applied.period !== 'all' && ['period', (PERIODS.find(c => c[0] === applied.period) || [])[1] || applied.period, 'all'],
+    applied.verification && ['verification', strings.multiple, ''],
+    applied.source && ['source', applied.source, ''],
+  ].filter(Boolean);
+  const chip = (key, value, text, on) =>
     h(
-      'select',
-      { id: 'rw-archive-' + name, value, onChange: e => setField(name, e.target.value) },
-      ...options.map(([v, text]) => h('option', { key: v, value: v }, text)),
+      'button',
+      {
+        type: 'button',
+        key: key + ':' + value,
+        'aria-pressed': on,
+        className: on ? 'active' : '',
+        onClick: () => setFilter(key, value),
+      },
+      text,
     );
-  const sourceHints = [
-    ...new Set(
-      (result?.articles || [])
-        .flatMap(x => [x?.source, ...(Array.isArray(x?.sources) ? x.sources.map(s => s?.source) : [])])
-        .filter(Boolean),
-    ),
-  ].slice(0, 25);
   const controls = h(
     'div',
-    { className: 'rw-archive-controls' },
+    { className: 'rw-archive-controls rw-archive-bar' },
     h(
       'div',
-      { className: 'rw-archive-sort', role: 'group', 'aria-label': strings.sortLabel },
-      h('span', null, strings.sortLabel),
-      ...[
-        ['latest', strings.latest],
-        ['priority', strings.priority],
-      ].map(([sort, text]) =>
-        h(
-          'button',
-          {
-            type: 'button',
-            key: sort,
-            'aria-pressed': applied.sort === sort,
-            className: applied.sort === sort ? 'active' : '',
-            onClick: () => sortBy(sort),
-          },
-          text,
+      { className: 'rw-archive-row' },
+      h(
+        'div',
+        { className: 'rw-archive-sort', role: 'group', 'aria-label': strings.sortLabel },
+        ...[
+          ['latest', strings.latest],
+          ['priority', strings.priority],
+        ].map(([sort, text]) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              key: sort,
+              'aria-pressed': applied.sort === sort,
+              className: applied.sort === sort ? 'active' : '',
+              onClick: () => sortBy(sort),
+            },
+            text,
+          ),
         ),
       ),
-    ),
-    h(
-      'form',
-      {
-        className: 'rw-archive-form',
-        'aria-label': strings.filterTitle,
-        onSubmit: e => {
-          e.preventDefault();
-          apply();
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'rw-archive-open' + (active.length ? ' active' : ''),
+          'aria-haspopup': 'dialog',
+          'aria-expanded': sheet,
+          onClick: () => setSheet(true),
         },
-      },
-      h(
-        'div',
-        { className: 'rw-archive-fields' },
-        field(
-          'source',
-          strings.source,
-          h('input', {
-            type: 'search',
-            value: draft.source,
-            list: 'rw-archive-sources',
-            placeholder: strings.sourceHint,
-            onChange: e => setField('source', e.target.value),
-            maxLength: 120,
-          }),
-        ),
-        h(
-          'datalist',
-          { id: 'rw-archive-sources' },
-          ...sourceHints.map(x => h('option', { key: x, value: x })),
-        ),
-        field(
-          'category',
-          strings.category,
-          choose('category', draft.category, [
-            ['', strings.any],
-            ['strike', strings.strike],
-            ['military', strings.military],
-            ['negotiation', strings.negotiation],
-            ['diplomacy', strings.diplomacy],
-            ['election', strings.election],
-            ['governance', strings.governance],
-            ['sanctions', strings.sanctions],
-            ['statement', strings.statement],
-            ['other', strings.other],
-          ]),
-        ),
-        field(
-          'verification',
-          strings.verification,
-          choose('verification', draft.verification, [
-            ['', strings.any],
-            ['multi_outlet_reporting', strings.multiple],
-            ['single_origin_reporting', strings.single],
-          ]),
-        ),
-        field(
-          'minPriority',
-          strings.importance,
-          choose('minPriority', draft.minPriority, [
-            ['', strings.any],
-            ['4', strings.p4],
-            ['7', strings.p7min],
-            ['9', strings.p9],
-          ]),
-        ),
-        field(
-          'period',
-          strings.period,
-          choose('period', draft.period, [
-            ['all', strings.any],
-            ['24h', strings.p24],
-            ['72h', strings.p72],
-            ['7d', strings.p7],
-            ['custom', strings.custom],
-          ]),
-        ),
-        draft.period === 'custom'
-          ? h(
-              'div',
-              { className: 'rw-archive-date-pair' },
-              field(
-                'fromDate',
-                strings.from,
-                h('input', {
-                  type: 'date',
-                  value: draft.fromDate,
-                  onChange: e => setField('fromDate', e.target.value),
-                }),
-              ),
-              field(
-                'toDate',
-                strings.to,
-                h('input', {
-                  type: 'date',
-                  value: draft.toDate,
-                  onChange: e => setField('toDate', e.target.value),
-                }),
-              ),
-            )
-          : null,
-      ),
-      formError ? h('p', { className: 'rw-archive-error', role: 'alert' }, formError) : null,
-      h(
-        'div',
-        { className: 'rw-archive-actions' },
-        h('button', { type: 'submit' }, strings.apply),
-        h('button', { type: 'button', onClick: reset }, strings.reset),
+        strings.filters + (active.length ? ' · ' + active.length : ''),
       ),
     ),
+    active.length
+      ? h(
+          'div',
+          { className: 'rw-archive-active' },
+          ...active.map(([key, text, empty]) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                key,
+                'aria-label': strings.remove + ': ' + text,
+                onClick: () => setFilter(key, empty),
+              },
+              t('bdi', null, text),
+              h('span', { 'aria-hidden': 'true' }, ' ×'),
+            ),
+          ),
+        )
+      : null,
+    // Portalled to <body>: inside the page the sheet loses to the fixed tab bar
+    // (an ancestor stacking context), as the tab bar itself once did.
+    sheet
+      ? D.createPortal(h(
+          'div',
+          { className: 'rw-sheet-backdrop', onClick: e => e.target === e.currentTarget && setSheet(false) },
+          h(
+            'div',
+            {
+              className: 'rw-sheet',
+              id: 'rw-filter-sheet',
+              role: 'dialog',
+              'aria-modal': 'true',
+              'aria-label': strings.filterTitle,
+            },
+            h(
+              'div',
+              { className: 'rw-sheet-head' },
+              t('strong', null, strings.filterTitle),
+              h('button', { type: 'button', onClick: () => setSheet(false) }, strings.done),
+            ),
+            h('p', { className: 'rw-sheet-label' }, strings.category),
+            h(
+              'div',
+              { className: 'rw-sheet-chips' },
+              chip('category', '', strings.any, !applied.category),
+              ...CATEGORIES.map(([v, text]) => chip('category', v, text, applied.category === v)),
+            ),
+            h('p', { className: 'rw-sheet-label' }, strings.period),
+            h(
+              'div',
+              { className: 'rw-sheet-chips' },
+              ...PERIODS.map(([v, text]) => chip('period', v, text, applied.period === v)),
+            ),
+            h(
+              'label',
+              { className: 'rw-sheet-toggle' },
+              h('input', {
+                type: 'checkbox',
+                checked: applied.verification === 'multi_outlet_reporting',
+                onChange: e => setFilter('verification', e.target.checked ? 'multi_outlet_reporting' : ''),
+              }),
+              h('span', null, strings.multiOnly),
+            ),
+            h(
+              'label',
+              { className: 'rw-sheet-select' },
+              h('span', { className: 'rw-sheet-label' }, strings.source),
+              h(
+                'select',
+                { value: applied.source, onChange: e => setFilter('source', e.target.value) },
+                h('option', { value: '' }, strings.anySource),
+                ...[...new Set([...outlets, ...(applied.source ? [applied.source] : [])])].map(x =>
+                  h('option', { key: x, value: x }, x),
+                ),
+              ),
+            ),
+            active.length
+              ? h('button', { type: 'button', className: 'rw-sheet-reset', onClick: reset }, strings.reset)
+              : null,
+          ),
+        ), document.body)
+      : null,
   );
   const feedback = loading
     ? h(Loading, { label: strings.loading })
