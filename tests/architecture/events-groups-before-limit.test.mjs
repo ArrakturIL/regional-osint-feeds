@@ -34,7 +34,13 @@ function env() {
             async all() {
               queries.push(q);
               if (/json_valid/.test(sql))
-                return { results: rows.map(r => ({ event_id: r.event_id, cat: r.cat })) };
+                return {
+                  results: rows.map(r => ({
+                    event_id: r.event_id,
+                    cat: r.cat,
+                    updated_at_ms: r.updated_at_ms,
+                  })),
+                };
               const ids = new Set(q.args);
               return { results: rows.filter(r => ids.has(r.event_id)) };
             },
@@ -81,4 +87,37 @@ test('server and browser classify categories the same way', () => {
     '',
   ])
     assert.equal(ctx.cg(c), caseGroup(c), c);
+});
+
+// 29.11 (owner): older stories of a rubric load page by page.
+test('paging: next page of a rubric is older than the cursor, with has_more', async () => {
+  const f = env();
+  const first = await (await readLocalizedStories(f.env, 'ru', 40)).json();
+  const shown = first.stories.filter(s => s.group === 'security');
+  const before = Math.min(...shown.map(s => s.updated_at_ms));
+  const page = await (await readLocalizedStories(f.env, 'ru', 20, { group: 'security', before })).json();
+  assert.equal(page.stories.length, 20);
+  assert.ok(page.stories.every(s => s.group === 'security' && s.updated_at_ms < before));
+  assert.equal(page.has_more, true);
+  assert.deepEqual({ ...page.group_counts }, { ...first.group_counts }, 'counts stay honest');
+  const ids = new Set(shown.map(s => s.id));
+  assert.ok(
+    page.stories.every(s => !ids.has(s.id)),
+    'no repeats',
+  );
+  const last = await (
+    await readLocalizedStories(f.env, 'ru', 40, { group: 'aviation', before: rows[44].updated_at_ms })
+  ).json();
+  assert.deepEqual(
+    last.stories.map(s => s.id),
+    ['e86'],
+  );
+  assert.equal(last.has_more, false);
+});
+
+test('paging: a bad group or cursor falls back to the first page', async () => {
+  const f = env();
+  const body = await (await readLocalizedStories(f.env, 'ru', 40, { group: 'x', before: 5 })).json();
+  assert.equal(body.stories[0].id, 'e0');
+  assert.equal(body.has_more, undefined);
 });

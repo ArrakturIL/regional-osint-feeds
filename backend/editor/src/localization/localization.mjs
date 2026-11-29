@@ -41,7 +41,10 @@ export async function fetchLocalized(request, env, analystService) {
     return readLocalizedEditorialNotes(env, lang, lim);
   }
   if (path === '/api/stories') {
-    return readLocalizedStories(env, lang, lim);
+    return readLocalizedStories(env, lang, lim, {
+      group: url.searchParams.get('group') || 'all',
+      before: Number(url.searchParams.get('before')),
+    });
   }
   if (
     path === '/api/analysts' ||
