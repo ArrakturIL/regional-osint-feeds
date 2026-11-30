@@ -82,10 +82,12 @@ export function topEvents(stories, lang, now = Date.now()) {
       const items = g.items.map(x => x.s);
       const outlets = [...new Set(items.map(outletOf).filter(Boolean))];
       const tier = items.some(x => x.tier === 'urgent') ? 'urgent' : 'important';
+      // A live blog never leads when the group has a regular article.
+      const pool = items.some(x => !x.live) ? items.filter(x => !x.live) : items;
       const lead =
-        items.find(x => x.tier === tier && !x.needs_corroboration && !officialClaim(x)) ||
-        items.find(x => x.tier === tier) ||
-        items[0];
+        pool.find(x => x.tier === tier && !x.needs_corroboration && !officialClaim(x)) ||
+        pool.find(x => x.tier === tier) ||
+        pool[0];
       const time = items.map(x => x.time).sort()[0];
       const official = items.find(officialClaim);
       return { id: lead.id, lead, items, outlets, tier, time, official: !!official };
