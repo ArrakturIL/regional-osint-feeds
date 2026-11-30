@@ -245,3 +245,23 @@ html[lang='he'] .rw-tension-level {
 .rw-civil.rw-civil-line a {
   white-space: nowrap;
 }
+/* 30.11 (owner): the whole home card opens its region on «Данные». */
+.rw-tension-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.rw-tension-link:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 4px;
+}
+.rw-tension-detail [id^='idx-'] {
+  scroll-margin-top: 72px;
+}
+.rw-tension-table td a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
