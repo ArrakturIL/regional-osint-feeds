@@ -49,7 +49,8 @@ test('overlapping IDF batches share a single atomic last (24th) budget slot', as
   const NEWS_DB = db((method, sql) => {
     if (method === 'first' && sql.includes('FROM official_translation_budget'))
       return { batches: 23, estimated_neurons: 0 };
-    if (method === 'first' && sql.includes('FROM official_translations')) return null;
+    if (method === 'first' && sql.includes('FROM editor_state')) return null;
+    if (method === 'all' && sql.includes('FROM official_translations')) return { results: [] };
     if (method === 'run' && sql.includes('UPDATE official_translation_budget SET batches=')) {
       const guarded =
         /AND\s+batches\s*<\s*24\b/i.test(sql) && /AND\s+estimated_neurons\s*<\s*3000\b/i.test(sql);

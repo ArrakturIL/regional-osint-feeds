@@ -272,6 +272,22 @@ export async function translateTitles(env, now) {
   }
 }
 
+// Keep increments atomic when two scheduled runs finish in a different order.
+async function countIdfFailures(db, items, now) {
+  if (!items.length) return;
+  const update = db.prepare(`INSERT INTO editor_state(key,value,updated_ms)
+    VALUES('idf_translation_failures',json_object(?,1),?)
+    ON CONFLICT(key) DO UPDATE SET
+      value=json_set(editor_state.value,?,MIN(2,COALESCE(json_extract(editor_state.value,?),0)+1)),
+      updated_ms=excluded.updated_ms`);
+  await db.batch(
+    items.map(({ url }) => {
+      const path = '$.' + JSON.stringify(url);
+      return update.bind(url, now, path, path);
+    }),
+  );
+}
+
 export async function translateIDF(env, now) {
   const day = new Date(now).toISOString().slice(0, 10);
   try {
@@ -291,8 +307,13 @@ export async function translateIDF(env, now) {
     const rows =
       (
         await env.CORE_DB.prepare(
-          "SELECT payload FROM observations WHERE source='idf_official' ORDER BY json_extract(payload,'$.published_at') DESC LIMIT 24",
-        ).all()
+          `SELECT DISTINCT payload FROM observations WHERE source='idf_official'
+           AND CASE WHEN json_valid(payload) THEN julianday(json_extract(payload,'$.published_at')) END
+             >= julianday(?, 'unixepoch')
+           ORDER BY json_extract(payload,'$.published_at') DESC`,
+        )
+          .bind((now - 14 * 86400000) / 1000)
+          .all()
       ).results || [];
     const possible = [];
     for (const item of rows) {
@@ -322,14 +343,40 @@ export async function translateIDF(env, now) {
         published,
       });
     }
-    const candidates = [];
-    for (const item of possible) {
-      const exists = await env.NEWS_DB.prepare('SELECT url FROM official_translations WHERE url=?')
-        .bind(item.url)
-        .first();
-      if (!exists) candidates.push(item);
-      if (candidates.length >= 3) break;
+    const state = await env.NEWS_DB.prepare(
+      "SELECT value FROM editor_state WHERE key='idf_translation_failures'",
+    ).first();
+    let previous;
+    try {
+      previous = JSON.parse(state?.value || '{}');
+    } catch {
+      previous = {};
     }
+    const failures = {};
+    for (const { url } of possible) {
+      const count = previous?.[url];
+      if (Number.isInteger(count) && count > 0) failures[url] = Math.min(count, 2);
+    }
+    const cleaned = JSON.stringify(failures);
+    if (state && cleaned !== state.value) {
+      await env.NEWS_DB.prepare(
+        "UPDATE editor_state SET value=?,updated_ms=? WHERE key='idf_translation_failures' AND value=?",
+      )
+        .bind(cleaned, now, state.value)
+        .run();
+    }
+    const eligible = new Map();
+    for (const item of possible) {
+      if (!eligible.has(item.url) && !(failures[item.url] >= 2)) eligible.set(item.url, item);
+    }
+    if (!eligible.size) return { translated: 0 };
+    const translated = await env.NEWS_DB.prepare(
+      'SELECT url FROM official_translations WHERE url IN (SELECT value FROM json_each(?))',
+    )
+      .bind(JSON.stringify([...eligible.keys()]))
+      .all();
+    for (const row of translated.results || []) eligible.delete(row.url);
+    const candidates = [...eligible.values()].slice(0, 3);
     if (!candidates.length) return { translated: 0 };
     const claimed = await env.NEWS_DB.prepare(
       'UPDATE official_translation_budget SET batches=batches+1,estimated_neurons=estimated_neurons+125,updated_ms=? WHERE day_utc=? AND batches<24 AND estimated_neurons<3000',
@@ -339,33 +386,42 @@ export async function translateIDF(env, now) {
     if (claimed.meta?.changes !== 1) return { translated: 0, budget: 'limit' };
     const instruction =
       'Ты редактор-переводчик официальных сообщений ЦАХАЛ. Переведи на грамотный русский ровно предоставленные заголовки и выдержки. Не добавляй фактов и не завершай оборванные фразы. Сохраняй числа, даты, географические имена, оговорки и атрибуцию («по сообщению ЦАХАЛ»). Для сообщений о тревогах обязательно сохраняй различие между предварительным сообщением и последующим признанием ложного срабатывания. Верни ТОЛЬКО валидный JSON-массив объектов [{"url":"оригинальный URL","title_ru":"русский заголовок","excerpt_ru":"русский перевод выдержки"}]. Не переводить ссылки; ЦАХАЛ вместо IDF, КСИР вместо IRGC, Служба тыла вместо Home Front Command.';
-    const resp = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-      messages: [
-        { role: 'system', content: instruction },
-        { role: 'user', content: JSON.stringify(candidates) },
-      ],
-      temperature: 0.1,
-      max_tokens: 1900,
-    });
-    const output = String(
-      resp?.choices?.[0]?.message?.content || (typeof resp?.response === 'string' ? resp.response : ''),
-    ).trim();
-    let parsed;
+    let resp, parsed;
     try {
-      parsed = JSON.parse(output);
-    } catch {
-      const match = output.match(/\[[\s\S]*\]/);
-      if (!match) throw Error('No JSON array');
-      parsed = JSON.parse(match[0]);
+      resp = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+        messages: [
+          { role: 'system', content: instruction },
+          { role: 'user', content: JSON.stringify(candidates) },
+        ],
+        temperature: 0.1,
+        max_tokens: 1900,
+      });
+      const output = String(
+        resp?.choices?.[0]?.message?.content || (typeof resp?.response === 'string' ? resp.response : ''),
+      ).trim();
+      try {
+        parsed = JSON.parse(output);
+      } catch {
+        const match = output.match(/\[[\s\S]*\]/);
+        if (!match) throw Error('No JSON array');
+        parsed = JSON.parse(match[0]);
+      }
+      if (!Array.isArray(parsed)) throw Error('Response not array');
+    } catch (error) {
+      await countIdfFailures(env.NEWS_DB, candidates, now);
+      throw error;
     }
-    if (!Array.isArray(parsed)) throw Error('Response not array');
     const map = new Map(parsed.filter(x => x && typeof x.url === 'string').map(x => [x.url, x]));
     const valid = x =>
       typeof x === 'string' && x.trim().length >= 12 && /[А-Яа-яЁё]/.test(x) && !/[<>]/.test(x);
+    const rejected = [];
     let written = 0;
     for (const item of candidates) {
       const x = map.get(item.url);
-      if (!x || !valid(x.title_ru) || !valid(x.excerpt_ru)) continue;
+      if (!x || !valid(x.title_ru) || !valid(x.excerpt_ru)) {
+        rejected.push(item);
+        continue;
+      }
       const q = await env.NEWS_DB.prepare(
         'INSERT OR IGNORE INTO official_translations(url,source,title_ru,excerpt_ru,original_published_ms,translated_ms,model) VALUES(?,?,?,?,?,?,?)',
       )
@@ -381,6 +437,7 @@ export async function translateIDF(env, now) {
         .run();
       written += q.meta?.changes || 0;
     }
+    await countIdfFailures(env.NEWS_DB, rejected, now);
     const actual = Number(resp?.usage?.neurons);
     if (Number.isFinite(actual) && actual > 0)
       await env.NEWS_DB.prepare(
