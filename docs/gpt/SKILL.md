@@ -182,7 +182,7 @@ SELECT source,state,succeeded_at,detail FROM source_status ORDER BY source LIMIT
 ```
 
 ### Запись перевода (regional_i18n)
-Колонки: `kind, item_id, language, source_hash, title, body, commentary, quality_score (85–100), model, created_at_ms`. Ключ — `(kind,item_id,language)`. Используй `INSERT … ON CONFLICT(kind,item_id,language) DO UPDATE SET …`, только если source_hash новый.
+Колонки: `kind, item_id, language, source_hash, title, body, commentary, quality_score (85–100), model, created_at_ms`. Ключ — `(kind,item_id,language)`. Используй `INSERT … ON CONFLICT(kind,item_id,language) DO UPDATE SET …`, если source_hash новый — **или** если задание в ручной очереди (`state='manual'`) либо просрочено: тогда существующий перевод того же текста не прошёл проверку сайта (или это Helsinki), и его нужно заменить (владелец 30.11). Свой перевод сверь с оригиналом, после записи закрой задание.
 
 ### Хэш: пример
 ```python

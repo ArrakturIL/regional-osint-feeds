@@ -289,3 +289,29 @@ test('manual queue: a job with a good translation of the same source is closed; 
     'closed and expired jobs leave the count',
   );
 });
+
+test('manual queue: the Hebrew job of an analyst who writes in Hebrew is closed (shown in the original)', async () => {
+  const db = newsDb(),
+    core = coreDb();
+  await ensureJobs(db);
+  const put = db.raw.prepare(
+    "INSERT INTO translation_jobs(kind,item_id,language,source_hash,tier,state,attempts,next_at_ms,payload_json,created_ms,updated_ms) VALUES('analyst',?,'he','h','normal','manual',3,0,'{}',?,?)",
+  );
+  put.run('he-post', T0 - HOUR, T0 - HOUR);
+  put.run('ru-post', T0 - HOUR, T0 - HOUR);
+  const pub = core.raw.prepare(
+    "INSERT INTO analyst_publications(id,headline,summary,short_quote,status,published_at_ms,item_id) VALUES(?,'h','s','','published',0,?)",
+  );
+  pub.run('he-post', 'i1');
+  pub.run('ru-post', 'i2');
+  core.raw
+    .prepare('INSERT INTO analyst_items(id,body) VALUES(?,?)')
+    .run('i1', 'מקורות עזתיים: מפקד החטיבה מת הלילה.');
+  core.raw
+    .prepare('INSERT INTO analyst_items(id,body) VALUES(?,?)')
+    .run('i2', 'Израиль сообщает о беспилотниках');
+  await translationWatch({ NEWS_DB: db, CORE_DB: core }, T0);
+  const st = id => db.one('SELECT state FROM translation_jobs WHERE item_id=?', id).state;
+  assert.equal(st('he-post'), 'done');
+  assert.equal(st('ru-post'), 'manual');
+});
