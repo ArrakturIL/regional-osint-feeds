@@ -92,6 +92,11 @@ export function FeedPage({ data, officialPosts }) {
       location.pathname + location.search + (v === 'official' ? '#official' : ''),
     );
   };
+  const languageNote = x => {
+    if (!x.url?.startsWith('https://t.me/idfofficial/')) return '';
+    if (UI_HE) return x.content_language === 'he' ? '' : 'המקור באנגלית';
+    return x.content_language === 'ru' ? 'Автоматический перевод' : 'Оригинал на английском · перевод ожидается';
+  };
   const compact = (x, label, active = false) =>
     h(
       'article',
@@ -103,7 +108,7 @@ export function FeedPage({ data, officialPosts }) {
         h(
           'small',
           { className: 'rw-official-compact-meta' },
-          [label, ...officialDates(active ? { ...x, active: true } : x)].join(' · '),
+          [label, ...officialDates(active ? { ...x, active: true } : x), languageNote(x)].filter(Boolean).join(' · '),
         ),
       ),
       x.url ? h(External, { url: x.url }, L.source) : null,
