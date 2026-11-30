@@ -84,7 +84,7 @@ async function localeCandidates(env, kind, now) {
       (
         await db
           .prepare(
-            "SELECT n.id,n.headline,n.headline_ru,n.summary,n.summary_ru,n.comment,n.discovered_ms,t.source_hash cached_he_hash,t.title he_title,t.body he_body,t.commentary he_comment FROM news_items n LEFT JOIN regional_i18n t ON t.kind='news' AND t.item_id=n.id AND t.language='he' WHERE n.id IN (SELECT id FROM news_items INDEXED BY news_items_priority_published WHERE priority>=7 AND published_ms>? UNION ALL SELECT g.representative_id FROM news_event_groups g WHERE g.last_seen_ms>? AND g.priority>=4) ORDER BY (t.item_id IS NULL) DESC,n.published_ms DESC,n.priority DESC LIMIT 120",
+            "SELECT n.id,n.headline,n.headline_ru,n.summary,n.summary_ru,n.comment,n.discovered_ms,t.source_hash cached_he_hash,t.title he_title,t.body he_body,t.commentary he_comment,t.model he_model FROM news_items n LEFT JOIN regional_i18n t ON t.kind='news' AND t.item_id=n.id AND t.language='he' WHERE n.id IN (SELECT id FROM news_items INDEXED BY news_items_priority_published WHERE priority>=7 AND published_ms>? UNION ALL SELECT g.representative_id FROM news_event_groups g WHERE g.last_seen_ms>? AND g.priority>=4) ORDER BY (t.item_id IS NULL) DESC,n.published_ms DESC,n.priority DESC LIMIT 120",
           )
           // 22.11 (D1 budget): 72 h, the lifetime of a translation job — an item
           // older than that is not re-queued anyway; 7 days read ~1.6k rows per call.
@@ -167,6 +167,7 @@ async function localeCandidates(env, kind, now) {
                 title: row.he_title,
                 body: row.he_body,
                 commentary: row.he_comment,
+                model: row.he_model,
               }
             : undefined,
         ...(kind === 'news'
@@ -199,8 +200,14 @@ function hebrewQualityIssue(original, value) {
   return factualTranslationIssue(original, value) || 'translation_quality_gate';
 }
 const dbFor = (env, kind) => (['analyst', 'story', 'profile'].includes(kind) ? env.CORE_DB : env.NEWS_DB);
+// 30.11 (live): the free Helsinki opus-mt mirror wrote Hebrew such as
+// «איראן המלחמה לחיות» («Iran the war to live» for «Iran war live») — fluent
+// nonsense that no fact check catches. Its Hebrew is never trusted: the item is
+// re-done by the main models, and readers never see it (WEAK_HE_MODEL below).
+export const WEAK_HE_MODEL = /^Helsinki-NLP\//i;
 const trusted = (text, cached) =>
   cached?.title != null &&
+  !WEAK_HE_MODEL.test(String(cached.model || '')) &&
   !factualTranslationIssue(text, {
     title: cached.title,
     body: cached.body,
@@ -220,7 +227,7 @@ async function enqueueKind(env, kind, now) {
       (
         await db
           .prepare(
-            "SELECT item_id,source_hash,title,body,commentary FROM regional_i18n WHERE kind=? AND language='he' AND item_id IN (" +
+            "SELECT item_id,source_hash,title,body,commentary,model FROM regional_i18n WHERE kind=? AND language='he' AND item_id IN (" +
               items.map(() => '?').join(',') +
               ')',
           )
@@ -257,7 +264,7 @@ async function translateLocaleItem(env, item, day, now) {
   if (sha !== item.sourceHash) return { state: 'stale' };
   const cached = await db
     .prepare(
-      "SELECT source_hash,title,body,commentary FROM regional_i18n WHERE kind=? AND item_id=? AND language='he'",
+      "SELECT source_hash,title,body,commentary,model FROM regional_i18n WHERE kind=? AND item_id=? AND language='he'",
     )
     .bind(kind, id)
     .first();

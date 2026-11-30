@@ -97,7 +97,8 @@ export async function readLocalizedNews(env, url, lang, lim, rawOffset) {
   const base =
     'SELECT n.id,n.source,n.headline,n.headline_ru,n.summary,n.summary_ru,n.comment,n.url,n.published_ms,n.priority';
   const extra =
-    ',t.source_hash he_hash,t.title he_title,t.body he_body,t.commentary he_comment,t.quality_score he_quality';
+    // Helsinki Hebrew (see WEAK_HE_MODEL in scheduled.mjs) reads as unscored.
+    ",t.source_hash he_hash,t.title he_title,t.body he_body,t.commentary he_comment,CASE WHEN t.model LIKE 'Helsinki-NLP/%' THEN 0 ELSE t.quality_score END he_quality";
   const from =
     " FROM news_items n LEFT JOIN regional_i18n t ON t.kind='news' AND t.item_id=n.id AND t.language='he'";
   const sql =
@@ -106,7 +107,7 @@ export async function readLocalizedNews(env, url, lang, lim, rawOffset) {
         extra +
         from +
         ' WHERE n.published_ms>=?' +
-        (readyOnly ? ' AND t.quality_score>=85' : '') +
+        (readyOnly ? " AND t.quality_score>=85 AND t.model NOT LIKE 'Helsinki-NLP/%'" : '') +
         (readyOnly
           ? ' ORDER BY n.priority DESC,n.published_ms DESC'
           : ' ORDER BY (t.item_id IS NOT NULL) DESC,n.priority DESC,n.published_ms DESC') +

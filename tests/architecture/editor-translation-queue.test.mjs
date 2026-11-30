@@ -545,6 +545,40 @@ test('HE: an accepted translation that fails today’s checks is re-done; a trus
   assert.equal(AI.calls.length, 1);
 });
 
+// 30.11 (live): Helsinki opus-mt wrote «איראן המלחמה לחיות» («Iran the war to
+// live») for «Iran war live: …». Its Hebrew passes every fact check, so it is
+// never trusted: the item is re-done, and the reader treats it as unscored.
+test('HE: a Helsinki mirror translation is re-done by the main models and never shown', async () => {
+  const db = newsDb();
+  const t = atKind('news');
+  addNews(db, { id: 'mirror', headline: drones, published_ms: t - MIN });
+  const sha = await fingerprint(sourceText('news', { headline: drones, summary: '', comment: null }));
+  db.raw
+    .prepare(
+      "INSERT INTO regional_i18n VALUES('news','mirror','he',?,?,'','',85,'Helsinki-NLP/opus-mt-en-he',0)",
+    )
+    .run(sha, heTitle);
+  const { readLocalizedNews } = await import('../../backend/editor/src/localization/news-reader.mjs');
+  const shown = await (
+    await readLocalizedNews(
+      { NEWS_DB: db },
+      new URL('https://x/api/news?lang=he&ready_only=1'),
+      'he',
+      20,
+      null,
+    )
+  ).json();
+  assert.equal((shown.articles || shown.items || []).length, 0, 'ready_only hides Helsinki Hebrew');
+  const AI = heAnswer();
+  await translateScheduled(heEnv(db, AI), t);
+  assert.equal(AI.calls.length, 1, 'the main model translates it again');
+  assert.equal(heJob(db, 'mirror').state, 'done');
+  assert.notEqual(
+    db.one("SELECT model FROM regional_i18n WHERE item_id='mirror'").model,
+    'Helsinki-NLP/opus-mt-en-he',
+  );
+});
+
 test('HE: legacy pivot translations (made from Russian) stay in the manual backlog', async () => {
   const db = newsDb();
   const t = atKind('news');
