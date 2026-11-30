@@ -92,6 +92,15 @@ export function FeedPage({ data, officialPosts }) {
       location.pathname + location.search + (v === 'official' ? '#official' : ''),
     );
   };
+  // 30.11 (owner): IDF posts come from its English Telegram channel. Say so
+  // when the text is not in the page language: Russian gets a machine
+  // translation (pending until it lands), Hebrew has none.
+  const languageNote = x => {
+    if (!/^https:\/\/t\.me\/idfofficial\//.test(String(x.url || ''))) return '';
+    const lang = x.content_language || 'en';
+    if (UI_HE) return lang === 'he' ? '' : 'המקור באנגלית';
+    return lang === 'ru' ? 'Автоматический перевод' : 'Оригинал на английском · перевод ожидается';
+  };
   const compact = (x, label, active = false) =>
     h(
       'article',
@@ -103,7 +112,7 @@ export function FeedPage({ data, officialPosts }) {
         h(
           'small',
           { className: 'rw-official-compact-meta' },
-          [label, ...officialDates(active ? { ...x, active: true } : x)].join(' · '),
+          [label, ...officialDates(active ? { ...x, active: true } : x), languageNote(x)].filter(Boolean).join(' · '),
         ),
       ),
       x.url ? h(External, { url: x.url }, L.source) : null,
