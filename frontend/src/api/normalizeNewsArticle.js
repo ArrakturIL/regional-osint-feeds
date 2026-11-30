@@ -6,12 +6,24 @@ export function effectiveTier(tier, publishedMs, now = Date.now()) {
     ? 'important'
     : tier;
 }
+// 30.11 (owner): «Хроника событий: …» — France 24 marks live blogs «Live:»,
+// and the label was translated into the headline. A live blog is a moving
+// page: its text drifts away from the summary we show. The label goes, and
+// the item is marked so «Главное» does not lead with it.
+const RW_LIVE_ORIGINAL = /^\s*(?:live(?:\s+updates?|\s+blog)?|as it happened)\s*[:|–—-]\s*/i;
+const RW_LIVE_TRANSLATED =
+  /^\s*(?:хроника событий|прямой эфир|в прямом эфире|онлайн(?:-трансляция)?|live|בשידור חי|עדכונים שוטפים|עדכונים חיים|לייב)\s*[:|–—-]\s*/i;
+export function rwLiveBlog(x) {
+  return RW_LIVE_ORIGINAL.test(String(x?.original_headline || x?.headline || ''));
+}
 export function rwNormalizeNewsArticle(x) {
+  const live = rwLiveBlog(x);
   return {
     id: x.event_id || x.id,
     event_id: x.event_id,
     source: x.source,
-    title: x.headline || '',
+    title: live ? String(x.headline || '').replace(RW_LIVE_TRANSLATED, '').replace(RW_LIVE_ORIGINAL, '') : x.headline || '',
+    live,
     original: x.headline,
     original_headline: x.original_headline || '',
     excerpt: x.summary || '',

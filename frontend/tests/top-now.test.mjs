@@ -187,3 +187,16 @@ test('RU and HE pages group by the source headline and show the same events', ()
   assert.equal(he.length, 1);
   assert.deepEqual([...ru[0].outlets].sort(), [...he[0].outlets].sort());
 });
+
+// 30.11 (owner): «Хроника событий: …» led «Главное»; its live page had moved on.
+test('a live blog loses its «Live:» label and does not lead when a regular article exists', () => {
+  const live = s('Хроника событий: Израиль одобрил пилотный ввод сил стабилизации в Газе', 'France 24', {
+    original_headline: "Live: Israel to grant 'initial pilot' deployment of Gaza stabilisation force",
+    live: true,
+  });
+  const plain = s('Израиль одобрил пилотное развертывание сил стабилизации в Газе', 'Times of Israel', {
+    original_headline: 'Israel authorises pilot deployment of Gaza stabilisation force',
+  });
+  const [e] = ctx.topEvents([live, plain], 'ru', now);
+  assert.equal(e.lead.source, 'Times of Israel');
+});
