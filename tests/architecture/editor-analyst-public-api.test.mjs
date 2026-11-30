@@ -185,3 +185,20 @@ INSERT INTO analyst_sources VALUES ('s','ru');
     ],
   );
 });
+
+// 30.11 (owner, «б»): the HE page shows a Hebrew-writing analyst in his own words.
+test('analyst HE: the Hebrew original becomes title (first sentence) and body', async () => {
+  const { hebrewOriginalParts } = await import('../../backend/editor/src/localization/analyst-api.mjs');
+  const p = hebrewOriginalParts(
+    'מקורות עזתיים: מפקד חטיבת ח׳אן יונס בג׳האד האסלאמי מת הלילה אחרי מאבק במחלה . הלוויתו תיערך היום אחרי תפילת הצהרים.',
+  );
+  assert.equal(p.title, 'מקורות עזתיים: מפקד חטיבת ח׳אן יונס בג׳האד האסלאמי מת הלילה אחרי מאבק במחלה .');
+  assert.equal(p.body, 'הלוויתו תיערך היום אחרי תפילת הצהרים.');
+  assert.equal(
+    hebrewOriginalParts('Израиль сообщает о беспилотниках'),
+    null,
+    'Russian original: translation as before',
+  );
+  const long = hebrewOriginalParts('מילה '.repeat(80));
+  assert.ok(long.title.length <= 141 && long.title.endsWith('…'));
+});

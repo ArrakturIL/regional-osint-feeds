@@ -182,7 +182,7 @@ test('archive HE: script and glossary failures in NEWS and CORE go back to the q
   t = atLane('he_core', t);
   core.raw
     .prepare(
-      "INSERT INTO analyst_publications VALUES('7','Iran fires missiles at Jordan','','','published',?)",
+      "INSERT INTO analyst_publications(id,headline,summary,short_quote,status,published_at_ms) VALUES('7','Iran fires missiles at Jordan','','','published',?)",
     )
     .run(t - HOUR);
   const aText = sourceText('analyst', {

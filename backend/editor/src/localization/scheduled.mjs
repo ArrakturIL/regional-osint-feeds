@@ -107,7 +107,9 @@ async function localeCandidates(env, kind, now) {
       (
         await db
           .prepare(
-            "SELECT id,headline,summary,short_quote FROM analyst_publications WHERE status IN ('published','corrected') AND published_at_ms>? ORDER BY published_at_ms DESC LIMIT 25",
+            // 30.11: posts written in Hebrew are shown on the HE page in the
+            // original (analyst-api.mjs) — no Hebrew translation job for them.
+            "SELECT p.id,p.headline,p.summary,p.short_quote,i.body original_body FROM analyst_publications p LEFT JOIN analyst_items i ON i.id=p.item_id WHERE p.status IN ('published','corrected') AND p.published_at_ms>? ORDER BY p.published_at_ms DESC LIMIT 25",
           )
           .bind(now - 21 * DAY)
           .all()
@@ -136,6 +138,12 @@ async function localeCandidates(env, kind, now) {
   }
   const result = [];
   for (const row of rows) {
+    if (
+      kind === 'analyst' &&
+      /[\u0590-\u05ff]/u.test(row.original_body || '') &&
+      !/[\u0400-\u04ff]/u.test(row.original_body || '')
+    )
+      continue;
     // Already-native HE news is served directly by localizeNewsRow. Never spend
     // a HE inference attempt translating it back from headline_ru. If the
     // original body is not Hebrew, the row still needs localization.
