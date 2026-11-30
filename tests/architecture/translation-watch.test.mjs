@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newsDb, coreDb, addNews, ai } from './editor-d1-fixture.mjs';
-import { enqueueJobs, settleJob } from '../../backend/editor/src/translations/jobs.mjs';
+import { enqueueJobs, ensureJobs, settleJob } from '../../backend/editor/src/translations/jobs.mjs';
 import {
   translationAlerts,
   recheckArchive,
@@ -246,4 +246,46 @@ test('meaning check: a rejection keeps both titles and the evidence, at most 20 
     ],
   );
   assert.equal(state(db, 'meaning_check:2026-11-20').reject, 22);
+});
+
+// ---------- (c) the manual queue (owner 30.11) ----------
+// Live 30.11: 10 HE jobs «manual», three of them with a good GPT translation
+// of the same source already in place, the oldest from 21.11; the alarm kept
+// repeating. Settled: a good translation closes the job, 72 h writes it off.
+test('manual queue: a job with a good translation of the same source is closed; one older than 72 h is written off', async () => {
+  const db = newsDb(),
+    core = coreDb();
+  const text = { title: 'Israel reports 5 drones near the border', body: '', comment: '' };
+  const sha = await fingerprint(text);
+  const put = (kind, id, created, hash = sha) =>
+    db.raw
+      .prepare(
+        "INSERT INTO translation_jobs(kind,item_id,language,source_hash,tier,state,attempts,next_at_ms,payload_json,created_ms,updated_ms) VALUES(?,?,'he',?,'normal','manual',3,0,?,?,?)",
+      )
+      .run(kind, id, hash, JSON.stringify(text), created, created);
+  await ensureJobs(db);
+  const fresh = T0 - 10 * HOUR;
+  put('news', 'good', fresh);
+  put('news', 'helsinki', fresh);
+  put('news', 'other-source', fresh, 'old-hash');
+  put('news', 'none', fresh);
+  put('analyst', 'old', T0 - 80 * HOUR);
+  const i18n = db.raw.prepare("INSERT INTO regional_i18n VALUES('news',?,'he',?,?,'','',95,?,0)");
+  i18n.run('good', sha, 'ישראל מדווחת על 5 כטב״מים ליד הגבול', 'gpt-ops-repair');
+  i18n.run('helsinki', sha, 'ישראל מדווחת על 5 כטב״מים ליד הגבול', 'Helsinki-NLP/opus-mt-en-he');
+  i18n.run('other-source', sha, 'ישראל מדווחת על 5 כטב״מים ליד הגבול', 'gpt-ops-repair');
+  const out = await translationWatch({ NEWS_DB: db, CORE_DB: core }, T0);
+  assert.deepEqual({ ...out.manual }, { expired: 1, done: 1, checked: 4 });
+  const st = id => db.one('SELECT state FROM translation_jobs WHERE item_id=?', id).state;
+  assert.equal(st('good'), 'done');
+  assert.equal(st('helsinki'), 'manual', 'Helsinki Hebrew never closes a job');
+  assert.equal(st('other-source'), 'manual', 'a translation of another source text does not count');
+  assert.equal(st('none'), 'manual');
+  assert.equal(st('old'), 'expired');
+  const alarm = await translationAlerts(db, T0 + MIN);
+  assert.equal(
+    alarm.active.find(a => a.type === 'manual:he')?.count,
+    3,
+    'closed and expired jobs leave the count',
+  );
 });
