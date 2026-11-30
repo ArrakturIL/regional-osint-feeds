@@ -72,6 +72,8 @@ export function coreDb() {
 CREATE TABLE regional_i18n (kind TEXT NOT NULL,item_id TEXT NOT NULL,language TEXT NOT NULL CHECK(language IN ('ru','he')),source_hash TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',commentary TEXT NOT NULL DEFAULT '',quality_score INTEGER NOT NULL CHECK(quality_score BETWEEN 85 AND 100),model TEXT NOT NULL,created_at_ms INTEGER NOT NULL,PRIMARY KEY(kind,item_id,language));
 CREATE TABLE regional_i18n_attempts(kind TEXT NOT NULL,item_id TEXT NOT NULL,language TEXT NOT NULL,source_hash TEXT NOT NULL,day_utc TEXT NOT NULL,attempted_at_ms INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'running',error TEXT, retry_count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(kind,item_id,language,source_hash,day_utc));
 CREATE TABLE analyst_publications (id TEXT PRIMARY KEY, headline TEXT, summary TEXT, short_quote TEXT, status TEXT, published_at_ms INTEGER);
+CREATE TABLE analyst_items (id TEXT PRIMARY KEY, body TEXT);
+ALTER TABLE analyst_publications ADD COLUMN item_id TEXT;
 CREATE TABLE monitor_events (event_id TEXT PRIMARY KEY, category TEXT NOT NULL DEFAULT 'x', first_seen TEXT, payload TEXT NOT NULL, updated_at_ms INTEGER NOT NULL);
 CREATE TABLE analysts (id TEXT PRIMARY KEY, display_name TEXT, description TEXT, enabled INTEGER);
 `);

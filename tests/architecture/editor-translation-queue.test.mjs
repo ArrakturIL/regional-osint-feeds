@@ -606,7 +606,9 @@ test('HE: analyst publications (CORE_DB) are queued on their turn and written to
     core = coreDb();
   const t = atKind('analyst');
   core.raw
-    .prepare("INSERT INTO analyst_publications VALUES('a1',?,?,'', 'published',?)")
+    .prepare(
+      "INSERT INTO analyst_publications(id,headline,summary,short_quote,status,published_at_ms) VALUES('a1',?,?,'', 'published',?)",
+    )
     .run('Analyst: Israel reports 7 drones near the border', 'Assessment of the border situation', t - HOUR);
   const AI = heAnswer({
     title: 'אנליסט: ישראל מדווחת על 7 כטב״מים ליד הגבול',
@@ -618,6 +620,34 @@ test('HE: analyst publications (CORE_DB) are queued on their turn and written to
   assert.equal(out.translated, 1);
   assert.equal(core.one("SELECT count(*) n FROM regional_i18n WHERE kind='analyst'").n, 1);
   assert.equal(db.one("SELECT state FROM translation_jobs WHERE kind='analyst'").state, 'done');
+});
+
+// 30.11 (owner, «б»): posts written in Hebrew get no Hebrew translation job —
+// the HE page shows the original (analyst-api.mjs).
+test('HE: an analyst post whose original is Hebrew is not queued for translation', async () => {
+  const db = newsDb(),
+    core = coreDb();
+  const t = atKind('analyst');
+  const pub = core.raw.prepare(
+    "INSERT INTO analyst_publications(id,headline,summary,short_quote,status,published_at_ms,item_id) VALUES(?,?,?,'','published',?,?)",
+  );
+  const item = core.raw.prepare('INSERT INTO analyst_items(id,body) VALUES(?,?)');
+  pub.run('he-post', 'Анализ: смерть командира в Газе', 'Пересказ поста', t - HOUR, 'abuali:1');
+  item.run('abuali:1', 'מקורות עזתיים: מפקד חטיבת ח׳אן יונס מת הלילה אחרי מאבק במחלה.');
+  pub.run('ru-post', 'Analyst: Israel reports 7 drones near the border', 'Assessment', t - HOUR, 'dina:1');
+  item.run('dina:1', 'Израиль сообщает о 7 беспилотниках у границы');
+  const AI = heAnswer({
+    title: 'אנליסט: ישראל מדווחת על 7 כטב״מים ליד הגבול',
+    body: 'הערכה',
+    comment: '',
+    confidence: 95,
+  });
+  await translateScheduled(heEnv(db, AI, core), t);
+  const jobs = db.raw
+    .prepare("SELECT item_id FROM translation_jobs WHERE kind='analyst'")
+    .all()
+    .map(r => r.item_id);
+  assert.deepEqual(jobs, ['ru-post']);
 });
 
 test('HE (B6): gemma leads; its answer with Arabic letters is rejected and Gemini translates it in the same tick', async () => {
