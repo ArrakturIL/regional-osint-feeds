@@ -249,8 +249,89 @@ export async function recheckArchive(env, now = Date.now()) {
   return { lane: name, state: finished ? 'pass_done' : 'running', checked: out.checked, queued };
 }
 
+// ---- (c) the manual queue (owner 30.11) ----
+// A job goes «manual» after three refusals or 72 h — and then stayed there even
+// when GPT or a later run had written a good translation of the same source:
+// /ops counted it, the alarm repeated. Each tick a few manual jobs are settled:
+//   done    — a translation of exactly this source exists and passes today's
+//             checks (Helsinki Hebrew never counts: see WEAK_HE_MODEL);
+//   expired — older than 72 h since the job was created: nobody reads a news
+//             item or an analyst post that old; written off, not counted.
+export const MANUAL = Object.freeze({ perTick: 30, maxAgeMs: 72 * HOUR });
+const HE_DB = kind => (['analyst', 'story', 'profile'].includes(kind) ? 'CORE_DB' : 'NEWS_DB');
+const WEAK_HE = /^Helsinki-NLP\//i;
+const json = s => {
+  try {
+    return JSON.parse(s || 'null');
+  } catch {
+    return null;
+  }
+};
+async function goodTranslation(env, job) {
+  if (job.language === 'ru') {
+    if (job.kind !== 'news') return false;
+    const r = await env.NEWS_DB.prepare('SELECT headline,summary,headline_ru FROM news_items WHERE id=?')
+      .bind(job.item_id)
+      .first();
+    if (!r?.headline_ru) return false;
+    const sha = await fingerprint({ title: r.headline, body: r.summary || '', comment: '' });
+    return sha === job.source_hash && !translationIssue(val(r.headline, 260), val(r.headline_ru, 260), 'ru');
+  }
+  const db = env[HE_DB(job.kind)];
+  if (!db) return false;
+  const row = await db
+    .prepare(
+      "SELECT source_hash,title,body,commentary,model FROM regional_i18n WHERE kind=? AND item_id=? AND language='he'",
+    )
+    .bind(job.kind, job.item_id)
+    .first();
+  if (!row || row.source_hash !== job.source_hash || WEAK_HE.test(String(row.model || ''))) return false;
+  const text = json(job.payload_json);
+  if (!text?.title) return false;
+  return !factualTranslationIssue(text, { title: row.title, body: row.body, comment: row.commentary || '' });
+}
+export async function settleManualJobs(env, now = Date.now()) {
+  const db = env.NEWS_DB;
+  await ensureJobs(db);
+  const expired = await db
+    .prepare(
+      "UPDATE translation_jobs SET state='expired',last_reason=COALESCE(last_reason,'')||' · expired',updated_ms=? " +
+        "WHERE state='manual' AND created_ms<?",
+    )
+    .bind(now, now - MANUAL.maxAgeMs)
+    .run();
+  const rows =
+    (
+      await db
+        .prepare(
+          "SELECT kind,item_id,language,source_hash,payload_json FROM translation_jobs WHERE state='manual' " +
+            'ORDER BY updated_ms LIMIT ?',
+        )
+        .bind(MANUAL.perTick)
+        .all()
+    ).results || [];
+  let done = 0;
+  for (const job of rows) {
+    if (!(await goodTranslation(env, job))) continue;
+    const q = await db
+      .prepare(
+        "UPDATE translation_jobs SET state='done',last_reason='settled_existing_translation',updated_ms=? " +
+          "WHERE kind=? AND item_id=? AND language=? AND state='manual' AND source_hash=?",
+      )
+      .bind(now, job.kind, job.item_id, job.language, job.source_hash)
+      .run();
+    done += q.meta?.changes || 0;
+  }
+  return { expired: expired.meta?.changes || 0, done, checked: rows.length };
+}
+
 export async function translationWatch(env, now = Date.now()) {
   const out = {};
+  try {
+    out.manual = await settleManualJobs(env, now);
+  } catch (e) {
+    out.manual_error = String(e?.message || e).slice(0, 160);
+  }
   try {
     out.alerts = await translationAlerts(env.NEWS_DB, now);
   } catch (e) {
