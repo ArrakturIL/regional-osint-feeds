@@ -165,6 +165,20 @@ test('military airstrikes rendered as a Russian labor strike are quarantined', (
 test('genuine labor strikes and correct military translations survive the same guards', () => {
   const cases = [
     ["Teachers' strike shuts Israeli schools", 'שביתת המורים סוגרת את בתי הספר בישראל', 'he'],
+    // 30.11 (live): a real labor strike in Iran — «Iran» is war context, so
+    // without «truckers» among the labor cues the right translation was refused
+    // three times and the item went to the manual queue in both languages.
+    [
+      'Iran’s truckers’ strike spreads to 30 cities, enters eighth day',
+      'שביתת נהגי המשאיות באיראן מתפשטת ל-30 ערים ונכנסת ליומה השמיני',
+      'he',
+    ],
+    [
+      'Iran’s truckers’ strike spreads to 30 cities, enters eighth day',
+      'Забастовка дальнобойщиков в Иране охватила 30 городов и длится восьмой день',
+      'ru',
+    ],
+    ['Bazaar merchants on strike in Tehran', 'Торговцы базара в Тегеране объявили забастовку', 'ru'],
     ['Port workers stage strikes', 'Работники порта проводят забастовки', 'ru'],
     ['Histadrut declares general strike in Israel', 'ההסתדרות מכריזה על שביתה כללית בישראל', 'he'],
     [

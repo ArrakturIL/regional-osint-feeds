@@ -12,8 +12,10 @@
 
 import { targetLanguage } from './glossary.mjs';
 
+// 30.11: truckers, bazaar merchants, shopkeepers and «on strike» are labor
+// cues too — Iran's truckers' strike was refused as a «misread» airstrike.
 const LABOR_CUES =
-  /\b(?:unions?|workers?|employees?|teachers?|doctors?|nurses?|pilots?|dockers?|labou?r|industrial|hunger|general\s+strikes?|walk-?outs?|histadrut|wages?|pickets?)\b|профсоюз|забастов/iu;
+  /\b(?:unions?|workers?|employees?|teachers?|doctors?|nurses?|pilots?|dockers?|truckers?|truck\s+drivers?|lorry\s+drivers?|merchants?|bazaar(?:i|is)?|shopkeepers?|strikers?|labou?r|industrial|hunger|general\s+strikes?|walk-?outs?|histadrut|wages?|pickets?|on\s+strike)\b|профсоюз|забастов/iu;
 const WAR_CONTEXT =
   /\b(?:Israeli|Israel|Iran|Iranian|Hamas|IDF|Gaza|military|airstrikes?|aircraft|air|ballistic|missiles?|bombs?|bombing|attack|war|troops?|army|Hezbollah|IRGC|US|U\.S\.|American|Bahrain|hospital|killed|drones?|targets?|artillery)\b|(?:удар|авиаудар|обстрел)[\p{L}]*/iu;
 
