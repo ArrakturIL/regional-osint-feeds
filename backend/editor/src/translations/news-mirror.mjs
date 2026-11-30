@@ -4,7 +4,7 @@
 import { ruNumberWord } from './numbers-ru.mjs';
 import { eventRows, hebrew, language } from '../news/events.mjs';
 import { fingerprint } from '../localization/localization.mjs';
-import { sourceText, newsHebrewSource } from '../localization/shared.mjs';
+import { newsHebrewSource } from '../localization/shared.mjs';
 import { factualTranslationIssue } from './fact-guard.mjs';
 import { translationIssue } from './verify.mjs';
 import { readEditorCachedPair } from '../mirrors/collector-cache.mjs';
@@ -177,38 +177,9 @@ export async function importTranslationMirror(env, now = Date.now()) {
         }
       } else rejected++;
     }
-    if (item.he && !hasHe(row.headline)) {
-      const base = sourceText('news', row); // HE is verified against the original, not headline_ru
-      const translation = {
-        title: trunc(item.he.title, 260),
-        body: trunc(item.he.summary, 650),
-        comment: '',
-      };
-      if (
-        okPair({ original_title: row.headline, original_summary: row.summary }, item.he, 'he') &&
-        !factualTranslationIssue(base, translation)
-      ) {
-        const sha = await fingerprint(base);
-        const q = await db
-          .prepare(
-            'INSERT INTO regional_i18n(kind,item_id,language,source_hash,title,body,commentary,quality_score,model,created_at_ms) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(kind,item_id,language) DO UPDATE SET source_hash=excluded.source_hash,title=excluded.title,body=excluded.body,commentary=excluded.commentary,quality_score=excluded.quality_score,model=excluded.model,created_at_ms=excluded.created_at_ms WHERE regional_i18n.source_hash!=excluded.source_hash',
-          )
-          .bind(
-            'news',
-            item.id,
-            'he',
-            sha,
-            translation.title,
-            translation.body,
-            '',
-            85,
-            trunc(item.he.model || 'Helsinki-NLP/Opus-MT', 110),
-            now,
-          )
-          .run();
-        if (q.meta?.changes) he++;
-      } else rejected++;
-    }
+    // 30.11: the mirror no longer writes Hebrew — Helsinki opus-mt en→he
+    // produced fluent nonsense («איראן המלחמה לחיות» for «Iran war live»).
+    // Hebrew comes from the main models and GPT; the mirror keeps Russian.
   }
   const state = {
     state: 'ok',

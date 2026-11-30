@@ -69,7 +69,7 @@ export async function localized(db, kind, id, original, lang, prefilled = null) 
     prefilled ||
     (await db
       .prepare(
-        "SELECT source_hash,title,body,commentary,quality_score FROM regional_i18n WHERE kind=? AND item_id=? AND language='he'",
+        "SELECT source_hash,title,body,commentary,CASE WHEN model LIKE 'Helsinki-NLP/%' THEN 0 ELSE quality_score END quality_score FROM regional_i18n WHERE kind=? AND item_id=? AND language='he'",
       )
       .bind(kind, id)
       .first());
