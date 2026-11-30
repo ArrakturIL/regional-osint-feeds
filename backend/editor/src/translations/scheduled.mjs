@@ -274,6 +274,7 @@ export async function translateTitles(env, now) {
 
 export async function translateIDF(env, now) {
   const day = new Date(now).toISOString().slice(0, 10);
+  let runFailures = null;
   try {
     if (!env.CORE_DB) return { translated: 0, error: 'core database binding missing' };
     await env.NEWS_DB.prepare(
@@ -322,15 +323,41 @@ export async function translateIDF(env, now) {
         published,
       });
     }
+    // 30.11 (live): one post the model never returns valid (idfofficial/19539)
+    // stayed first in line; every 5-minute run spent a batch on it, the 24
+    // daily batches were gone by ~02:00 UTC and the day's posts waited a day.
+    // A post that failed twice is skipped; the tally lives in editor_state.
+    const failKey = 'idf_translation_failures';
+    let failures = {};
+    try {
+      const row = await env.NEWS_DB.prepare('SELECT value FROM editor_state WHERE key=?')
+        .bind(failKey)
+        .first();
+      failures = JSON.parse(row?.value || '{}') || {};
+    } catch {
+      failures = {};
+    }
     const candidates = [];
     for (const item of possible) {
+      if ((failures[item.url] || 0) >= 2) continue;
       const exists = await env.NEWS_DB.prepare('SELECT url FROM official_translations WHERE url=?')
         .bind(item.url)
         .first();
       if (!exists) candidates.push(item);
       if (candidates.length >= 3) break;
     }
+    const recordFailures = async urls => {
+      const live = new Set(possible.map(x => x.url));
+      const next = Object.fromEntries(Object.entries(failures).filter(([u]) => live.has(u)));
+      for (const u of urls) next[u] = (next[u] || 0) + 1;
+      await env.NEWS_DB.prepare(
+        'INSERT INTO editor_state(key,value,updated_ms) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_ms=excluded.updated_ms',
+      )
+        .bind(failKey, JSON.stringify(next), Date.now())
+        .run();
+    };
     if (!candidates.length) return { translated: 0 };
+    runFailures = () => recordFailures(candidates.map(x => x.url));
     const claimed = await env.NEWS_DB.prepare(
       'UPDATE official_translation_budget SET batches=batches+1,estimated_neurons=estimated_neurons+125,updated_ms=? WHERE day_utc=? AND batches<24 AND estimated_neurons<3000',
     )
@@ -363,9 +390,13 @@ export async function translateIDF(env, now) {
     const valid = x =>
       typeof x === 'string' && x.trim().length >= 12 && /[А-Яа-яЁё]/.test(x) && !/[<>]/.test(x);
     let written = 0;
+    const failed = [];
     for (const item of candidates) {
       const x = map.get(item.url);
-      if (!x || !valid(x.title_ru) || !valid(x.excerpt_ru)) continue;
+      if (!x || !valid(x.title_ru) || !valid(x.excerpt_ru)) {
+        failed.push(item.url);
+        continue;
+      }
       const q = await env.NEWS_DB.prepare(
         'INSERT OR IGNORE INTO official_translations(url,source,title_ru,excerpt_ru,original_published_ms,translated_ms,model) VALUES(?,?,?,?,?,?,?)',
       )
@@ -381,6 +412,7 @@ export async function translateIDF(env, now) {
         .run();
       written += q.meta?.changes || 0;
     }
+    if (failed.length) await recordFailures(failed);
     const actual = Number(resp?.usage?.neurons);
     if (Number.isFinite(actual) && actual > 0)
       await env.NEWS_DB.prepare(
@@ -390,6 +422,7 @@ export async function translateIDF(env, now) {
         .run();
     return { translated: written };
   } catch (e) {
+    if (runFailures) await runFailures().catch(() => {});
     await env.NEWS_DB.prepare(
       "INSERT INTO editor_state(key,value,updated_ms) VALUES('last_idf_translation_error',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_ms=excluded.updated_ms",
     )

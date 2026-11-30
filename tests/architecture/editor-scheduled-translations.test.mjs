@@ -117,3 +117,56 @@ test('IDF schedules only canonical Telegram source and writes accepted translati
   assert.equal(writes.filter(w => w.sql.includes('INSERT OR IGNORE INTO official_translations')).length, 1);
   assert.ok(writes.some(w => w.sql.includes('estimated_neurons=MAX(0,estimated_neurons+?)')));
 });
+
+// 30.11 (live): a post the model never returns valid stayed first in line and
+// burned the whole daily budget. After two failures it is skipped.
+test('IDF: a post that failed twice no longer takes a batch; the next posts get through', async () => {
+  const iso = new Date(NOW - 3600_000).toISOString();
+  const post = n => ({
+    payload: JSON.stringify({
+      url: 'https://t.me/idfofficial/' + n,
+      title: 'IDF update ' + n,
+      excerpt: 'Military officials announced a security update number ' + n + ' with details for the public.',
+      published_at: iso,
+    }),
+  });
+  const CORE_DB = makeDb(() => ({ results: [post(1), post(2)] }));
+  let state = '{}';
+  const asked = [];
+  const NEWS_DB = makeDb((method, sql, args) => {
+    if (method === 'first' && sql.includes('FROM official_translation_budget'))
+      return { batches: 0, estimated_neurons: 0 };
+    if (method === 'first' && sql.includes('FROM editor_state')) return { value: state };
+    if (method === 'first' && sql.includes('FROM official_translations')) return null;
+    if (method === 'run' && sql.includes('INSERT INTO editor_state')) {
+      if (args[0] === 'idf_translation_failures') state = args[1];
+      return { meta: { changes: 1 } };
+    }
+    return { meta: { changes: 1 } };
+  });
+  const AI = {
+    run: async (_model, { messages }) => {
+      const items = JSON.parse(messages[1].content);
+      asked.push(items.map(x => x.url.split('/').pop()).join(','));
+      // Post 1 always comes back invalid, post 2 is translated.
+      return {
+        response: JSON.stringify(
+          items.map(x => ({
+            url: x.url,
+            title_ru: x.url.endsWith('/1') ? '' : 'Обновление ЦАХАЛ номер два',
+            excerpt_ru: x.url.endsWith('/1')
+              ? ''
+              : 'Военные сообщили об обновлении номер два с подробностями.',
+          })),
+        ),
+      };
+    },
+  };
+  const env = { CORE_DB, NEWS_DB, AI };
+  // Post 2 "written" each time (the mock does not remember it); post 1 fails.
+  await translateIDF(env, NOW);
+  await translateIDF(env, NOW);
+  assert.equal(JSON.parse(state)['https://t.me/idfofficial/1'], 2);
+  await translateIDF(env, NOW);
+  assert.deepEqual(asked, ['1,2', '1,2', '2'], 'third run skips the post that failed twice');
+});
