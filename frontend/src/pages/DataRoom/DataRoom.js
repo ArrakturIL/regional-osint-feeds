@@ -1,6 +1,6 @@
 import { FeedState } from '../../components/FeedState/FeedState.js';
 import { UI_HE, fmtTime, h, t, useState } from '../../app/runtime.js';
-import { AviationExplainedV2 } from '../../components/Aviation/AviationExplained.js';
+import { Warnings } from '../../components/Aviation/AviationExplained.js';
 import { Card } from '../../components/Card/Card.js';
 import { TensionDetail } from '../../components/Tension/Tension.js';
 import { External } from '../../components/External/External.js';
@@ -220,7 +220,7 @@ export function DataRoomV2({
         nav: 'חלקי הנתונים',
         index: 'פעילות',
         markets: 'שווקים',
-        sky: 'שמיים',
+        sky: 'אזהרות',
         diagnostics: 'שיטה',
         marketsTitle: 'Polymarket: ציפיות המשתתפים',
         marketSub:
@@ -259,7 +259,7 @@ export function DataRoomV2({
         nav: 'Разделы данных',
         index: 'Активность',
         markets: 'Рынки',
-        sky: 'Небо',
+        sky: 'Предупреждения',
         diagnostics: 'Методика',
         marketsTitle: 'Polymarket: ожидания участников рынка',
         marketSub:
@@ -384,14 +384,16 @@ export function DataRoomV2({
       { className: 'rw-data-nav', 'aria-label': L.nav },
       ...[
         ['#index', L.index],
+        ['#warnings', L.sky],
         ['#markets', L.markets],
-        ...(aviation && aviation.display_policy !== 'hide' ? [['#sky', L.sky]] : []),
         ...(data?.ucdp ? [['#conflict', UCDP_L.nav]] : []),
         ['#diagnostics', L.diagnostics],
       ].map(([href, label]) => h('a', { href, key: href }, label)),
     ),
     error ? h(FeedState, { feed }) : null,
     h(TensionDetail, { tension }),
+    panelNotice('aviation', L.aviation, aviation, aviationError, aviationPending),
+    h(Warnings, { aviation: aviation && aviation.display_policy !== 'hide' ? aviation : null, advisories: data?.advisories }),
     h(
       'section',
       { className: 'section', id: 'markets' },
@@ -447,8 +449,6 @@ export function DataRoomV2({
           )
         : null,
     ),
-    panelNotice('aviation', L.aviation, aviation, aviationError, aviationPending),
-    h(AviationExplainedV2, { data: aviation }),
     panelNotice('satellite', L.satellite, satellite, satelliteError, satellitePending),
     isHe ? localized(L.satellite, satellite) : h(SatelliteCatalog, { data }),
     h(UcdpSection, { ucdp: data?.ucdp }),

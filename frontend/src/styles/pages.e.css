@@ -1057,3 +1057,43 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   color: var(--rw7-text-3);
   font: 12px var(--rw7-mono);
 }
+
+/* 30.11 (owner): «Предупреждения» — EASA, FCDO, US State Department. */
+.rw-warn-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.rw-warn {
+  scroll-margin-top: 72px;
+}
+.rw-warn h3 {
+  margin: 0 0 6px;
+}
+.rw-warn-what {
+  margin: 0 0 12px;
+  opacity: 0.8;
+}
+.rw-warn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.rw-warn-list li {
+  display: grid;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(127, 127, 127, 0.25);
+}
+.rw-warn-list p {
+  margin: 2px 0;
+}
+.rw-warn-level {
+  font-weight: 600;
+}
+.rw-warn-l3,
+.rw-warn-l4 {
+  color: #f0b45a;
+}

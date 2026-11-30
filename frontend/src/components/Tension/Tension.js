@@ -185,6 +185,14 @@ export function tensionReasons(d, L) {
   }
   return [tensionReason(d, L)];
 }
+// 30.11 (owner): each official notice is its own row on «Данные», linked to
+// its body's card in «Предупреждения».
+const WARN_ANCHOR = { fcdo: 'fcdo', state_dept: 'state', easa: 'easa' };
+export function noticeRows(d, L) {
+  const refs = (d.refs || []).filter(r => r.source !== 'mscio');
+  const texts = tensionReasons(d, L);
+  return refs.map((r, i) => ({ text: texts[i], anchor: WARN_ANCHOR[r.source] ? '#warn-' + WARN_ANCHOR[r.source] : null }));
+}
 // Six family icons (Material Icons, Apache 2.0), 24×24.
 const ICON = {
   air: 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z',
@@ -258,6 +266,10 @@ export function Tension({ tension }) {
                 return h(
                   'li',
                   { key: r.id, id: 'ten-' + r.id, className: 'rw-tension-region rw-tension-l' + r.level },
+                  // 30.11 (owner): people tap the card, not the small link below.
+                  h(
+                    'a',
+                    { className: 'rw-tension-link', href: (UI_HE ? '/he' : '') + '/data#idx-' + r.id },
                   h(
                     'div',
                     { className: 'rw-tension-rhead' },
@@ -273,6 +285,7 @@ export function Tension({ tension }) {
                     ? h('ul', { className: 'rw-tension-why' }, ...details.flatMap(d => tensionReasons(d, L)).map((x, i) => h('li', { key: i }, x)))
                     : null,
                   missing(r) ? t('p', 'rw-tension-seen', L.missing(missing(r))) : null,
+                  ),
                 );
               }),
             ),
@@ -298,6 +311,8 @@ const TENSION_DETAIL = {
     now: 'Сейчас',
     norm: 'Норма',
     event: 'событие',
+    fresh: 'новое',
+    usuallyNone: 'обычно нет',
     median: 'медиана',
     upTo: 'до',
     calm: 'Все сигналы в пределах нормы.',
@@ -311,6 +326,8 @@ const TENSION_DETAIL = {
     now: 'עכשיו',
     norm: 'רגיל',
     event: 'אירוע',
+    fresh: 'חדש',
+    usuallyNone: 'בדרך כלל אין',
     median: 'חציון',
     upTo: 'עד',
     calm: 'כל האותות בטווח הרגיל.',
@@ -339,7 +356,7 @@ export function TensionDetail({ tension }) {
           const card = r =>
             h(
               'article',
-              { key: r.id, className: 'panel rw-tension-l' + r.level },
+              { key: r.id, id: 'idx-' + r.id, className: 'panel rw-tension-l' + r.level },
               h('h3', null, (L.regions[r.id] || r.id) + ' · ' + r.level + '/5'),
               r.details?.length
                 ? h(
@@ -349,20 +366,32 @@ export function TensionDetail({ tension }) {
                     h(
                       'tbody',
                       null,
-                      ...r.details.map(d =>
-                        h(
-                          'tr',
-                          { key: d.indicator },
-                          t('td', null, d.indicator === 'official_notice' && d.refs?.length ? tensionReasons(d, L).join('; ') : L.signals[d.indicator] || d.indicator),
-                          t('td', 'num', num(d.value)),
-                          t(
-                            'td',
-                            'num',
-                            d.rule !== undefined
-                              ? D.event
-                              : D.upTo + ' ' + num(d.p95) + ' · ' + D.median + ' ' + num(d.median),
-                          ),
-                        ),
+                      ...r.details.flatMap(d =>
+                        d.indicator === 'official_notice' && d.refs?.length
+                          ? noticeRows(d, L).map((x, i) =>
+                              h(
+                                'tr',
+                                { key: d.indicator + i },
+                                t('td', null, x.anchor ? h('a', { href: x.anchor }, x.text) : x.text),
+                                t('td', 'num', D.fresh),
+                                t('td', 'num', D.usuallyNone),
+                              ),
+                            )
+                          : [
+                              h(
+                                'tr',
+                                { key: d.indicator },
+                                t('td', null, L.signals[d.indicator] || d.indicator),
+                                t('td', 'num', num(d.value)),
+                                t(
+                                  'td',
+                                  'num',
+                                  d.rule !== undefined
+                                    ? D.event
+                                    : D.upTo + ' ' + num(d.p95) + ' · ' + D.median + ' ' + num(d.median),
+                                ),
+                              ),
+                            ],
                       ),
                     ),
                   )

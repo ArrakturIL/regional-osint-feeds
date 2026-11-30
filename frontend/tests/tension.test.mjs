@@ -18,7 +18,7 @@ const render = he => {
   };
   vm.runInNewContext(
     src +
-      '\nthis.Tension = Tension; this.L = TENSION_L; this.tensionReason = tensionReason; this.tensionReasons = tensionReasons; this.TensionDetail = TensionDetail;',
+      '\nthis.Tension = Tension; this.L = TENSION_L; this.tensionReason = tensionReason; this.tensionReasons = tensionReasons; this.TensionDetail = TensionDetail; this.noticeRows = noticeRows;',
     ctx,
   );
   return ctx;
@@ -200,4 +200,25 @@ test('dark vessels read as a ratio to the week before (22.11)', () => {
     ctx.tensionReason({ indicator: 'sar_dark_vessels', value: 1.6, rule: 1.3 }, ctx.L.ru),
     'Судов с выключенным маячком — в 1,6 раза больше, чем неделю назад',
   );
+});
+
+// 30.11 (owner): each official notice is its own row, linked to its card in
+// «Предупреждения»; the home card itself links to its region on «Данные».
+test('notices split into linked rows; home card is a link to its region', () => {
+  const ctx = render(false);
+  const rows = ctx.noticeRows(
+    {
+      indicator: 'official_notice',
+      refs: [
+        { source: 'fcdo', at: '2026-11-30T10:00:00Z', places: ['israel'] },
+        { source: 'easa', at: '2026-11-29T10:00:00Z' },
+      ],
+    },
+    ctx.L.ru,
+  );
+  assert.deepEqual(
+    rows.map(x => x.anchor),
+    ['#warn-fcdo', '#warn-easa'],
+  );
+  assert.match(rows[0].text, /^МИД Великобритании.*: Израиль — 30\.11$/);
 });
