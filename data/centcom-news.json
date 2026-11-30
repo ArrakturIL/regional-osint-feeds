@@ -1,10 +1,17 @@
 {
   "source": "centcom_dvids",
   "source_feed": "https://www.dvidshub.net/rss/unit/72",
-  "fetched_at": "2026-11-27T22:30:36.802140Z",
-  "count": 3,
+  "fetched_at": "2026-11-30T08:15:34.428211Z",
+  "count": 4,
   "coverage": "DVIDS unit news only; not all CENTCOM public releases",
   "items": [
+    {
+      "url": "https://www.dvidshub.net/news/580363/us-forces-destroy-irgc-sea-drone-disrupt-mine-laying-attempt-strait-hormuz",
+      "title": "U.S. Forces Destroy IRGC Sea Drone to Disrupt Mine-Laying Attempt in Strait of Hormuz",
+      "published_at": "2026-11-30T02:06:27Z",
+      "source": "DVIDS U.S. Central Command Public Affairs",
+      "source_feed": "https://www.dvidshub.net/rss/unit/72"
+    },
     {
       "url": "https://www.dvidshub.net/news/580348/us-forces-disable-commercial-vessel-during-blockade-enforcement-against-iran",
       "title": "U.S. Forces Disable Commercial Vessel During Blockade Enforcement Against Iran",
