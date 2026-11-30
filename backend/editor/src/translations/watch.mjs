@@ -279,6 +279,19 @@ async function goodTranslation(env, job) {
   }
   const db = env[HE_DB(job.kind)];
   if (!db) return false;
+  // 30.11: an analyst who writes in Hebrew is shown in the original on the HE
+  // page (analyst-api.mjs) — his Hebrew job has nothing left to do.
+  if (job.kind === 'analyst') {
+    const o = await db
+      .prepare(
+        'SELECT i.body FROM analyst_publications p JOIN analyst_items i ON i.id=p.item_id WHERE p.id=?',
+      )
+      .bind(job.item_id)
+      .first()
+      .catch(() => null);
+    const body = String(o?.body || '');
+    if (/[\u0590-\u05ff]/u.test(body) && !/[\u0400-\u04ff]/u.test(body)) return true;
+  }
   const row = await db
     .prepare(
       "SELECT source_hash,title,body,commentary,model FROM regional_i18n WHERE kind=? AND item_id=? AND language='he'",
