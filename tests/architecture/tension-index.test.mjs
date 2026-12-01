@@ -107,8 +107,15 @@ test('official: an EASA bulletin first seen after a gap counts only if EASA revi
           url: url('czib-2026-06-r4'),
           revision_at: iso(H - DAY),
         }),
-        // No index record: previous behaviour (the RSS row is the notice).
+        // No index record and no own date: the RSS row is the notice.
         row(H - HOUR, { title: 'Airspace of Yemen', url: url('czib-2017-07r21') }),
+        // 01.12: an Information Note (never in the index) published 16 days
+        // ago and seen now is not news.
+        row(H - HOUR, {
+          title: 'Information Note on the threat and risk situation in the airspace of Israel',
+          url: 'https://www.easa.europa.eu/information-note-israel',
+          published: iso(H - 16 * DAY),
+        }),
       ],
     },
     news: [],
@@ -118,6 +125,7 @@ test('official: an EASA bulletin first seen after a gap counts only if EASA revi
   // Jordan (backlog) and Lebanon (fresh) both map to lebanon_syria.
   assert.equal(v.get('lebanon_syria:official_notice').refs[0].n, 1, 'only the fresh revision');
   assert.equal(v.get('red_sea:official_notice').value, 1);
+  assert.equal(v.get('israel:official_notice').value, 0, 'old Information Note');
 });
 
 test('cyber, ground and news: outage start, FIRMS by day, urgent headlines by region', () => {
