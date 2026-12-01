@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-01T04:17:36Z",
+ "generated_at": "2026-12-01T06:17:31Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -1238,13 +1238,13 @@
    ]
   },
   "THR": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 30,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 36,
    "cancelled": 0,
-   "foreign": 12,
+   "foreign": 14,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 30,
+   "rows": 36,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
@@ -1311,19 +1311,26 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     36,
+     0,
+     0,
+     0
     ]
    ]
   },
   "BGW": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 17,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 14,
    "cancelled": 0,
-   "foreign": 12,
+   "foreign": 9,
    "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 22,
+   "delayed": 0,
+   "rows": 18,
    "capped": false,
-   "avg_delay": 15,
+   "avg_delay": 0,
    "cancelled_by": {},
    "history": [
     [
@@ -1388,19 +1395,26 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     14,
+     0,
+     0,
+     0
     ]
    ]
   },
   "EBL": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 5,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 6,
    "cancelled": 0,
-   "foreign": 4,
+   "foreign": 6,
    "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 7,
+   "delayed": 0,
+   "rows": 8,
    "capped": false,
-   "avg_delay": 197,
+   "avg_delay": 0,
    "cancelled_by": {},
    "history": [
     [
@@ -1465,20 +1479,29 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     6,
+     0,
+     0,
+     0
     ]
    ]
   },
   "DAM": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 17,
-   "cancelled": 0,
-   "foreign": 14,
-   "foreign_cancelled": 0,
-   "delayed": 2,
-   "rows": 19,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 21,
+   "cancelled": 1,
+   "foreign": 17,
+   "foreign_cancelled": 1,
+   "delayed": 0,
+   "rows": 23,
    "capped": false,
-   "avg_delay": 156,
-   "cancelled_by": {},
+   "avg_delay": 0,
+   "cancelled_by": {
+    "XY": 1
+   },
    "history": [
     [
      "2026-11-22T23:47:22Z",
@@ -1542,19 +1565,26 @@
      0,
      0,
      2
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     21,
+     1,
+     1,
+     0
     ]
    ]
   },
   "DOH": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 24,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 19,
    "cancelled": 0,
-   "foreign": 8,
+   "foreign": 0,
    "foreign_cancelled": 0,
-   "delayed": 6,
+   "delayed": 1,
    "rows": 100,
    "capped": true,
-   "avg_delay": 37,
+   "avg_delay": 18,
    "cancelled_by": {},
    "history": [
     [
@@ -1619,19 +1649,26 @@
      0,
      0,
      6
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     19,
+     0,
+     0,
+     1
     ]
    ]
   },
   "DXB": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 61,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 49,
    "cancelled": 0,
-   "foreign": 19,
+   "foreign": 2,
    "foreign_cancelled": 0,
-   "delayed": 28,
+   "delayed": 15,
    "rows": 100,
    "capped": true,
-   "avg_delay": 38,
+   "avg_delay": 23,
    "cancelled_by": {},
    "history": [
     [
@@ -1696,21 +1733,28 @@
      0,
      0,
      28
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     49,
+     0,
+     0,
+     15
     ]
    ]
   },
   "KWI": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 45,
-   "cancelled": 1,
-   "foreign": 12,
-   "foreign_cancelled": 1,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 53,
+   "cancelled": 2,
+   "foreign": 10,
+   "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 62,
+   "rows": 71,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {
-    "MS": 1
+    "KU": 2
    },
    "history": [
     [
@@ -1775,19 +1819,26 @@
      1,
      1,
      0
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     53,
+     2,
+     0,
+     0
     ]
    ]
   },
   "BAH": {
-   "checked_at": "2026-11-30T08:17:30Z",
-   "flights": 43,
+   "checked_at": "2026-12-01T06:17:31Z",
+   "flights": 42,
    "cancelled": 0,
-   "foreign": 16,
+   "foreign": 15,
    "foreign_cancelled": 0,
-   "delayed": 3,
-   "rows": 100,
-   "capped": true,
-   "avg_delay": 33,
+   "delayed": 2,
+   "rows": 93,
+   "capped": false,
+   "avg_delay": 30,
    "cancelled_by": {},
    "history": [
     [
@@ -1852,6 +1903,13 @@
      0,
      0,
      3
+    ],
+    [
+     "2026-12-01T06:17:31Z",
+     42,
+     0,
+     0,
+     2
     ]
    ]
   }
