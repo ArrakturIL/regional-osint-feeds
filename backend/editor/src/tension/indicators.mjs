@@ -263,8 +263,14 @@ export function hourValues(h, data, tierOf) {
         .filter(r => !(s === 'easa' && json(r.payload).evidence === 'easa_official_index'))
         .filter(r => {
           if (s !== 'easa') return true;
-          const revised = easaRevised.get(json(r.payload).url);
-          return revised === undefined || revised >= h - 3 * DAY;
+          const p = json(r.payload);
+          const revised = easaRevised.get(p.url);
+          if (revised !== undefined) return revised >= h - 3 * DAY;
+          // 01.12 (owner): Information Notes are not in the validity index;
+          // the Israel note of 16.11 came back on 29.11 after a gap and lit
+          // «официальные» for three days. Their own date decides.
+          const own = Date.parse(p.updated_at || p.published || '');
+          return !Number.isFinite(own) || own >= h - 3 * DAY;
         })
         .map(r => {
           const p = json(r.payload);

@@ -292,8 +292,16 @@ export async function translateIDF(env, now) {
     const rows =
       (
         await env.CORE_DB.prepare(
-          "SELECT payload FROM observations WHERE source='idf_official' ORDER BY json_extract(payload,'$.published_at') DESC LIMIT 24",
-        ).all()
+          // 01.12 (from GPT #339): every distinct post of the last 14 days,
+          // not the 24 newest rows — duplicates ate the window and posts
+          // older than it were never translated after an outage.
+          `SELECT DISTINCT payload FROM observations WHERE source='idf_official'
+           AND CASE WHEN json_valid(payload) THEN julianday(json_extract(payload,'$.published_at')) END
+             >= julianday(?, 'unixepoch')
+           ORDER BY json_extract(payload,'$.published_at') DESC`,
+        )
+          .bind((now - 14 * 86400000) / 1000)
+          .all()
       ).results || [];
     const possible = [];
     for (const item of rows) {
@@ -337,15 +345,19 @@ export async function translateIDF(env, now) {
     } catch {
       failures = {};
     }
-    const candidates = [];
-    for (const item of possible) {
-      if ((failures[item.url] || 0) >= 2) continue;
-      const exists = await env.NEWS_DB.prepare('SELECT url FROM official_translations WHERE url=?')
-        .bind(item.url)
-        .first();
-      if (!exists) candidates.push(item);
-      if (candidates.length >= 3) break;
+    // One lookup for the whole window (it can hold a hundred posts).
+    const eligible = new Map();
+    for (const item of possible)
+      if (!eligible.has(item.url) && (failures[item.url] || 0) < 2) eligible.set(item.url, item);
+    if (eligible.size) {
+      const done = await env.NEWS_DB.prepare(
+        'SELECT url FROM official_translations WHERE url IN (SELECT value FROM json_each(?))',
+      )
+        .bind(JSON.stringify([...eligible.keys()]))
+        .all();
+      for (const row of done.results || []) eligible.delete(row.url);
     }
+    const candidates = [...eligible.values()].slice(0, 3);
     const recordFailures = async urls => {
       const live = new Set(possible.map(x => x.url));
       const next = Object.fromEntries(Object.entries(failures).filter(([u]) => live.has(u)));

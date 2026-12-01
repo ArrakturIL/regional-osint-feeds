@@ -81,7 +81,7 @@ test('IDF schedules only canonical Telegram source and writes accepted translati
   const NEWS_DB = makeDb((method, sql, args) => {
     if (method === 'first' && sql.includes('FROM official_translation_budget'))
       return { batches: 0, estimated_neurons: 0 };
-    if (method === 'first' && sql.includes('FROM official_translations')) return null;
+    if (method === 'all' && sql.includes('FROM official_translations')) return { results: [] };
     if (method === 'run') {
       writes.push({ sql, args });
       return { meta: { changes: 1 } };
@@ -137,7 +137,7 @@ test('IDF: a post that failed twice no longer takes a batch; the next posts get 
     if (method === 'first' && sql.includes('FROM official_translation_budget'))
       return { batches: 0, estimated_neurons: 0 };
     if (method === 'first' && sql.includes('FROM editor_state')) return { value: state };
-    if (method === 'first' && sql.includes('FROM official_translations')) return null;
+    if (method === 'all' && sql.includes('FROM official_translations')) return { results: [] };
     if (method === 'run' && sql.includes('INSERT INTO editor_state')) {
       if (args[0] === 'idf_translation_failures') state = args[1];
       return { meta: { changes: 1 } };
@@ -169,4 +169,15 @@ test('IDF: a post that failed twice no longer takes a batch; the next posts get 
   assert.equal(JSON.parse(state)['https://t.me/idfofficial/1'], 2);
   await translateIDF(env, NOW);
   assert.deepEqual(asked, ['1,2', '1,2', '2'], 'third run skips the post that failed twice');
+});
+
+// 01.12 (from GPT #339): the 14-day window replaces the 24 newest rows.
+test('IDF selects every distinct post of the last 14 days, translated ones in one lookup', async () => {
+  const src = (await import('node:fs')).readFileSync(
+    new URL('../../backend/editor/src/translations/scheduled.mjs', import.meta.url),
+    'utf8',
+  );
+  assert.match(src, /SELECT DISTINCT payload FROM observations WHERE source='idf_official'/);
+  assert.doesNotMatch(src, /source='idf_official' ORDER BY[^`"]*LIMIT 24/);
+  assert.match(src, /FROM official_translations WHERE url IN \(SELECT value FROM json_each/);
 });
