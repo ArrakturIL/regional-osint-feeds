@@ -222,3 +222,21 @@ test('notices split into linked rows; home card is a link to its region', () => 
   );
   assert.match(rows[0].text, /^МИД Великобритании.*: Израиль — 30\.11$/);
 });
+
+// 01.12 (owner): «события GDELT: 1143 · обычно не больше 1107» told nothing.
+test('GDELT reads as media reports, in percent above the usual maximum', () => {
+  const ctx = render(false);
+  assert.equal(
+    ctx.tensionReason({ indicator: 'gdelt_conflict', value: 271, p95: 172 }, ctx.L.ru),
+    'Сообщения СМИ о боях, ударах и угрозах — на 58% выше обычного максимума',
+  );
+  assert.match(
+    ctx.tensionReason({ indicator: 'gdelt_conflict', value: 1110, p95: 1107 }, ctx.L.ru),
+    /чуть выше/,
+  );
+  const he = render(true);
+  assert.doesNotMatch(
+    he.tensionReason({ indicator: 'gdelt_conflict', value: 271, p95: 172 }, he.L.he),
+    /[А-Яа-я]/,
+  );
+});
