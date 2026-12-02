@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-02T16:17:29Z",
+ "generated_at": "2026-12-02T18:17:30Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -564,15 +564,15 @@
    ]
   },
   "IKA": {
-   "checked_at": "2026-12-02T12:17:38Z",
-   "flights": 6,
+   "checked_at": "2026-12-02T18:17:30Z",
+   "flights": 10,
    "cancelled": 0,
-   "foreign": 1,
+   "foreign": 2,
    "foreign_cancelled": 0,
-   "delayed": 0,
-   "rows": 6,
+   "delayed": 1,
+   "rows": 10,
    "capped": false,
-   "avg_delay": 0,
+   "avg_delay": 25,
    "cancelled_by": {},
    "history": [
     [
@@ -854,20 +854,29 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-02T18:17:30Z",
+     10,
+     0,
+     0,
+     1
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2026-12-02T12:17:38Z",
-   "flights": 26,
-   "cancelled": 0,
-   "foreign": 17,
-   "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 51,
+   "checked_at": "2026-12-02T18:17:30Z",
+   "flights": 20,
+   "cancelled": 1,
+   "foreign": 19,
+   "foreign_cancelled": 1,
+   "delayed": 0,
+   "rows": 45,
    "capped": false,
-   "avg_delay": 18,
-   "cancelled_by": {},
+   "avg_delay": 0,
+   "cancelled_by": {
+    "MS": 1
+   },
    "history": [
     [
      "2026-11-22T23:47:22Z",
@@ -1148,20 +1157,30 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-02T18:17:30Z",
+     20,
+     1,
+     1,
+     0
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-12-02T12:17:38Z",
+   "checked_at": "2026-12-02T18:17:30Z",
    "flights": 42,
-   "cancelled": 0,
-   "foreign": 21,
-   "foreign_cancelled": 0,
-   "delayed": 4,
-   "rows": 88,
+   "cancelled": 2,
+   "foreign": 19,
+   "foreign_cancelled": 2,
+   "delayed": 3,
+   "rows": 96,
    "capped": false,
-   "avg_delay": 58,
-   "cancelled_by": {},
+   "avg_delay": 47,
+   "cancelled_by": {
+    "MS": 1,
+    "TK": 1
+   },
    "history": [
     [
      "2026-11-22T23:47:22Z",
@@ -1442,6 +1461,13 @@
      0,
      0,
      4
+    ],
+    [
+     "2026-12-02T18:17:30Z",
+     42,
+     2,
+     2,
+     3
     ]
    ]
   },
