@@ -8,6 +8,7 @@ import { slaSummary } from '../../backend/editor/src/news/sla.mjs';
 import { translateTitles } from '../../backend/editor/src/translations/scheduled.mjs';
 import { translateScheduled } from '../../backend/editor/src/localization/scheduled.mjs';
 import { readNewsEvents } from '../../backend/editor/src/news/api.mjs';
+import { analyze } from '../../backend/editor/src/news/events.mjs';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const tier = headline => newsTier({ headline, summary: '', source: 'Times of Israel' }).tier;
@@ -258,4 +259,21 @@ test('owner 23.11: an outlet that needs corroboration gets the top tier only wit
   assert.equal(newsTier(strike, { origins: 2 }).tier, 'urgent');
   // Other outlets are not affected.
   assert.equal(newsTier({ ...strike, source: 'Times of Israel' }).tier, 'urgent');
+});
+
+// 02.12 (owner): Buffett's obituary was «important» — «straight talk» read as
+// negotiation, and an obituary is not security news.
+test('a single «talk» is not negotiation; an obituary outside the military is normal', () => {
+  const buffett = {
+    source: 'Times of Israel',
+    headline: 'Warren Buffett, legendary investor and billionaire philanthropist, dies at 96',
+    summary:
+      "'Oracle of Omaha,' who retired last year as CEO of Berkshire Hathaway, was known for his straight talk and pledging to donate most of his fortune; Israeli envoy to UN hails him for investing 'enormous sums' in the country",
+  };
+  assert.notEqual(analyze(buffett).topic, 'negotiation');
+  assert.equal(newsTier(buffett).tier, 'normal');
+  assert.equal(
+    analyze({ headline: 'Israel and Hamas resume talks in Cairo', summary: '' }).topic,
+    'negotiation',
+  );
 });

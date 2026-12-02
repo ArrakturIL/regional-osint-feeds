@@ -98,6 +98,10 @@ function baseTier(item) {
     !notEvent
   )
     return { tier: 'urgent', reason: 'strike_core_region' };
+  // 02.12 (owner): an obituary outside strikes and the military is not
+  // «important» — Warren Buffett «dies at 96» was.
+  if (!['strike', 'military'].includes(a.topic) && OBITUARY.test(a.title))
+    return { tier: 'normal', reason: 'obituary' };
   if (['strike', 'military'].includes(a.topic) && a.score >= 6)
     return { tier: 'important', reason: 'military_' + a.topic };
   if (['negotiation', 'diplomacy', 'sanctions'].includes(a.topic) && a.score >= 6)
@@ -105,6 +109,10 @@ function baseTier(item) {
   if (a.score >= 7) return { tier: 'important', reason: 'high_score' };
   return { tier: 'normal', reason: 'default' };
 }
+
+// «dies at 96», «dead at 81», «obituary», HE/RU/AR equivalents.
+const OBITUARY =
+  /\b(?:dies|died|dead)\s+at\s+(?:age\s+)?\d{2,3}\b|\bobituary\b|נפטר(?:ה)?\s+בגיל|הלך\s+לעולמו|умер(?:ла)?\s+в\s+возрасте|скончал(?:ся|ась)\s+в\s+возрасте|توفي\s+عن\s+عمر/iu;
 
 // Stable queue order: tier first, then the given secondary order.
 export const byTier = (a, b) => TIER_RANK[a.tier] - TIER_RANK[b.tier];
