@@ -1,18 +1,18 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-02T07:17:28Z",
+ "generated_at": "2026-12-02T10:17:26Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
-   "checked_at": "2026-12-02T07:17:28Z",
-   "flights": 56,
+   "checked_at": "2026-12-02T10:17:26Z",
+   "flights": 61,
    "cancelled": 0,
-   "foreign": 41,
+   "foreign": 42,
    "foreign_cancelled": 0,
-   "delayed": 5,
+   "delayed": 13,
    "rows": 100,
    "capped": true,
-   "avg_delay": 33,
+   "avg_delay": 36,
    "cancelled_by": {},
    "history": [
     [
@@ -539,6 +539,13 @@
      0,
      0,
      5
+    ],
+    [
+     "2026-12-02T10:17:26Z",
+     61,
+     0,
+     0,
+     13
     ]
    ]
   },
