@@ -54,6 +54,8 @@ const D = [
   ['vance', /\bvance\b|ואנס|فانس|вэнс/iu],
   ['netanyahu', /\bnetanyahu\b|נתניהו|نتنياهو|нетаньяху/iu],
 ];
+// 02.12 (owner): a single «talk» is not negotiation — Buffett's «straight
+// talk» made his obituary «important». Only plural «talks».
 const T = [
   [
     'strike',
@@ -61,7 +63,7 @@ const T = [
   ],
   [
     'negotiation',
-    /\b(?:talks?|negotiat(?:ions?|ing)|ceasefire|truce|deal|MOU)\b|משא ומתן|שיחות|הפסקת אש|مفاوضات|محادثات|هدنة|переговор|перемири/iu,
+    /\b(?:talks|negotiat(?:ions?|ing)|ceasefire|truce|deal|MOU)\b|משא ומתן|שיחות|הפסקת אש|مفاوضات|محادثات|هدنة|переговор|перемири/iu,
   ],
   [
     'military',
