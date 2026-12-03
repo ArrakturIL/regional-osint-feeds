@@ -1237,3 +1237,83 @@ test('21.11: one Gaza strike told by two outlets merges by struck object and dea
   const late = an({ ...toi, id: 'late', published_ms: 1795283659000 + 8 * 3600000 });
   assert.equal(same(aj, late).ok, false, 'beyond 6 h the rule does not apply');
 });
+
+test('29.11 Pakistan troop dispatch stays separate from coalition strikes after mixed follow-ups', () => {
+  // The two end rows are the observed news items; the intervening headlines
+  // model a summary combining both topics, not two additional source reports.
+  const coal = {
+    ...article(
+      'coalition',
+      'Al Jazeera',
+      'Saudi-led coalition strikes Houthi targets in Yemen',
+      'Saudi-led coalition released video showing strikes in Yemen targeting ‘vital resources’ of Houthi missile production.',
+    ),
+    published_ms: 1795943149000,
+  };
+  const mixed = {
+    ...article(
+      'mixed',
+      'BBC Middle East',
+      'Saudi-led coalition strikes Houthi targets in Yemen as Pakistan sends troops to Saudi Arabia',
+      '',
+    ),
+    published_ms: coal.published_ms + 2 * 3600000,
+  };
+  const continued = {
+    ...article(
+      'continued',
+      'France 24',
+      'Saudi coalition strikes Houthi targets in Yemen; Pakistan to send troops to Saudi Arabia to strengthen defenses after Houthi attacks',
+      '',
+    ),
+    published_ms: coal.published_ms + 4 * 3600000,
+  };
+  const troops = {
+    ...article(
+      'pakistan',
+      'Times of Israel',
+      'Pakistan to send troops to Saudi Arabia to strengthen defenses after Houthi attacks',
+      "Islamabad's first known deployment under trilateral defense pact comes two days after member states reaffirmed support for Riyadh; no details disclosed on troop numbers or timing",
+    ),
+    published_ms: 1795968093000,
+  };
+  assert.equal(sameEvent(analyze(coal), analyze(mixed)).ok, true);
+  assert.equal(sameEvent(analyze(mixed), analyze(continued)).ok, true);
+  assert.equal(sameEvent(analyze(continued), analyze(troops)).ok, true);
+  assert.equal(sameEvent(analyze(coal), analyze(troops)).ok, false);
+  const { groups } = group([coal, mixed, continued, troops]);
+  assert.deepEqual(
+    groups.map(g => g.members.map(n => n.id)),
+    [['coalition', 'mixed', 'continued'], ['pakistan']],
+  );
+});
+
+test('a casualty update and confirmation do not split one strike', () => {
+  const rows = [
+    article(
+      'initial',
+      'BBC Middle East',
+      'Reported Israeli strike at Nasser Hospital in Gaza',
+      'The hospital confirmed that its surgery ward was hit.',
+      0,
+    ),
+    article(
+      'update',
+      'Times of Israel',
+      'Israeli strike at Nasser Hospital in Gaza wounds more patients',
+      'An update from the surgery ward revises the toll after the hospital strike.',
+      45,
+    ),
+    article(
+      'confirmation',
+      'France 24',
+      'Nasser Hospital confirms casualties after the strike in Gaza',
+      'The surgery ward head confirms the same incident and clarifies the numbers.',
+      240,
+    ),
+  ];
+  assert.deepEqual(
+    group(rows).groups.map(g => g.members.map(x => x.id)),
+    [['initial', 'update', 'confirmation']],
+  );
+});
