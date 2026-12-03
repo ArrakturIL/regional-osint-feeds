@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto, createHash } from 'node:crypto';
 import { createSourceIngestion } from '../../backend/editor/src/analysts/source-ingestion.mjs';
+import { d1 } from './editor-d1-fixture.mjs';
 import analystService, { testHooks } from '../../backend/editor/src/analysts/editor.mjs';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -199,4 +200,64 @@ test('D1 ingestion retains insert-or-ignore, revision capture and published sour
   assert.ok(ops.some(o => o.sql.includes("state='source_changed'") && o.args[0] === it.id));
   assert.ok(ops.some(o => o.sql.includes("state='pending'") && o.args.includes(it.content_hash)));
   assert.ok(ops.some(o => o.sql.includes('analyst_item_revisions')));
+});
+
+function analystDb() {
+  const db = d1();
+  db.raw.exec(`
+    CREATE TABLE analyst_items(id TEXT PRIMARY KEY,analyst_id TEXT,source_id TEXT,canonical_url TEXT,
+      source_type TEXT,source_published_at_ms INTEGER,title TEXT,body TEXT,text_status TEXT,
+      content_hash TEXT,state TEXT,created_at_ms INTEGER,last_error TEXT);
+    CREATE TABLE analyst_item_revisions(item_id TEXT,content_hash TEXT,body TEXT,discovered_at_ms INTEGER,
+      UNIQUE(item_id,content_hash));
+  `);
+  return db;
+}
+
+test('Abu Ali counters between items do not create revisions or new work; actual editing does', async t => {
+  const db = analystDb();
+  t.after(() => db.raw.close());
+  const { validateInput, insertItem, sha256 } = create();
+  const entry = async body =>
+    validateInput(item({ body, content_hash: await sha256(body) }), source, analyst, now);
+  // Historical mirror shape from abuali-telegram:134650: a reaction badge was
+  // flattened between items (… בלבנון. תגובה אחת ביירות: …), not at the tail.
+  const original = 'הודעה על הדיון בלבנון. תגובה אחת ביירות: פרטים נוספים בהמשך.';
+  const noiseOnly = original.replace('תגובה אחת', '2 תגובות');
+  const changed = noiseOnly.replace('פרטים נוספים בהמשך.', 'העדכון החדש פורסם.');
+  const first = await entry(original);
+  // Simulate a pre-fix item, keyed by the original checksum.
+  await db
+    .prepare('INSERT INTO analyst_items(id,body,content_hash,state) VALUES(?,?,?,?)')
+    .bind(first.id, original, first.content_hash, 'skipped')
+    .run();
+  await insertItem(db, await entry(noiseOnly), now);
+  assert.deepEqual(db.one('SELECT body,content_hash,state FROM analyst_items'), {
+    body: original,
+    content_hash: first.content_hash,
+    state: 'skipped',
+  });
+  assert.equal(db.rows('SELECT item_id FROM analyst_item_revisions').length, 0);
+  await insertItem(db, await entry(changed), now + 1000);
+  assert.deepEqual(db.one('SELECT body, state FROM analyst_items'), { body: changed, state: 'pending' });
+  assert.equal(db.rows('SELECT item_id FROM analyst_item_revisions').length, 1);
+});
+
+test('new analyst items keep the unmodified source body but ignore a trailing reaction badge in their identity', async t => {
+  const db = analystDb();
+  t.after(() => db.raw.close());
+  const { insertItem, validateInput, sha256 } = create();
+  const text = 'המשפט המקורי מדווח על דיון חדש.';
+  const body = text + ' \u200f12 תגובות 241 לייקים';
+  const raw = await sha256(body);
+  await insertItem(db, validateInput(item({ body, content_hash: raw }), source, analyst, now), now);
+  assert.deepEqual(db.one('SELECT body,content_hash,state FROM analyst_items'), {
+    body,
+    content_hash: await sha256(text),
+    state: 'pending',
+  });
+  assert.deepEqual(db.one('SELECT body,content_hash FROM analyst_item_revisions'), {
+    body,
+    content_hash: await sha256(text),
+  });
 });
