@@ -157,15 +157,26 @@ export function storyRegions(row) {
 const PER_GROUP = 10;
 const WINDOW_ROWS = 500;
 // 29.11 (GPT audit, owner): older stories of a rubric load page by page —
-// `group` + `before` (updated_at_ms of the oldest story already shown).
+// `group` + `before` / `beforeId` (activity time and id of the last visible story).
+// 03.12 (owner): sorting follows new facts, not the database write clock.
+const storyActivitySql = `COALESCE(CASE WHEN json_valid(n.payload) THEN COALESCE(
+  unixepoch(json_extract(n.payload,'$.last_material_change_at')),
+  unixepoch(json_extract(n.payload,'$.occurred_at')),
+  unixepoch(json_extract(n.payload,'$.incident_date')),
+  unixepoch(json_extract(n.payload,'$.event_date')),
+  unixepoch(json_extract(n.payload,'$.first_report_date'))
+) * 1000 END,unixepoch(n.first_seen)*1000,n.updated_at_ms)`;
 export async function readLocalizedStories(env, lang, lim, page = {}) {
   const since = Date.now() - 45 * DAY;
   const light = await env.CORE_DB.prepare(
-    "SELECT n.event_id,n.updated_at_ms,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat,CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.region') END region,CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.regions') END regions,CASE WHEN json_valid(n.payload) THEN COALESCE(json_extract(n.payload,'$.title_ru'),json_extract(n.payload,'$.headline_ru'),json_extract(n.payload,'$.title')) END title,CASE WHEN json_valid(n.payload) THEN substr(COALESCE(json_extract(n.payload,'$.summary_ru'),json_extract(n.payload,'$.description_ru'),''),1,600) END summary FROM monitor_events n WHERE n.updated_at_ms>=? ORDER BY n.updated_at_ms DESC LIMIT ?",
+    `SELECT n.event_id,n.updated_at_ms,COALESCE(CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.category') END,n.category) cat,CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.region') END region,CASE WHEN json_valid(n.payload) THEN json_extract(n.payload,'$.regions') END regions,CASE WHEN json_valid(n.payload) THEN COALESCE(json_extract(n.payload,'$.title_ru'),json_extract(n.payload,'$.headline_ru'),json_extract(n.payload,'$.title')) END title,CASE WHEN json_valid(n.payload) THEN substr(COALESCE(json_extract(n.payload,'$.summary_ru'),json_extract(n.payload,'$.description_ru'),''),1,600) END summary,${storyActivitySql} activity_at_ms FROM monitor_events n
+     WHERE n.updated_at_ms>=? AND activity_at_ms>=? ORDER BY activity_at_ms DESC,n.event_id LIMIT ?`,
   )
-    .bind(since, WINDOW_ROWS)
+    .bind(since, since, WINDOW_ROWS)
     .all();
   const index = (light.results || []).filter(r => r && r.event_id);
+  const activityTimes = new Map(index.map(r => [r.event_id, r.activity_at_ms ?? r.updated_at_ms]));
+  const ranks = new Map(index.map((r, i) => [r.event_id, i]));
   const regionsOf = new Map();
   for (const r of index) {
     let list = r.regions;
@@ -193,7 +204,8 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
       if (
         (page.group === 'all' || page.group === g) &&
         (!region || regionsOf.get(r.event_id).includes(region)) &&
-        r.updated_at_ms < page.before
+        (activityTimes.get(r.event_id) < page.before ||
+          (activityTimes.get(r.event_id) === page.before && page.beforeId && r.event_id > page.beforeId))
       ) {
         if (picked.size < lim) picked.add(r.event_id);
         else more += 1;
@@ -254,12 +266,13 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
         group: caseGroup(data.category || n.category),
         regions: regionsOf.get(n.event_id) || ['other'],
         updated_at_ms: n.updated_at_ms,
+        activity_at_ms: activityTimes.get(n.event_id),
         content_language: t.content_language,
       };
       return { ...story, ...fieldLocale(story, ['title', 'summary'], lang, t.translation_status) };
     }),
   );
-  const valid = stories.filter(Boolean);
+  const valid = stories.filter(Boolean).sort((a, b) => ranks.get(a.id) - ranks.get(b.id));
   return respond({
     requested_language: lang,
     stories: valid,

@@ -90,13 +90,14 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
   const [pages, setPages] = useState({}),
     [paging, setPaging] = useState(null);
   const seenIds = new Set(list.map(x => x.id));
+  const activityTime = story => story.activity_at_ms ?? story.updated_at_ms ?? 0;
   const all = [
     ...list,
     ...Object.values(pages)
       .flatMap(p => p.items)
       .filter(x => x?.id && !seenIds.has(x.id) && seenIds.add(x.id)),
   ]
-    .sort((a, b) => (b.updated_at_ms || 0) - (a.updated_at_ms || 0))
+    .sort((a, b) => activityTime(b) - activityTime(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map(normalizeCase);
   // Owner 21.11: a chip shows how many stories it holds, so a rare group
   // (aviation is often one story) reads as rare rather than broken.
@@ -139,8 +140,8 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
       setCap(c => ({ ...c, [g]: next }));
       return;
     }
-    const shown = visibleList.map(x => x.updated_at_ms).filter(Number.isFinite);
-    if (!shown.length || paging?.state === 'loading') return;
+    const last = visibleList.at(-1);
+    if (!last || !activityTime(last) || paging?.state === 'loading') return;
     setPaging({ group: g, state: 'loading' });
     try {
       const r = await fetch(
@@ -152,7 +153,9 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
           encodeURIComponent(group) +
           (byRegion ? '&region=' + encodeURIComponent(region) : '') +
           '&before=' +
-          Math.min(...shown),
+          activityTime(last) +
+          '&before_id=' +
+          encodeURIComponent(last.id),
       );
       if (!r.ok) throw new Error(String(r.status));
       const body = await r.json();

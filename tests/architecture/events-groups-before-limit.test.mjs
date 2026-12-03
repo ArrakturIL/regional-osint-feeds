@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { readLocalizedStories } from '../../backend/editor/src/localization/stories-reader.mjs';
 import { caseGroup } from '../../backend/editor/src/localization/case-group.mjs';
+import { coreDb } from './editor-d1-fixture.mjs';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const cat = i => (i === 14 || i === 44 || i === 86 ? 'aviation_logistics' : 'security_incident');
@@ -183,4 +184,50 @@ test('security pages by region: counts per region, region filter, other rubrics 
   assert.equal(page.stories.length, 5);
   assert.ok(page.stories.every(s => s.regions.includes('red_sea')));
   assert.equal(page.has_more, true);
+});
+
+test('stories follow a material change, not a late technical write, and do not drop same-day ties', async t => {
+  const db = coreDb();
+  t.after(() => db.raw.close());
+  const now = Math.floor(Date.now() / 1000) * 1000;
+  const at = hours => new Date(now - hours * 3600000).toISOString();
+  const eventDate = at(150).slice(0, 10);
+  const material = at(19);
+  const add = (id, payload, record) =>
+    db.raw
+      .prepare(
+        'INSERT INTO monitor_events (event_id,category,first_seen,payload,updated_at_ms) VALUES (?,?,?,?,?)',
+      )
+      .run(
+        id,
+        'regional_security',
+        payload.event_date ?? eventDate,
+        JSON.stringify({ title_ru: id, summary_ru: 'Проверка', ...payload }),
+        record,
+      );
+  // Like Jalud: old event, real later development, database write later still.
+  add('jalud', { event_date: eventDate, last_material_change_at: material }, now);
+  add('newer-fact', { event_date: at(14), last_material_change_at: at(14) }, now - 3 * 3600000);
+  add('same-time', { event_date: eventDate, last_material_change_at: material }, now - 5 * 3600000);
+  add('retranslated-only', { event_date: eventDate }, now - 5000);
+  const first = await (await readLocalizedStories({ CORE_DB: db }, 'ru', 20)).json();
+  assert.deepEqual(
+    first.stories.map(r => r.id),
+    ['newer-fact', 'jalud', 'same-time', 'retranslated-only'],
+  );
+  assert.equal(first.stories[1].event_date, eventDate);
+  assert.equal(first.stories[1].updated_at_ms, now);
+  assert.equal(first.stories[1].activity_at_ms, Date.parse(material));
+  const more = await (
+    await readLocalizedStories({ CORE_DB: db }, 'ru', 1, {
+      group: 'security',
+      before: Date.parse(material),
+      beforeId: 'jalud',
+    })
+  ).json();
+  assert.deepEqual(
+    more.stories.map(r => r.id),
+    ['same-time'],
+  );
+  assert.equal(more.has_more, true);
 });

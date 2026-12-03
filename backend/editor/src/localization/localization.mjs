@@ -45,6 +45,7 @@ export async function fetchLocalized(request, env, analystService) {
       group: url.searchParams.get('group') || 'all',
       region: url.searchParams.get('region') || '',
       before: Number(url.searchParams.get('before')),
+      beforeId: (url.searchParams.get('before_id') || '').slice(0, 160),
     });
   }
   if (
