@@ -112,3 +112,11 @@
 ## 5. Границы для агентов
 
 Без явного разрешения владельца не делать: production merge/deploy, запись в production D1/Neon (preview делит bindings), cron, секреты, платные квоты и AI-лимиты, новые Workers. Разрешение, выданное в чате одному агенту, другим не передаётся.
+
+## Сводка работ 03.12 и ночной проверки 04.12 (Израиль)
+
+- [#350](https://github.com/ArrakturIL/regional-osint-feeds/pull/350): навигация и шапка. [#351](https://github.com/ArrakturIL/regional-osint-feeds/pull/351): защита от цепочной склейки ударов. [#352](https://github.com/ArrakturIL/regional-osint-feeds/pull/352): дедупликация по готовым русским заголовкам и подзаголовкам; проверены живые пары из ТЗ: Times of Israel / Maariv склеиваются, Пакистан / хуситы остаются раздельно.
+- [#353](https://github.com/ArrakturIL/regional-osint-feeds/pull/353): счётчик реакций не запускает повторный перевод. [#354](https://github.com/ArrakturIL/regional-osint-feeds/pull/354): техническая запись не омолаживает историю. [#355](https://github.com/ArrakturIL/regional-osint-feeds/pull/355) и [#358](https://github.com/ArrakturIL/regional-osint-feeds/pull/358): блок «Выше нормы за неделю» показывает только дни с превышениями, каждый такой день раскрывается; на главной краткая сводка.
+- [#356](https://github.com/ArrakturIL/regional-osint-feeds/pull/356) закрыт без слияния и заменён [#357](https://github.com/ArrakturIL/regional-osint-feeds/pull/357). [#359](https://github.com/ArrakturIL/regional-osint-feeds/pull/359) уточнил документацию истории, [#360](https://github.com/ArrakturIL/regional-osint-feeds/pull/360) исправил формулировки на русском и иврите, включая название раздела событий.
+- **Поиск Google отложен владельцем.** Canonical `/sitemap.xml` отдаёт корректный XML с десятью URL при обычном запросе, `robots.txt` указывает на него. Search Console при этом не обработала карту; русская главная в индексе, `/he` доступен в live-тесте, но не в индексе. Причина не подтверждена. Не переделывать sitemap и не менять Cloudflare до возвращения к задаче.
+- **Cookies/аналитика отложены. GDELT:** без правок до 11.12; сначала оценить порог 10–15% на 30 днях и согласовать с владельцем. Других изменений по итогам ночной проверки нет.
