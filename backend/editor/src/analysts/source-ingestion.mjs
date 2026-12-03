@@ -1,3 +1,14 @@
+// 03.12 (owner): badge counters from Telegram previews are not original content.
+const GAP = String.raw`[\s\p{Cf}]{1,12}`;
+const COUNTER = String.raw`(?:[\p{Nd}][\p{Nd}.,]{0,10}${GAP}(?:תגובות|לייקים|comments?|reactions?|likes?|комментари\p{L}*|реакци\p{L}*|лайк\p{L}*)|תגובה${GAP}אחת|one${GAP}comment)`;
+const BADGES = `${COUNTER}(?:${GAP}${COUNTER}){0,5}`;
+const BETWEEN_HEADINGS = new RegExp(`(?<=[.!?…])${GAP}${BADGES}(?=${GAP}[^:.!?]{1,42}:\\s)`, 'giu');
+const TAIL_BADGE = new RegExp(`(?<=[.!?…])${GAP}${BADGES}[\\s\\p{Cf}]{0,12}$`, 'iu');
+
+function analystPostIdentity(body) {
+  return body.replace(BETWEEN_HEADINGS, '').replace(TAIL_BADGE, '');
+}
+
 export function createSourceIngestion({ HOUR, DAY, plain, assertString }) {
   const MIRROR_BASE = 'https://raw.githubusercontent.com/ArrakturIL/regional-osint-feeds/main/data/';
   const MAX_SOURCE_BYTES = 135_000;
@@ -80,6 +91,10 @@ export function createSourceIngestion({ HOUR, DAY, plain, assertString }) {
     };
   }
   async function insertItem(db, it, now) {
+    // The queue still checks the mirror checksum against the full original.
+    const telegram = it.type === 'telegram_post' && it.text_status === 'full_text';
+    const identity = telegram ? analystPostIdentity(it.body) : it.body;
+    const contentHash = identity === it.body ? it.content_hash : await sha256(identity);
     const got = await db
       .prepare(
         `INSERT OR IGNORE INTO analyst_items
@@ -96,23 +111,33 @@ export function createSourceIngestion({ HOUR, DAY, plain, assertString }) {
         it.title,
         it.body,
         it.text_status,
-        it.content_hash,
+        contentHash,
         'pending',
         now,
       )
       .run();
+    const existing = await db
+      .prepare('SELECT content_hash,state,body FROM analyst_items WHERE id=?')
+      .bind(it.id)
+      .first();
+    if (
+      telegram &&
+      existing &&
+      existing.content_hash !== contentHash &&
+      typeof existing.body === 'string' &&
+      analystPostIdentity(existing.body) === identity
+    ) {
+      // Legacy hashes may include the badge. Keep their accepted work and original body.
+      return false;
+    }
     await db
       .prepare(
         `INSERT OR IGNORE INTO analyst_item_revisions(item_id,content_hash,body,discovered_at_ms)
       VALUES(?,?,?,?)`,
       )
-      .bind(it.id, it.content_hash, it.body, now)
+      .bind(it.id, contentHash, it.body, now)
       .run();
-    const existing = await db
-      .prepare('SELECT content_hash,state FROM analyst_items WHERE id=?')
-      .bind(it.id)
-      .first();
-    if (existing && existing.content_hash !== it.content_hash) {
+    if (existing && existing.content_hash !== contentHash) {
       // Keep published text unchanged; create revision and log that original changed.
       await db
         .prepare(
@@ -126,7 +151,7 @@ export function createSourceIngestion({ HOUR, DAY, plain, assertString }) {
           `UPDATE analyst_items SET content_hash=?,body=?,state='pending',last_error=NULL
       WHERE id=? AND state IN ('pending','skipped','needs_data')`,
         )
-        .bind(it.content_hash, it.body, it.id)
+        .bind(contentHash, it.body, it.id)
         .run();
     }
     return got?.meta?.changes === 1;
