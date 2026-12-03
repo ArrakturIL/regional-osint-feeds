@@ -63,7 +63,7 @@ const PEAK_FAMILIES = new Set(['air', 'sea', 'ground', 'cyber', 'news', 'officia
 const DAY_MS = 24 * HOUR;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' });
 
-// 03.12 (owner): use the already computed hourly values. No recalibration, no writes.
+// 03.12 (owner): history includes only stored signals strictly above their published threshold.
 export async function readTensionHistory(db, now = Date.now()) {
   try {
     const today = dayFormat.format(now);
@@ -102,30 +102,34 @@ export async function readTensionHistory(db, now = Date.now()) {
           continue;
         const bucket = regions[region.id][index];
         bucket.hours++;
-        if (bucket.peak && bucket.peak.level >= region.level) continue;
+        const exceeded = (Array.isArray(region.flagged) ? region.flagged : []).filter(d => {
+          const limit = d?.rule ?? d?.p95;
+          return (
+            typeof d?.indicator === 'string' &&
+            /^[a-z0-9_]{1,48}$/.test(d.indicator) &&
+            PEAK_FAMILIES.has(d.family) &&
+            Number.isFinite(limit) &&
+            Number.isFinite(d.value) &&
+            d.value > limit
+          );
+        });
+        const families = [...new Set(exceeded.map(d => d.family))];
+        if (!families.length || bucket.peak?.families.length >= families.length) continue;
         bucket.peak = {
           as_of: new Date(row.hour_ms).toISOString(),
           level: region.level,
-          families: [
-            ...new Set(
-              (Array.isArray(region.families) ? region.families : []).filter(f => PEAK_FAMILIES.has(f)),
-            ),
-          ],
+          families,
           coverage: {
             seen: region.coverage.seen,
             total: Number.isInteger(region.coverage.total) ? region.coverage.total : null,
           },
           calibrating: Boolean(value.calibrating),
-          details: (Array.isArray(region.flagged) ? region.flagged : [])
-            .slice(0, 12)
-            .map(d => ({
-              indicator:
-                typeof d?.indicator === 'string' && /^[a-z0-9_]{1,48}$/.test(d.indicator) ? d.indicator : '',
-              ...Object.fromEntries(
-                ['value', 'rule', 'p95', 'median'].filter(k => Number.isFinite(d?.[k])).map(k => [k, d[k]]),
-              ),
-            }))
-            .filter(d => d.indicator),
+          details: exceeded.slice(0, 12).map(d => ({
+            indicator: d.indicator,
+            ...Object.fromEntries(
+              ['value', 'rule', 'p95', 'median'].filter(k => Number.isFinite(d[k])).map(k => [k, d[k]]),
+            ),
+          })),
         };
       }
     }
