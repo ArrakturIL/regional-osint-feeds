@@ -81,3 +81,16 @@ for (const he of [false, true]) {
     assert.equal(r.nodes.filter(n => n.type === r.FeedState).length, 0);
   });
 }
+
+test('events page labels the chronology and the dossiers, in both languages', () => {
+  for (const [he, title, accent, head] of [
+    [false, 'Хронология', 'событий', 'Досье событий'],
+    [true, 'אירועים', 'וציר הזמן שלהם', 'תיקי אירוע'],
+  ]) {
+    const { nodes } = render({ he, cases: { stories: [story] }, feed: { value: {} } });
+    assert.ok(
+      nodes.some(n => n.type.name === 'Intro' && n.props.title === title && n.props.accent === accent),
+    );
+    assert.ok(nodes.some(n => n.type.name === 'Head' && n.props.title === head));
+  }
+});

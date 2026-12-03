@@ -62,6 +62,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
     !!slug,
   );
   const raw = he ? [...firstPage, ...pages.posts] : [];
+  const pendingCount = raw.filter(x => x.content_language !== 'he').length;
   const list = slug
     ? detail.value?.id === slug
       ? [detail.value]
@@ -104,7 +105,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         original: 'למקור',
         open: 'פתיחת פרסום',
         empty: 'אין כרגע פרסומים מוכנים בעברית.',
-        pending: ' פרסומים ממתינים לתרגום או לבדיקה.',
+        pending: n => n === 1 ? 'פרסום אחד ממתין לתרגום או לבדיקה.' : n + ' פרסומים ממתינים לתרגום או לבדיקה.',
         notFound: 'הפרסום המבוקש לא נמצא.',
         ru: 'לגרסה הרוסית',
         error: 'חלק מהמידע אינו זמין.',
@@ -129,7 +130,6 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         original: 'Первоисточник',
         open: 'Открыть публикацию',
         empty: 'Публикаций пока нет.',
-        pending: ' материалов ожидают обработки.',
         notFound: 'Публикация не найдена.',
         ru: 'Русская версия',
         error: 'Часть данных временно недоступна.',
@@ -220,7 +220,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
             'p',
             { className: 'rw-analyst-time' },
             x.originalPublished
-              ? h('span', null, (he ? 'במקור ' : 'У источника ') + fmtTime(x.originalPublished))
+              ? h('span', null, (he ? 'פורסם במקור: ' : 'Опубликовано у автора: ') + fmtTime(x.originalPublished))
               : null,
             x.published ? h('span', null, L.published + ' ' + fmtTime(x.published)) : null,
           )
@@ -275,8 +275,8 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
               : null,
           )
         : null,
-      he && !slug && raw.some(x => x.content_language !== 'he')
-        ? t('p', 'rw-analyst-notice', raw.filter(x => x.content_language !== 'he').length + L.pending)
+      he && !slug && pendingCount
+        ? t('p', 'rw-analyst-notice', L.pending(pendingCount))
         : null,
       normalized.length
         ? h(

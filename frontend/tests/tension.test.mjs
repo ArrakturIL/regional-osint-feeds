@@ -318,3 +318,21 @@ test('empty weekly history distinguishes observed no exceedance from no readings
     );
   }
 });
+
+test('a calm region with incomplete or zero coverage does not claim every signal is normal', () => {
+  for (const he of [false, true]) {
+    const ui = render(he);
+    const rendered = seen =>
+      text(
+        ui.TensionDetail({
+          tension: { regions: [{ id: 'israel', level: 1, details: [], coverage: { seen, total: 7 } }] },
+        }),
+      );
+    assert.match(
+      rendered(3),
+      he ? /לא נמצאו חריגות באותות שנמדדו/ : /Среди доступных сигналов отклонений нет/,
+    );
+    assert.match(rendered(0), he ? /אין נתונים על האותות באזור הזה/ : /Нет данных о сигналах в этом регионе/);
+    assert.doesNotMatch(rendered(3), /Все сигналы в пределах нормы|כל האותות בטווח הרגיל/);
+  }
+});

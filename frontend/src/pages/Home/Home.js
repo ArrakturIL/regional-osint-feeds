@@ -11,7 +11,7 @@ import { Head } from '../../components/SectionHead/Head.js';
 import { StoryTeaser } from '../../components/StoryTeaser/StoryTeaser.js';
 import { UiIcon } from '../../components/UiIcon/UiIcon.js';
 export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
-  // 28.11: «Главное» is computed once; its items do not repeat in «В эфире».
+  // 28.11: «Главное» is computed once; its items do not repeat in «Свежих публикациях».
   const events = topEvents(news?.stories, UI_HE ? 'he' : 'ru');
   const inTop = new Set(events.flatMap(e => e.items.map(x => x.id)));
   const stories = (Array.isArray(news?.stories) ? news.stories : []).filter(x => !inTop.has(x.id)).slice(0, 5);
@@ -21,11 +21,11 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
     toData = (UI_HE ? '/he' : '') + '/data';
   const labels = UI_HE
     ? {
-        featured: 'הסיפורים המרכזיים',
+        featured: 'אירועים מרכזיים',
         featuredSub: 'אירועים מתפתחים: מה ידוע ומה עדיין לא ברור',
         allEvents: 'לכל האירועים ←',
-        awaitCases: 'ממתינים לתיקי אירועים מתורגמים…',
-        onAir: 'בשידור',
+        awaitCases: 'ממתינים לתיקי אירוע מתורגמים…',
+        onAir: 'עדכונים אחרונים',
         onAirSub: 'הידיעות האחרונות, בקצרה.',
         fullFeed: 'לכל העדכונים ←',
         awaitNews: 'טוענים ידיעות בעברית…',
@@ -37,11 +37,11 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         sources: (a, n) => 'מקורות: ' + a + ' מתוך ' + n + ' פועלים',
       }
     : {
-        featured: 'Главные истории',
+        featured: 'Главные события',
         featuredSub: 'Развивающиеся темы, в которых отдельно указано, что известно и что остаётся неясным',
-        allEvents: 'Все истории →',
-        awaitCases: 'Собираем истории из публикаций…',
-        onAir: 'В эфире',
+        allEvents: 'Все события →',
+        awaitCases: 'Собираем досье на основе публикаций…',
+        onAir: 'Свежие публикации',
         onAirSub: 'Последние публикации — коротко.',
         fullFeed: 'Вся лента →',
         awaitNews: 'Получаем свежие публикации…',
@@ -80,7 +80,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
           ? h(FeedState, { feed: feeds?.cases })
           : !cases
             ? h(Loading, { label: labels.awaitCases })
-            : t('p', 'hint', UI_HE ? 'אין כרגע תיקי מעקב.' : 'Пока нет историй.'),
+            : t('p', 'hint', UI_HE ? 'אין כרגע תיקי אירוע.' : 'Пока нет досье.'),
     ),
     h(
       'div',
