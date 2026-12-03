@@ -422,6 +422,85 @@ function narrowStrikeCore(core, profile) {
     ]),
   );
 }
+
+// 03.12 (owner): reuse stored RU titles only; never translate during grouping.
+const RU_FIGURES = {
+  трое: 3,
+  трех: 3,
+  троих: 3,
+  четверо: 4,
+  четверых: 4,
+  четыре: 4,
+  пятеро: 5,
+  пятерых: 5,
+  пять: 5,
+  шестеро: 6,
+  шестерых: 6,
+  шесть: 6,
+  семеро: 7,
+  семерых: 7,
+  семь: 7,
+  восьмеро: 8,
+  восьмерых: 8,
+  восемь: 8,
+};
+const RU_VICTIMS = /\b(\d{1,3})\s+(?:солдат|военнослужащ\p{L}*|человек|люд\p{L}*)/iu;
+const RU_DEATH = /погиб|уби[тв]|скончал|ун[её]с\p{L}*\s+жизн|смертон|жертв/iu;
+const RU_DRONE = /беспилотник|дрон|бпла/iu;
+const REGIONAL_PLACES = new Set([
+  'gaza',
+  'lebanon',
+  'syria',
+  'yemen',
+  'oman',
+  'iraq',
+  'jordan',
+  'saudi',
+  'uae',
+  'qatar',
+  'bahrain',
+  'kuwait',
+]);
+function translatedHeadline(a) {
+  const raw = String(a.headline_ru || '').trim();
+  if (!/[а-яё]/iu.test(raw)) return null;
+  const normalized = raw
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\p{L}+/gu, word => (Object.hasOwn(RU_FIGURES, word) ? RU_FIGURES[word] : word))
+    .replace(/(?:военнослужащ\p{L}*|солдат\p{L}*)/gu, 'солдат')
+    .replace(/(?:беспилотник\p{L}*|дрон\p{L}*|бпла)/gu, 'беспилотник');
+  return {
+    words: tokens(normalized),
+    toll: RU_DEATH.test(normalized) ? Number(normalized.match(RU_VICTIMS)?.[1]) || null : null,
+    drone: RU_DRONE.test(normalized),
+  };
+}
+function matchStoredTranslation(a, b, hours) {
+  if (a.lang === b.lang || hours > Math.min(W[a.topic], 5) || !overlap(a.region, b.region).length)
+    return false;
+  const left = translatedHeadline(a),
+    right = translatedHeadline(b);
+  if (!left || !right || (left.toll && right.toll && left.toll !== right.toll)) return false;
+  const placesA = [...a.region].filter(r => REGIONAL_PLACES.has(r));
+  const placesB = [...b.region].filter(r => REGIONAL_PLACES.has(r));
+  const commonPlace = placesA.some(r => placesB.includes(r));
+  if (placesA.length && placesB.length && !commonPlace) return false;
+  const common = overlap(left.words, right.words).length;
+  const ratio = common / new Set([...left.words, ...right.words]).size;
+  if (common >= 4 && ratio >= 0.7) return true;
+  // Looser wording still needs the same close-in-time, specific incident facts.
+  return (
+    (a.topic === 'military' || a.topic === 'strike') &&
+    hours <= 3 &&
+    commonPlace &&
+    left.drone &&
+    right.drone &&
+    left.toll !== null &&
+    left.toll === right.toll &&
+    common >= 5
+  );
+}
 export function sameEvent(a, b) {
   if (a.id === b.id) return { ok: true, why: 'same_article' };
   if (a.topic !== b.topic) return { ok: false, why: 'different_action' };
@@ -479,6 +558,7 @@ export function sameEvent(a, b) {
       if (sharedObject && ((ta && ta === tb) || ((!ta || !tb) && common >= 3)))
         return { ok: true, why: 'same_struck_object' };
     }
+    if (matchStoredTranslation(a, b, hours)) return { ok: true, why: 'stored_ru_identity' };
     return { ok: false, why: 'uncorroborated' };
   }
   if (a.topic === 'negotiation') {
@@ -523,6 +603,7 @@ export function sameEvent(a, b) {
   )
     return { ok: true, why: 'same_person_context' };
   if (region && common >= 4 && ratio >= 0.7) return { ok: true, why: 'high_headline_overlap' };
+  if (matchStoredTranslation(a, b, hours)) return { ok: true, why: 'stored_ru_identity' };
   return { ok: false, why: 'insufficient_identity' };
 }
 export function group(rows) {

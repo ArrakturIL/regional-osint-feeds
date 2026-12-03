@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { group, analyze, sameEvent } from '../../backend/editor/src/news/events.mjs';
+import {
+  group,
+  analyze,
+  reconcile as rebuildEvents,
+  sameEvent,
+} from '../../backend/editor/src/news/events.mjs';
 import { readNewsEvents } from '../../backend/editor/src/news/api.mjs';
+import { addNews, newsDb } from './editor-d1-fixture.mjs';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const when = Date.parse('2026-11-15T01:00:00Z');
@@ -1315,5 +1321,83 @@ test('a casualty update and confirmation do not split one strike', () => {
   assert.deepEqual(
     group(rows).groups.map(g => g.members.map(x => x.id)),
     [['initial', 'update', 'confirmation']],
+  );
+});
+
+const kuwaitInvestigation = [
+  {
+    ...article(
+      'kuwait-toi',
+      'Times of Israel',
+      'US Army probe finds Iranian drone that killed 6 soldiers in Kuwait eluded defenses',
+      'Troops say there were insufficient medical resources to respond to strike; investigation does not recommend disciplinary action',
+    ),
+    headline_ru:
+      'Расследование армии США показало, что иранский беспилотник, убивший 6 солдат в Кувейте, обошел средства обороны',
+    published_ms: 1796192967000,
+  },
+  {
+    ...article(
+      'kuwait-maariv',
+      'Maariv',
+      'הכטב"ם האיראני שאיש לא זיהה: שישה חיילים נהרגו - המחדל שנחשף בצבא האמריקני',
+      'תחקיר צבאי חושף כי הכטב"ם האיראני שהרג שישה חיילים אמריקנים בכווית חמק ממערכות הגילוי.',
+    ),
+    headline_ru:
+      'Неидентифицированный иранский беспилотник унес жизни шестерых военнослужащих: в армии США вскрылся крупный провал',
+    published_ms: 1796192752000,
+  },
+];
+
+test('02.12 Kuwait ToI and Maariv articles merge on the next rebuild after both existing translations arrive', async t => {
+  const db = newsDb();
+  t.after(() => db.raw.close());
+  db.raw.exec(
+    'CREATE TABLE news_event_members (article_id TEXT PRIMARY KEY, event_id TEXT NOT NULL, updated_ms INTEGER NOT NULL)',
+  );
+  for (const row of kuwaitInvestigation) addNews(db, { ...row, headline_ru: null });
+  const now = 1796194000000;
+  const groups = () =>
+    db.rows('SELECT member_count FROM news_event_groups ORDER BY member_count').map(r => r.member_count);
+  await rebuildEvents(db, now);
+  assert.deepEqual(groups(), [1, 1]);
+  await db
+    .prepare('UPDATE news_items SET headline_ru=? WHERE id=?')
+    .bind(kuwaitInvestigation[0].headline_ru, kuwaitInvestigation[0].id)
+    .run();
+  await rebuildEvents(db, now + 60_000);
+  assert.deepEqual(groups(), [1, 1]);
+  await db
+    .prepare('UPDATE news_items SET headline_ru=? WHERE id=?')
+    .bind(kuwaitInvestigation[1].headline_ru, kuwaitInvestigation[1].id)
+    .run();
+  await rebuildEvents(db, now + 120_000);
+  assert.deepEqual(groups(), [2]);
+  assert.equal(new Set(db.rows('SELECT event_id FROM news_event_members').map(r => r.event_id)).size, 1);
+});
+
+test('cross-language military reports with a similar translated headline are not merged across locations or casualty counts', () => {
+  const [en, he] = kuwaitInvestigation;
+  assert.equal(
+    group([
+      en,
+      {
+        ...he,
+        summary: he.summary.replace('בכווית', 'בבחריין') + ' איראן',
+        headline_ru:
+          'Неидентифицированный иранский беспилотник унес жизни шестерых военнослужащих в Бахрейне: в армии США вскрылся крупный провал',
+      },
+    ]).groups.length,
+    2,
+  );
+  assert.equal(
+    group([
+      en,
+      {
+        ...he,
+        headline_ru: he.headline_ru.replace('шестерых', 'семерых'),
+      },
+    ]).groups.length,
+    2,
   );
 });
