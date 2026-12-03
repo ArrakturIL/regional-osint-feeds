@@ -377,6 +377,51 @@ const struckObjects = a =>
       m[1].toLowerCase().replace(/s$/, ''),
     ),
   );
+// 03.12 (owner): background clauses cannot broaden a strike's identity.
+const CORE_PLACE =
+  /(?:\b(?:in|at|near|off|outside|into|to|across)\s+|באזור\s+|(?:^|\s)(?:в|на|под|возле)\s+|في\s+)/iu;
+const CORE_CONTEXT = /[;]|\s[—–]\s|\s+(?:after|amid|following|while|as|после|на фоне|בעקבות|לאחר)\s+/iu;
+const CORE_DISPATCH =
+  /\b(?:sends?|deploys?|sent|deployed|dispatch(?:es|ed)?)\b.{0,40}\b(?:troops?|soldiers?|forces?)\b|(?:^|\s)(?:отправ|направ|разверн)\p{L}*.{0,40}(?:войск|военн)/iu;
+const CORE_SIDE = [
+  ['saudi_coalition', /^(?:the\s+)?saudi(?:[- ]led)? coalition\b/iu],
+  ['pakistan', /^pakistan(?:'s military)?\b/iu],
+  ['israel', /^(?:(?:the\s+)?idf|israeli|israel\b|צה[״"']?ל|цахал|израиль)/iu],
+  ['us', /^(?:the\s+)?(?:u\.?s\.?|american)\s+(?:air\s*)?(?:strik|attack|forces|military)/iu],
+  ['houthi', /^(?:the\s+)?houthis?\s+(?:air\s*)?(?:strik|attack|fire|hit)/iu],
+];
+const strikePlaces = R.filter(([key]) => !['idf', 'hamas', 'hezbollah', 'us', 'netanyahu'].includes(key));
+function strikeProfile(a) {
+  const lead = a.title.split(CORE_CONTEXT, 1)[0].trim();
+  const place = lead.search(CORE_PLACE);
+  return {
+    action: new Set(CORE_DISPATCH.test(lead) ? ['dispatch'] : T[0][1].test(lead) ? ['strike'] : []),
+    place: place === -1 ? new Set() : match(lead.slice(place), strikePlaces),
+    venue: match(
+      lead,
+      D.filter(([key]) => VENUES.has(key)),
+    ),
+    object: struckObjects({ title: lead }),
+    side: match(lead, CORE_SIDE),
+  };
+}
+function compatibleStrikeCore(core, profile) {
+  return Object.keys(core).every(
+    key => !core[key].size || !profile[key].size || overlap(core[key], profile[key]).length > 0,
+  );
+}
+function narrowStrikeCore(core, profile) {
+  return Object.fromEntries(
+    Object.keys(core).map(key => [
+      key,
+      core[key].size && profile[key].size
+        ? new Set(overlap(core[key], profile[key]))
+        : core[key].size
+          ? core[key]
+          : profile[key],
+    ]),
+  );
+}
 export function sameEvent(a, b) {
   if (a.id === b.id) return { ok: true, why: 'same_article' };
   if (a.topic !== b.topic) return { ok: false, why: 'different_action' };
@@ -489,20 +534,29 @@ export function group(rows) {
   }
   eligible.sort((a, b) => a.time - b.time || String(a.id).localeCompare(String(b.id)));
   const groups = [];
+  const strikeCores = new WeakMap();
   for (const a of eligible) {
+    const profile = a.topic === 'strike' ? strikeProfile(a) : null;
     const matches = groups.filter(g =>
-      a.topic === 'strike'
-        ? g.members.some(b => sameEvent(a, b).ok) && !g.members.some(b => incompatible(a, b))
+      profile
+        ? strikeCores.has(g) &&
+          a.time - g.members[0].time <= 24 * 3600000 &&
+          compatibleStrikeCore(strikeCores.get(g), profile) &&
+          !g.members.some(b => incompatible(a, b)) &&
+          g.members.some(b => sameEvent(a, b).ok)
         : g.members.every(b => sameEvent(a, b).ok),
     );
-    if (!matches.length) {
-      groups.push({ members: [a], reasons: ['new_event'] });
+    if (!matches.length || (profile && matches.length > 1)) {
+      const g = { members: [a], reasons: [matches.length ? 'ambiguous_bridge' : 'new_event'] };
+      groups.push(g);
+      if (profile) strikeCores.set(g, profile);
       continue;
     }
     if (matches.length === 1) {
       const g = matches[0],
         link = g.members.find(b => sameEvent(a, b).ok);
       g.members.push(a);
+      if (profile) strikeCores.set(g, narrowStrikeCore(strikeCores.get(g), profile));
       g.reasons.push(sameEvent(a, link).why);
       continue;
     }
