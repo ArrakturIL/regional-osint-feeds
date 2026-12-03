@@ -422,6 +422,115 @@ function narrowStrikeCore(core, profile) {
     ]),
   );
 }
+
+// 03.12 (owner): compare stored RU titles and leads; never translate during grouping.
+const RU_FIGURES = {
+  трое: 3,
+  трех: 3,
+  троих: 3,
+  четверо: 4,
+  четверых: 4,
+  четыре: 4,
+  пятеро: 5,
+  пятерых: 5,
+  пять: 5,
+  шестеро: 6,
+  шестерых: 6,
+  шесть: 6,
+  семеро: 7,
+  семерых: 7,
+  семь: 7,
+  восьмеро: 8,
+  восьмерых: 8,
+  восемь: 8,
+};
+const RU_VICTIMS = /\b(\d{1,3})\s+(?:\p{L}+\s+){0,2}(?:солдат|человек|люд\p{L}*)(?!\p{L})/iu;
+const RU_DEATH = /погиб|уби[тв]|скончал|ун[её]с\p{L}*\s+жизн|смертон|жертв/iu;
+const RU_DRONE = /беспилотник|дрон|бпла/iu;
+const REGIONAL_PLACES = new Set([
+  'gaza',
+  'lebanon',
+  'syria',
+  'yemen',
+  'oman',
+  'iraq',
+  'jordan',
+  'saudi',
+  'uae',
+  'qatar',
+  'bahrain',
+  'kuwait',
+]);
+function translatedLead(value) {
+  // Background in later sentences is not evidence for the current story.
+  return String(value || '')
+    .trim()
+    .split(/(?<=[.!?…])\s+/u, 1)[0];
+}
+const translatedPlaces = places => [...places].filter(r => REGIONAL_PLACES.has(r));
+function translatedText(value) {
+  const raw = String(value || '').trim();
+  if (!/[а-яё]/iu.test(raw)) return null;
+  const places = translatedPlaces(match(raw, R));
+  for (const [place, locative] of [
+    ['israel', /(?:^|\s)(?:в Израиле|на территории Израиля)(?:$|[^\p{L}])/iu],
+    ['iran', /(?:^|\s)(?:в Иране|на территории Ирана)(?:$|[^\p{L}])/iu],
+  ]) {
+    if (locative.test(raw)) places.push(place);
+  }
+  const normalized = raw
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\p{L}+/gu, word => (Object.hasOwn(RU_FIGURES, word) ? RU_FIGURES[word] : word))
+    .replace(/(?:военнослужащ\p{L}*|солдат\p{L}*)/gu, 'солдат')
+    .replace(/(?:беспилотник\p{L}*|дрон\p{L}*|бпла)/gu, 'беспилотник');
+  return {
+    words: tokens(normalized),
+    places,
+    toll: RU_DEATH.test(normalized) ? Number(normalized.match(RU_VICTIMS)?.[1]) || null : null,
+    drone: RU_DRONE.test(normalized),
+  };
+}
+function matchStoredTranslation(a, b, hours) {
+  if (a.lang === b.lang || hours > Math.min(W[a.topic], 5) || !overlap(a.region, b.region).length)
+    return false;
+  const placesA = translatedPlaces(a.region);
+  const placesB = translatedPlaces(b.region);
+  const commonPlace = placesA.some(r => placesB.includes(r));
+  if (placesA.length && placesB.length && !commonPlace) return false;
+
+  const titleA = translatedText(a.headline_ru);
+  const titleB = translatedText(b.headline_ru);
+  const conflicts = (x, y) =>
+    x &&
+    y &&
+    ((x.toll && y.toll && x.toll !== y.toll) ||
+      (x.places.length && y.places.length && !x.places.some(p => y.places.includes(p))));
+  if (conflicts(titleA, titleB)) return false;
+
+  const matches = (left, right, leadInvolved) => {
+    if (!left || !right || conflicts(left, right)) return false;
+    // A translated lead must locate the same incident, not just share actors or boilerplate.
+    if (leadInvolved && !left.places.some(p => right.places.includes(p))) return false;
+    const common = overlap(left.words, right.words).length;
+    const ratio = common / new Set([...left.words, ...right.words]).size;
+    if (common >= 4 && ratio >= 0.7) return true;
+    return (
+      (a.topic === 'military' || a.topic === 'strike') &&
+      hours <= 3 &&
+      commonPlace &&
+      left.drone &&
+      right.drone &&
+      left.toll !== null &&
+      left.toll === right.toll &&
+      common >= 5
+    );
+  };
+  if (matches(titleA, titleB, false)) return true;
+  const leadA = translatedText(translatedLead(a.summary_ru));
+  const leadB = translatedText(translatedLead(b.summary_ru));
+  return matches(titleA, leadB, true) || matches(leadA, titleB, true) || matches(leadA, leadB, true);
+}
 export function sameEvent(a, b) {
   if (a.id === b.id) return { ok: true, why: 'same_article' };
   if (a.topic !== b.topic) return { ok: false, why: 'different_action' };
@@ -479,6 +588,9 @@ export function sameEvent(a, b) {
       if (sharedObject && ((ta && ta === tb) || ((!ta || !tb) && common >= 3)))
         return { ok: true, why: 'same_struck_object' };
     }
+    // A translation adds evidence, but cannot override conflicting strike cores.
+    if (compatibleStrikeCore(strikeProfile(a), strikeProfile(b)) && matchStoredTranslation(a, b, hours))
+      return { ok: true, why: 'stored_ru_identity' };
     return { ok: false, why: 'uncorroborated' };
   }
   if (a.topic === 'negotiation') {
@@ -523,6 +635,7 @@ export function sameEvent(a, b) {
   )
     return { ok: true, why: 'same_person_context' };
   if (region && common >= 4 && ratio >= 0.7) return { ok: true, why: 'high_headline_overlap' };
+  if (matchStoredTranslation(a, b, hours)) return { ok: true, why: 'stored_ru_identity' };
   return { ok: false, why: 'insufficient_identity' };
 }
 export function group(rows) {
@@ -617,7 +730,7 @@ export async function reconcile(db, now = Date.now()) {
     (
       await db
         .prepare(
-          "SELECT n.id,n.source,n.headline,n.headline_ru,n.summary,n.url,n.published_ms,n.discovered_ms,n.priority,CASE WHEN t.title IS NOT NULL AND t.quality_score>=85 THEN 1 ELSE 0 END he_cached FROM news_items n LEFT JOIN regional_i18n t ON t.kind='news' AND t.item_id=n.id AND t.language='he' WHERE n.published_ms>=? ORDER BY n.published_ms DESC LIMIT 380",
+          "SELECT n.id,n.source,n.headline,n.headline_ru,n.summary,n.summary_ru,n.url,n.published_ms,n.discovered_ms,n.priority,CASE WHEN t.title IS NOT NULL AND t.quality_score>=85 THEN 1 ELSE 0 END he_cached FROM news_items n LEFT JOIN regional_i18n t ON t.kind='news' AND t.item_id=n.id AND t.language='he' WHERE n.published_ms>=? ORDER BY n.published_ms DESC LIMIT 380",
         )
         .bind(now - 7 * 86400000)
         .all()

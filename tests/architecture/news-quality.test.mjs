@@ -1,8 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
-import { group, analyze, sameEvent } from '../../backend/editor/src/news/events.mjs';
+import {
+  group,
+  analyze,
+  reconcile as rebuildEvents,
+  sameEvent,
+} from '../../backend/editor/src/news/events.mjs';
 import { readNewsEvents } from '../../backend/editor/src/news/api.mjs';
+import { addNews, newsDb } from './editor-d1-fixture.mjs';
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const when = Date.parse('2026-11-15T01:00:00Z');
@@ -1316,4 +1322,138 @@ test('a casualty update and confirmation do not split one strike', () => {
     group(rows).groups.map(g => g.members.map(x => x.id)),
     [['initial', 'update', 'confirmation']],
   );
+});
+
+const kuwaitInvestigation = [
+  {
+    ...article(
+      'a937f9ff960103ddc31f555b',
+      'Times of Israel',
+      'US Army probe finds Iranian drone that killed 6 soldiers in Kuwait eluded defenses',
+      'Troops say there were insufficient medical resources to respond to strike; investigation does not recommend disciplinary action',
+    ),
+    headline_ru:
+      'Расследование армии США показало, что иранский беспилотник, убивший 6 солдат в Кувейте, обошел средства обороны',
+    summary_ru:
+      'Военнослужащие заявляют о нехватке медицинских ресурсов для ликвидации последствий удара; расследование не рекомендует принимать дисциплинарные меры.',
+    published_ms: 1796192967000,
+  },
+  {
+    ...article(
+      '422c7ea6641ae21fabc50250',
+      'Maariv',
+      'הכטב"ם האיראני שאיש לא זיהה: שישה חיילים נהרגו - המחדל שנחשף בצבא האמריקני',
+      'תחקיר צבאי חושף כי הכטב"ם האיראני שהרג שישה חיילים אמריקנים בכווית חמק ממערכות הגילוי.',
+    ),
+    headline_ru: 'Иранский беспилотник, ударивший по американской базе: его никто не заметил',
+    // Opening clause of the saved translation; unrelated technical details omitted.
+    summary_ru:
+      'Военное расследование показало, что иранский беспилотник, убивший шестерых американских военнослужащих в Кувейте',
+    published_ms: 1796192752000,
+  },
+];
+
+test('02.12 Kuwait ToI and Maariv articles merge on the next rebuild after both existing translations arrive', async t => {
+  const db = newsDb();
+  t.after(() => db.raw.close());
+  db.raw.exec(
+    'CREATE TABLE news_event_members (article_id TEXT PRIMARY KEY, event_id TEXT NOT NULL, updated_ms INTEGER NOT NULL)',
+  );
+  for (const row of kuwaitInvestigation) addNews(db, { ...row, headline_ru: null, summary_ru: null });
+  const now = 1796194000000;
+  const groups = () =>
+    db.rows('SELECT member_count FROM news_event_groups ORDER BY member_count').map(r => r.member_count);
+  await rebuildEvents(db, now);
+  assert.deepEqual(groups(), [1, 1]);
+  await db
+    .prepare('UPDATE news_items SET headline_ru=? WHERE id=?')
+    .bind(kuwaitInvestigation[0].headline_ru, kuwaitInvestigation[0].id)
+    .run();
+  await rebuildEvents(db, now + 60_000);
+  assert.deepEqual(groups(), [1, 1]);
+  await db
+    .prepare('UPDATE news_items SET headline_ru=? WHERE id=?')
+    .bind(kuwaitInvestigation[1].headline_ru, kuwaitInvestigation[1].id)
+    .run();
+  await rebuildEvents(db, now + 120_000);
+  assert.deepEqual(groups(), [1, 1], 'the reviewed headlines alone miss the match');
+  await db
+    .prepare('UPDATE news_items SET summary_ru=? WHERE id=?')
+    .bind(kuwaitInvestigation[1].summary_ru, kuwaitInvestigation[1].id)
+    .run();
+  await rebuildEvents(db, now + 180_000);
+  assert.deepEqual(groups(), [2]);
+  assert.equal(new Set(db.rows('SELECT event_id FROM news_event_members').map(r => r.event_id)).size, 1);
+});
+
+test('cross-language translated leads can match without matching headlines or article-specific rules', () => {
+  const en = article(
+    'en-drill',
+    'Times of Israel',
+    'Joint military drill begins in Jordan',
+    'Regional troops are training in Jordan.',
+  );
+  const he = article(
+    'he-drill',
+    'Maariv',
+    'תרגיל צבאי משותף החל בירדן',
+    'כוחות אזוריים משתתפים בתרגיל בירדן.',
+  );
+  const lead =
+    'Совместные военные учения сухопутных подразделений начались в Иордании под руководством местного командования.';
+  assert.equal(
+    sameEvent(analyze({ ...en, summary_ru: lead }), analyze({ ...he, summary_ru: lead })).why,
+    'stored_ru_identity',
+  );
+});
+
+test('cross-language translated leads do not merge conflicting locations, tolls or later background', () => {
+  const [en, he] = kuwaitInvestigation;
+  const same = alt => sameEvent(analyze(en), analyze({ ...he, ...alt })).ok;
+  assert.equal(same({ summary_ru: he.summary_ru.replace('Кувейте', 'Бахрейне') }), false);
+  assert.equal(same({ summary_ru: he.summary_ru.replace('шестерых', 'семерых') }), false);
+  assert.equal(
+    same({ summary_ru: 'Другой беспилотник попал по складу в Кувейте. ' + he.summary_ru }),
+    false,
+    'a matching background sentence is not the reported incident',
+  );
+});
+
+test('the D1 snapshot of the ToI and Maariv pair still matches with the alternate stored headline', () => {
+  const [en, he] = kuwaitInvestigation;
+  const current = {
+    ...he,
+    headline_ru:
+      'Неидентифицированный иранский беспилотник унес жизни шестерых военнослужащих: в армии США вскрылся крупный провал',
+  };
+  assert.equal(group([en, current]).groups.length, 1);
+});
+
+test('a shared translated lead cannot override conflicting main strike actions', () => {
+  const summary_ru = 'Коалиция нанесла удары по объектам хуситов в Йемене, сообщило командование.';
+  const attack = {
+    ...article(
+      'core-attack',
+      'Times of Israel',
+      'Saudi-led coalition strikes Houthi targets in Yemen',
+      'Backed by Saudi Arabia.',
+    ),
+    summary_ru,
+  };
+  const deployment = {
+    ...article(
+      'core-deployment',
+      'Maariv',
+      'Pakistan sends troops to Saudi Arabia after Houthi attacks',
+      'The background is fighting in Yemen.',
+      30,
+    ),
+    summary_ru,
+  };
+  const a = analyze(attack);
+  const b = analyze(deployment);
+  assert.equal(a.topic, 'strike');
+  assert.equal(b.topic, 'strike');
+  assert.equal(sameEvent(a, b).ok, false);
+  assert.equal(group([attack, deployment]).groups.length, 2);
 });
