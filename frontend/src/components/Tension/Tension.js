@@ -340,7 +340,53 @@ const TENSION_DETAIL = {
     wait: 'המדד עדיין מחושב.',
   },
 };
-export function TensionDetail({ tension }) {
+const PEAK_COPY = {
+  ru: {
+    title: 'Пики за 7 дней', missing: 'Нет данных', calm: 'Как обычно', partial: 'день ещё не завершён',
+    coverage: 'Покрытие', hours: 'Часов с данными', demo: 'Пик в режиме калибровки', unavailable: 'История пиков сейчас недоступна.',
+    familyCount: n => n === 1 ? '1 семейство' : n < 5 ? n + ' семейства' : n + ' семейств',
+  },
+  he: {
+    title: 'שיאים ב־7 הימים האחרונים', missing: 'אין נתונים', calm: 'כרגיל', partial: 'היום טרם הסתיים',
+    coverage: 'כיסוי', hours: 'שעות עם נתונים', demo: 'השיא נמדד במצב כיול', unavailable: 'היסטוריית השיאים אינה זמינה כרגע.',
+    familyCount: n => n === 1 ? 'משפחה אחת' : n + ' משפחות',
+  },
+};
+function tensionPeaks(id, history, lang, labels, details) {
+  const days = history?.regions?.[id];
+  if (!Array.isArray(days)) return null;
+  const C = PEAK_COPY[lang];
+  const locale = lang === 'he' ? 'he-IL' : 'ru-RU';
+  const clock = new Intl.DateTimeFormat(locale,{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit'});
+  const calendar = new Intl.DateTimeFormat(locale,{timeZone:'UTC',day:'2-digit',month:'2-digit'});
+  const num = v=>Number.isFinite(v)?String(Math.round(v*100)/100):'—';
+  return h(
+    'details',{className:'rw-peak-history'},
+    h('summary',null,C.title),
+    h('ol',{className:'rw-peak-days'},...days.map(d=>{
+      const peak=d.peak;
+      const date=h('time',{dateTime:d.day},calendar.format(new Date(d.day+'T12:00:00Z')));
+      const row=h('span',{className:'rw-peak-row'},date,
+        peak && peak.level>=2 ? h('time',{dateTime:peak.as_of},clock.format(new Date(peak.as_of))) : null,
+        h('span',null,peak ? (peak.level>=2 ? C.familyCount(peak.families.length) : C.calm) : C.missing),
+        d.partial ? h('small',null,C.partial) : null,
+      );
+      return h('li',{key:d.day},!peak || peak.level<2 ? row : h('details',null,
+        h('summary',null,row),
+        h('div',{className:'rw-peak-detail'},
+          t('p',null,peak.families.map(f=>labels.families[f]||f).join(' · ')),
+          t('p',null,C.coverage+' '+num(peak.coverage.seen)+'/'+num(peak.coverage.total)+' · '+C.hours+': '+d.hours),
+          peak.calibrating ? t('p',null,C.demo) : null,
+          peak.details.length ? h('ul',null,...peak.details.map(s=>h('li',{key:s.indicator},
+            (labels.signals[s.indicator]||s.indicator)+': '+num(s.value)+' · '+details.norm+': '+
+             (s.rule!==undefined?num(s.rule):details.upTo+' '+num(s.p95)+' · '+details.median+' '+num(s.median)),
+          ))) : null,
+        ),
+      ));
+    })),
+  );
+}
+export function TensionDetail({ tension, history }) {
   const lang = UI_HE ? 'he' : 'ru',
     L = TENSION_L[lang],
     D = TENSION_DETAIL[lang];
@@ -354,7 +400,11 @@ export function TensionDetail({ tension }) {
       h('div', null, h('div', { className: 'rw-title-with-icon' }, t('h2', null, D.head)), t('p', null, D.sub)),
     ),
     !tension
-      ? t('p', 'hint', D.wait)
+      ? h('div', null, t('p', 'hint', D.wait),
+          ...Object.keys(history?.regions || {}).map(id => h('article', {key:id,id:'idx-'+id,className:'panel'},
+            h('h3',null,L.regions[id]||id), tensionPeaks(id,history,lang,L,D),
+          )),
+        )
       : (() => {
           // 29.11 (owner): /data on a phone was ten screens. Deviating regions
           // stay open; calm ones are one line, their tables behind a tap.
@@ -402,6 +452,7 @@ export function TensionDetail({ tension }) {
                   )
                 : t('p', 'hint', D.calm),
               r.coverage && r.coverage.total > r.coverage.seen ? t('p', 'rw-tension-seen', L.missing(r.coverage.total - r.coverage.seen)) : null,
+              tensionPeaks(r.id,history,lang,L,D),
             );
           const hot = tension.regions.filter(r => r.level >= 2),
             calm = tension.regions.filter(r => r.level < 2);
@@ -419,6 +470,7 @@ export function TensionDetail({ tension }) {
               : null,
           );
         })(),
+    history === null ? t('p','hint',PEAK_COPY[lang].unavailable) : null,
     tension ? t('p', 'rw-tension-note', tension.calibrating ? L.note(tension.baseline_days) + ' ' + L.lead : L.lead) : null,
   );
 }

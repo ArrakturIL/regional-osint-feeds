@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assembleOverview, overviewFromD1 } from '../../backend/pages/src/api/overview.js';
+import * as indexReader from '../../backend/pages/src/api/tension.js';
+import { d1 } from './editor-d1-fixture.mjs';
 const timestamp = 1794689958000;
 const fixtureEvents = [
   {
@@ -132,4 +134,49 @@ test('tension index (21.11): codes and numbers only; a missing table gives null,
   });
   assert.equal(v.tension.calibrating, true);
   assert.equal(assembleOverview({}).tension, null);
+});
+
+test('seven peak days follow Israel time, distinguish missing and calm, and choose the first tied maximum', async t => {
+  const db = d1();
+  t.after(() => db.raw.close());
+  db.raw.exec('CREATE TABLE tension_hours(hour_ms INTEGER PRIMARY KEY, index_json TEXT)');
+  const snapshot = (at, level, seen, family) => {
+    db.raw.prepare('INSERT INTO tension_hours VALUES(?,?)').run(
+      Date.parse(at),
+      JSON.stringify({
+        calibrating: true,
+        regions: [
+          {
+            id: 'israel',
+            level,
+            coverage: { seen, total: 6 },
+            families: family ? [family] : [],
+            flagged: family
+              ? [{ indicator: 'news_events', value: 12, p95: 5, median: 3, internal: 'not public' }]
+              : [],
+          },
+        ],
+      }),
+    );
+  };
+  snapshot('2026-12-02T20:00:00Z', 1, 6);
+  snapshot('2026-12-02T21:00:00Z', 2, 4, 'news');
+  snapshot('2026-12-02T22:00:00Z', 3, 3, 'news'); // Midnight on 03.12 in Israel.
+  snapshot('2026-12-02T23:00:00Z', 3, 6, 'news');
+  snapshot('2026-12-03T00:00:00Z', 4, 0); // Explicitly no observations: not a peak.
+  snapshot('2026-12-01T15:00:00Z', 1, 6); // Actually observed and calm.
+  const result = await indexReader.readTensionHistory(db, Date.parse('2026-12-03T03:30:00Z'));
+  const days = result.regions.israel;
+  assert.equal(days.length, 7);
+  assert.equal(days[0].day, '2026-12-03');
+  assert.equal(days[0].partial, true);
+  assert.equal(days[0].hours, 2);
+  assert.equal(days[0].peak.as_of, '2026-12-02T22:00:00.000Z');
+  assert.equal(days[0].peak.calibrating, true);
+  assert.deepEqual(days[0].peak.coverage, { seen: 3, total: 6 });
+  assert.deepEqual(days[0].peak.details, [{ indicator: 'news_events', value: 12, p95: 5, median: 3 }]);
+  assert.equal(days[1].peak.level, 2);
+  assert.equal(days[2].peak.level, 1);
+  assert.equal(days[3].peak, null);
+  assert.equal(days[6].day, '2026-11-27');
 });

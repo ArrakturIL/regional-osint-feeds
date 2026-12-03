@@ -2,7 +2,8 @@
 // Source-of-truth: monitor_runs, monitor_events, source_status.
 // Keep public API keys stable; never infer confirmed incidents from monitor claims.
 import { ISO, assembleSources } from './sources.js';
-import { publicTension, readTension } from './tension.js';
+import { publicTension, readTension, readTensionHistory } from './tension.js';
+export { readTensionHistory };
 export { SOURCE_LABELS } from './sources.js';
 const parse = s => {
   try {

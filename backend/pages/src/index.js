@@ -1,6 +1,6 @@
 import { countUnique } from './api/uniques.js';
 import { ownership } from './routes.js';
-import { overviewFromD1 } from './api/overview.js';
+import { overviewFromD1, readTensionHistory } from './api/overview.js';
 import { dataFromD1, githubJson, ucdpView } from './api/data.js';
 import { monitorPublic } from './api/monitor-public.js';
 import { opsFromD1 } from './api/ops.js';
@@ -73,11 +73,12 @@ export async function handlePages(request, env, ctx) {
       if (route.upstream === '/api/overview')
         return Response.json(await overviewFromD1(env, Date.now(), lang));
       if (route.upstream === '/api/data') {
-        const [data, ucdp] = await Promise.all([
+        const [data, ucdp, tension_history] = await Promise.all([
           dataFromD1(env, Date.now(), lang),
           githubJson('ucdp-context.json'),
+          readTensionHistory(env.DB),
         ]);
-        return Response.json({ ...data, ucdp: ucdpView(ucdp) });
+        return Response.json({ ...data, ucdp: ucdpView(ucdp), tension_history });
       }
       if (route.upstream === '/api/ops') return await opsFromD1(request, env);
     }

@@ -240,3 +240,50 @@ test('GDELT reads as media reports, in percent above the usual maximum', () => {
     /[А-Яа-я]/,
   );
 });
+
+test('daily history stays on Data and distinguishes partial, missing and quiet days in RU and HE', () => {
+  for (const he of [false, true]) {
+    const ui = render(he);
+    const tension = { regions: [{ id: 'israel', level: 2, details: [], coverage: { seen: 3, total: 6 } }] };
+    const history = {
+      regions: {
+        israel: [
+          {
+            day: '2026-12-03',
+            partial: true,
+            hours: 2,
+            peak: {
+              as_of: '2026-12-02T22:00:00.000Z',
+              level: 2,
+              families: ['news'],
+              coverage: { seen: 3, total: 6 },
+              details: [{ indicator: 'gdelt_conflict', value: 12, p95: 5, median: 3 }],
+            },
+          },
+          { day: '2026-12-02', partial: false, hours: 0, peak: null },
+          {
+            day: '2026-12-01',
+            partial: false,
+            hours: 8,
+            peak: {
+              as_of: '2026-12-01T02:00:00.000Z',
+              level: 1,
+              families: [],
+              details: [],
+              coverage: { seen: 6, total: 6 },
+            },
+          },
+        ],
+      },
+    };
+    const home = text(ui.Tension({ tension, history }));
+    const data = text(ui.TensionDetail({ tension, history }));
+    assert.doesNotMatch(home, /Пики за 7 дней|שיאים ב־7 הימים/);
+    assert.match(data, he ? /שיאים ב־7 הימים/ : /Пики за 7 дней/);
+    assert.match(data, he ? /היום טרם הסתיים/ : /день ещё не завершён/);
+    assert.match(data, he ? /אין נתונים/ : /Нет данных/);
+    assert.match(data, he ? /כרגיל/ : /Как обычно/);
+    assert.match(data, /12/);
+    assert.match(data, /3\/6/);
+  }
+});
