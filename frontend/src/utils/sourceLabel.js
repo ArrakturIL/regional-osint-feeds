@@ -1,7 +1,15 @@
 import { UI_HE, h } from '../app/runtime.js';
 export function rwSourceLabel(item, i) {
   const s = typeof item === 'string' ? { url: item } : item || {};
-  const explicit = s.label || s.title || s.publisher || s.name;
+  const candidates = [s.label, s.title, s.publisher, s.name];
+  const cyrillic = /\p{Script=Cyrillic}/u;
+  // On HE keep the publisher but omit an untranslated Russian annotation.
+  const explicit = UI_HE
+    ? candidates
+        .filter(value => typeof value === 'string')
+        .map(value => value.replace(/\s*\([^()]*\p{Script=Cyrillic}[^()]*\)\s*$/u, '').trim())
+        .find(value => value && !cyrillic.test(value))
+    : candidates.find(Boolean);
   if (
     typeof explicit === 'string' &&
     explicit.trim() &&

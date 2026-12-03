@@ -66,3 +66,10 @@ test('without a router the links stay plain hrefs', () => {
   assert.equal(click(events), false);
   assert.equal(events.props.href, '/events');
 });
+
+test('events tab has the same meaning in Russian and Hebrew without changing either route', () => {
+  const ru = render(false)[2],
+    he = render(true)[2];
+  assert.deepEqual([ru.props.href, ru.children.at(-1)], ['/events', 'События']);
+  assert.deepEqual([he.props.href, he.children.at(-1)], ['/he/events', 'אירועים']);
+});

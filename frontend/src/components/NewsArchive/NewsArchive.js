@@ -130,7 +130,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
   const strings = label
     ? {
         heading: 'כל העדכונים',
-        sub: 'אירועים מהשבוע האחרון.',
+        sub: 'פרסומים משבעת הימים האחרונים.',
         latest: 'החדשות ביותר',
         priority: 'החשובות',
         sortLabel: 'מיון',
@@ -183,7 +183,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
       }
     : {
         heading: 'Все публикации',
-        sub: 'События за последние семь дней.',
+        sub: 'Публикации за последние семь дней.',
         latest: 'Последние',
         priority: 'Важные',
         sortLabel: 'Сортировка',

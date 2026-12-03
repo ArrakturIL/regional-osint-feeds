@@ -39,7 +39,7 @@ export function StoryTeaser({ story, go }) {
         sourceAttribution(story.sources, UI_HE).text +
           (!UI_HE && rwEditorialPending(story) ? ' · Без редакционного оформления' : ''),
       ),
-      h('a', { href: eventPath }, UI_HE ? 'לפתיחת תיק האירוע ←' : 'Открыть историю →'),
+      h('a', { href: eventPath }, UI_HE ? 'לפתיחת תיק האירוע ←' : 'Открыть досье →'),
     ),
   );
 }

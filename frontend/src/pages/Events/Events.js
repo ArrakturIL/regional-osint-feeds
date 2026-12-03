@@ -4,7 +4,6 @@ import { UI_HE, h, t, useEffect, useRef, useState } from '../../app/runtime.js';
 import { Loading } from '../../components/Loading/Loading.js';
 import { Intro } from '../../components/PageIntro/Intro.js';
 import { Head } from '../../components/SectionHead/Head.js';
-import { ruPlural } from '../../utils/ruPlural.js';
 import { StoryDossier } from '../../components/StoryDossier/StoryDossier.js';
 const STORY_REGION_KEYS = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq', 'other'];
 const STORY_GROUPS = ['security', 'aviation', 'maritime', 'other'];
@@ -17,9 +16,9 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
   const path = '/' + (UI_HE ? 'he/' : '') + 'events';
   const strings = UI_HE
     ? {
-        kicker: 'תיקי אירועים · ממקור למסקנה',
+        kicker: 'תיקי אירוע · ממקור למסקנה',
         title: 'אירועים',
-        accent: 'והקשר',
+        accent: 'וציר הזמן שלהם',
         desc: 'לא רק כותרות: תיעוד האירועים, מועד התרחשותם ומי דיווח מה.',
         head: 'תיקי אירוע',
         sub: 'כל תיק מאחד מקורות ופרסומים.',
@@ -36,7 +35,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         more: 'הצגת עוד',
         moreLoading: 'טוענים…',
         moreError: 'הטעינה נכשלה. אפשר לנסות שוב.',
-        load: 'טוענים תיקי אירועים…',
+        load: 'טוענים תיקי אירוע…',
         disclaimer: 'אנו מסכמים מקורות ומציינים מי דיווח מה.',
         regionLabel: 'אזור',
         allRegions: 'כל האזורים',
@@ -51,26 +50,26 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         },
       }
     : {
-        kicker: 'ИСТОРИИ · ОТ ПЕРВОИСТОЧНИКА ДО ВЫВОДА',
-        title: 'Истории',
+        kicker: 'СОБЫТИЯ · ОТ ИСТОЧНИКА К ВЫВОДАМ',
+        title: 'Хронология',
         accent: 'событий',
         desc: 'Не поток заголовков: хронология, что подтверждено, что заявлено и что остаётся неясным — со ссылками на первоисточники.',
-        head: 'Все истории',
-        sub: 'Каждая история собирает публикации о событии и его развитии.',
+        head: 'Досье событий',
+        sub: 'В каждом досье собраны публикации о событии и о том, как оно развивалось.',
         all: 'Все',
         security: 'Безопасность',
         aviation: 'Авиация',
         maritime: 'Море',
         other: 'Прочее',
-        count: n => n + ' ' + ruPlural(n, ['история', 'истории', 'историй']),
-        missing: 'Запрашиваемой истории нет в этой ленте.',
+        count: n => n + ' досье',
+        missing: 'Запрошенное досье не найдено.',
         switchOriginal: 'Открыть оригинал',
         empty: 'В этой категории пока нет записей.',
         shown: (n, m) => 'Показаны последние ' + n + ' из ' + m + ' за 45 дней.',
         more: 'Показать ещё',
         moreLoading: 'Загружаем…',
         moreError: 'Не удалось загрузить. Попробуй ещё раз.',
-        load: 'Загружаем журнал мониторинга…',
+        load: 'Загружаем досье…',
         disclaimer: 'Мы пересказываем источники и указываем, кто что сообщил.',
         regionLabel: 'Регион',
         allRegions: 'Все регионы',

@@ -113,7 +113,7 @@ export function NewsCard({ item, open, onToggle, read, markRead }) {
             : '− Скрыть подробности'
           : '+ ' +
               (related.length
-                ? (UI_HE ? 'סיפור · ' : 'История · ') +
+                ? (UI_HE ? 'על האירוע · ' : 'Об этом событии · ') +
                   (related.length + 1) +
                   (UI_HE
                     ? ' פרסומים'
@@ -155,7 +155,7 @@ export function NewsCard({ item, open, onToggle, read, markRead }) {
                       h(
                         'li',
                         { key: x.id || x.url },
-                        h(External, { url: x.url }, x.title || x.source || 'Источник'),
+                        h(External, { url: x.url }, x.title || x.source || (UI_HE ? 'מקור' : 'Источник')),
                         t('div', 'hint', (x.source || '') + ' · ' + fmtTime(x.time)),
                       ),
                     ),

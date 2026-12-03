@@ -88,3 +88,40 @@ for (const pathname of [
     );
   });
 }
+
+test('analyst labels use a Hebrew singular and describe the original publication timestamp', () => {
+  const js = readFileSync(new URL('../src/pages/Analysts/Analysts.js', import.meta.url), 'utf8')
+    .replace(/^import[^\n]+\n/gm, '')
+    .replace(/^export /gm, '');
+  const textOf = n => (typeof n === 'string' ? n : (n?.children || []).map(textOf).join(' '));
+  const render = (he, posts) => {
+    const h = (tag, p, ...children) => ({ tag, children: children.flat() });
+    return textOf(
+      vm.runInNewContext(js + '\nAnalystShared({});', {
+        UI_HE: he,
+        h,
+        t: (tag, cls, ...children) => h(tag, cls, ...children),
+        Intro() {},
+        Head() {},
+        External() {},
+        fmtTime: () => '03.12, 17:33',
+        HE_ITEMS: () => [],
+        URLSearchParams,
+        location: { pathname: he ? '/he/analysts' : '/analysts', search: '' },
+        useState: v => [typeof v === 'function' ? v() : v, () => {}],
+        useEffect() {},
+        useFeed: () => ({ value: { posts } }),
+      }),
+    );
+  };
+  const row = {
+    id: 'p1',
+    title: 'T',
+    summary: 'S',
+    content_language: 'ru',
+    original_published_at_ms: 1796311980000,
+  };
+  assert.match(render(true, [row]), /פרסום אחד ממתין לתרגום או לבדיקה/);
+  assert.match(render(true, [row, { ...row, id: 'p2' }]), /2 פרסומים ממתינים לתרגום או לבדיקה/);
+  assert.match(render(false, [row]), /Опубликовано у автора: 03.12, 17:33/);
+});

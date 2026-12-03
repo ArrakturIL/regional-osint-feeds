@@ -36,7 +36,7 @@ export function GlobalHeader({ active, go, routeHref }) {
   const names = [
     ['', 'Главная', 'ראשי'],
     ['feed', 'Лента', 'עדכונים'],
-    ['events', 'Истории', 'אירועים'],
+    ['events', 'События', 'אירועים'],
     // 29.11 (owner): «Аналитики» before «Данные».
     ['analysts', 'Аналитики', 'פרשנים'],
     ['data', 'Данные', 'נתונים'],

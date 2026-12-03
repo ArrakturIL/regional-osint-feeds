@@ -20,3 +20,14 @@ for (const lang of ['ru', 'he'])
       assert.ok(s.includes('https://regional-watch.pages.dev/'));
       if (page !== 'home') assert.ok(s.includes(page));
     });
+
+test('event sharing titles and descriptions do not promise that every claim is confirmed', () => {
+  const ru = readFileSync(resolve(root, 'documents/ru/events.html'), 'utf8');
+  const he = readFileSync(resolve(root, 'documents/he/events.html'), 'utf8');
+  assert.match(ru, /<title>Хронология событий · REGIONAL WATCH<\/title>/);
+  assert.match(he, /<title>תיקי אירועים · REGIONAL WATCH<\/title>/);
+  assert.match(ru, /property="og:title" content="Хронология событий · REGIONAL WATCH"/);
+  assert.match(he, /property="og:title" content="תיקי אירועים · REGIONAL WATCH"/);
+  assert.doesNotMatch(ru, /Подтверждённые события в регионе/);
+  assert.doesNotMatch(he, /אירועים ותיקים|אירועים מאומתים באזור/);
+});

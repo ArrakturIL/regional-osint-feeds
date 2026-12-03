@@ -209,3 +209,28 @@ test('a structured story shows confirmed, claimed and unknown parts behind «П�
   assert.match(open, /Заявлено, но не подтверждено\s+ХАМАС: погибли мирные жители/);
   assert.match(open, /Что остаётся неясным\s+Число пострадавших/);
 });
+
+test('dossier source links keep a clean publisher name in Hebrew when the annotation is Russian', () => {
+  const src = readFileSync(new URL('../src/utils/sourceLabel.js', import.meta.url), 'utf8')
+    .replace(/^import[^\n]+\n/, '')
+    .replace(/^export /gm, '');
+  const label = he => vm.runInNewContext(src + '\nrwSourceLabel;', { UI_HE: he, URL, h() {} });
+  const source = {
+    url: 'https://apnews.com/story',
+    label: 'Associated Press (заявления министерств и собственные источники)',
+  };
+  assert.equal(label(true)(source, 0), 'Associated Press');
+  assert.equal(label(false)(source, 0), source.label);
+  assert.equal(
+    label(true)({ url: 'https://sana.sy/report', label: 'SANA (предыстория сотрудничества)' }, 0),
+    'SANA',
+  );
+  assert.equal(
+    label(true)({ url: 'https://reuters.com/report', label: 'Заявление министерства' }, 0),
+    'Reuters · דיווח',
+  );
+  assert.equal(
+    label(true)({ url: 'https://apnews.com/story', label: 'Associated Press (דיווח עצמאי)' }, 0),
+    'Associated Press (דיווח עצמאי)',
+  );
+});
