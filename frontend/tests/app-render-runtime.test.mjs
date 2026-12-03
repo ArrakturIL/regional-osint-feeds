@@ -5,7 +5,27 @@ import { readFileSync } from 'node:fs';
 
 const appSource = readFileSync(new URL('../src/app/App.js', import.meta.url), 'utf8')
   .replace(/^import\s+[^\n]+\n/gm, '')
-  .replace('export function App()', 'function App()');
+  .replace(/^export /gm, '');
+
+test('section metadata follows the route and retains the origin declared by the HTML shell', () => {
+  const sync = vm.runInNewContext(appSource + '\n rwSyncRouteMetadata;', { URL });
+  const origin = 'https://public.example';
+  const links = new Map([
+    ['link[rel="canonical"]', { href: origin + '/he/feed' }],
+    ...['ru', 'he', 'x-default'].map(lang => [
+      'link[rel="alternate"][hreflang="' + lang + '"]',
+      { href: origin + '/feed' },
+    ]),
+  ]);
+  const doc = { head: { querySelector: selector => links.get(selector) } };
+  const hrefs = () => [...links.values()].map(link => link.href.slice(origin.length));
+  sync(doc, '/analysts', true);
+  assert.deepEqual(hrefs(), ['/he/analysts', '/analysts', '/he/analysts', '/analysts']);
+  sync(doc, '/', true);
+  assert.deepEqual(hrefs(), ['/he', '/', '/he', '/']);
+  sync(doc, '/events', false);
+  assert.deepEqual(hrefs(), ['/events', '/events', '/he/events', '/events']);
+});
 
 function invokeApp(pathname) {
   const calls = [];

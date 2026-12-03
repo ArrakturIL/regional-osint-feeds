@@ -13,7 +13,8 @@ export function analystPostSuffix(pathname) {
 // header keeps the brand and the language switch only. The source counter
 // (21/23) and the owner's /ops gauge moved to the home footer line; the ☰ menu
 // is gone — below desktop the five sections are a bottom tab bar.
-export function GlobalHeader({ active, go }) {
+export function GlobalHeader({ active, go, routeHref }) {
+  const page = routeHref ? new URL(routeHref) : location;
   const he = UI_HE,
     section =
       active === '/events'
@@ -25,12 +26,12 @@ export function GlobalHeader({ active, go }) {
           : active === '/analysts'
             ? 'analysts'
             : '';
-  const suffix = section === 'analysts' ? analystPostSuffix(location.pathname) : '';
+  const suffix = section === 'analysts' ? analystPostSuffix(page.pathname) : '';
   const href = (locale, slug = section, preserve = true) => {
     const path =
       (locale === 'he' ? '/he' : '') +
-      (slug ? '/' + slug + (slug === 'analysts' && preserve ? suffix : '') : '/');
-    return path + (preserve && slug === section ? location.search + location.hash : '');
+      (slug ? '/' + slug + (slug === 'analysts' && preserve ? suffix : '') : locale === 'he' ? '' : '/');
+    return path + (preserve && slug === section ? page.search + page.hash : '');
   };
   const names = [
     ['', 'Главная', 'ראשי'],

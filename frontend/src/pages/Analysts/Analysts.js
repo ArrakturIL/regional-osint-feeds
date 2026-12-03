@@ -4,7 +4,7 @@ import { Intro } from '../../components/PageIntro/Intro.js';
 import { Head } from '../../components/SectionHead/Head.js';
 import { useFeed } from '../../hooks/useFeed.js';
 import { HE_ITEMS } from '../../i18n/meta.js';
-export function AnalystShared({ heProfiles }) {
+export function AnalystShared({ heProfiles, onRouteContext }) {
   const [search, setSearch] = useState(''),
     [query, setQuery] = useState(''),
     [author, setAuthor] = useState(() => new URLSearchParams(location.search).get('author') || ''),
@@ -30,10 +30,7 @@ export function AnalystShared({ heProfiles }) {
   const pickAuthor = id => {
     const next = author === id ? '' : id;
     setAuthor(next);
-    const u = new URL(location.href);
-    if (next) u.searchParams.set('author', next);
-    else u.searchParams.delete('author');
-    history.replaceState(history.state, '', u);
+    onRouteContext({ author: next });
   };
   const firstPage = Array.isArray(posts.value?.posts) ? posts.value.posts : HE_ITEMS(posts.value);
   const pages = extra.key === listUrl ? extra : { key: listUrl, posts: [], more: null, busy: false };

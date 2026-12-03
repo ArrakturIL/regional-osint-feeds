@@ -10,6 +10,20 @@ import { DataRoomV2 } from '../pages/DataRoom/DataRoom.js';
 import { CasesPageV2 } from '../pages/Events/Events.js';
 import { FeedPage } from '../pages/Feed/Feed.js';
 import { HomeV2 } from '../pages/Home/Home.js';
+// The document served on the first request defines the public site origin, even
+// on a preview. Only the canonical section pages are in the sitemap; filters,
+// fragments and analyst-detail URLs still belong to their section's document.
+export function rwSyncRouteMetadata(doc, route, he) {
+  const canonical = doc.head.querySelector('link[rel="canonical"]');
+  if (!canonical?.href) return;
+  const ru = new URL(route, canonical.href).href;
+  const rtl = new URL(route === '/' ? '/he' : '/he' + route, ru).href;
+  canonical.href = he ? rtl : ru;
+  for (const lang of ['ru', 'he', 'x-default']) {
+    const link = doc.head.querySelector('link[rel="alternate"][hreflang="' + lang + '"]');
+    if (link) link.href = lang === 'he' ? rtl : ru;
+  }
+}
 export function App() {
   const normalizePath = () => {
     const p = UI_HE ? location.pathname.replace(/^\/he(?=\/|$)/, '') || '/' : location.pathname;
@@ -23,9 +37,10 @@ export function App() {
             ? '/feed'
             : '/';
   };
-  const [route, setRoute] = useState(normalizePath);
-  const current = useRef(route);
-  current.current = route;
+  const [visit, setVisit] = useState(() => ({ route: normalizePath(), href: location.href, key: 0 }));
+  const { route, href, key } = visit;
+  const current = useRef(visit);
+  current.current = visit;
   const scrollPositions = useRef({ '/': 0, '/feed': 0, '/events': 0, '/data': 0, '/analysts': 0 });
   function switchRoute(path, fromPop) {
     const nextPath = new URL(path, location.origin),
@@ -39,12 +54,13 @@ export function App() {
           : p.startsWith('/feed')
             ? '/feed'
             : '/';
-    if (target === current.current && nextPath.href === location.href) return;
-    scrollPositions.current[current.current] = window.scrollY;
+    if (nextPath.href === current.current.href) return;
+    scrollPositions.current[current.current.route] = window.scrollY;
     if (!fromPop)
       history.pushState({ path: target }, '', nextPath.pathname + nextPath.search + nextPath.hash);
-    if (D.flushSync) D.flushSync(() => setRoute(target));
-    else setRoute(target);
+    const render = () => setVisit(state => ({ route: target, href: nextPath.href, key: state.key + 1 }));
+    if (D.flushSync) D.flushSync(render);
+    else render();
     requestAnimationFrame(() => {
       const anchor = nextPath.hash
         ? document.getElementById(decodeURIComponent(nextPath.hash.slice(1)))
@@ -58,6 +74,17 @@ export function App() {
     if (document.startViewTransition) document.startViewTransition(() => switchRoute(path, false));
     else switchRoute(path, false);
   }
+  function onRouteContext(params, hash) {
+    const url = new URL(location.href);
+    for (const [name, value] of Object.entries(params)) {
+      if (value) url.searchParams.set(name, value);
+      else url.searchParams.delete(name);
+    }
+    if (hash !== undefined) url.hash = hash;
+    if (url.href === location.href) return;
+    history.replaceState(history.state, '', url);
+    setVisit(state => ({ ...state, href: url.href }));
+  }
   useEffect(() => rwFollowInitialHash(document, window), []);
   useEffect(() => {
     const pop = () => switchRoute(location.pathname + location.search + location.hash, true);
@@ -65,6 +92,7 @@ export function App() {
     return () => window.removeEventListener('popstate', pop);
   }, []);
   useEffect(() => {
+    rwSyncRouteMetadata(document, route, UI_HE);
     document.title =
       (UI_HE
         ? HE_TEXT[
@@ -157,7 +185,7 @@ export function App() {
   return h(
     'div',
     { className: 'app-container' },
-    h(GlobalHeader, { active: route, overview: overview.value, go }),
+    h(GlobalHeader, { active: route, overview: overview.value, go, routeHref: href }),
     h(
       'main',
       { id: 'main-content', tabIndex: -1 },
@@ -176,9 +204,9 @@ export function App() {
             })
           : null,
         route === '/events'
-          ? h(CasesPageV2, { visible: true, cases: normalizedCases, error: cases.error, feed: cases })
+          ? h(CasesPageV2, { key, visible: true, cases: normalizedCases, error: cases.error, feed: cases, onRouteContext })
           : null,
-        route === '/feed' ? h(FeedPage, { data: data.value, officialPosts: officialPosts.value }) : null,
+        route === '/feed' ? h(FeedPage, { key, data: data.value, officialPosts: officialPosts.value, onRouteContext }) : null,
         route === '/data'
           ? h(DataRoomV2, {
               visible: true,
@@ -198,7 +226,7 @@ export function App() {
                 : !ruSatellite.value && !ruSatellite.error,
             })
           : null,
-        route === '/analysts' ? h(AnalystShared, { heProfiles }) : null,
+        route === '/analysts' ? h(AnalystShared, { key, heProfiles, onRouteContext }) : null,
       ),
     ),
     // 28.11 (owner): the owner's service page lives in the page footer on

@@ -7,8 +7,11 @@ import { Head } from '../../components/SectionHead/Head.js';
 import { ruPlural } from '../../utils/ruPlural.js';
 import { StoryDossier } from '../../components/StoryDossier/StoryDossier.js';
 const STORY_REGION_KEYS = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq', 'other'];
-export function CasesPageV2({ visible, cases, error, feed }) {
-  const [group, setGroup] = useState('all'),
+const STORY_GROUPS = ['security', 'aviation', 'maritime', 'other'];
+export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
+  const query = new URLSearchParams(location.search);
+  const requestedGroup = query.get('group'), requestedRegion = query.get('region');
+  const [group, setGroup] = useState(STORY_GROUPS.includes(requestedGroup) ? requestedGroup : 'all'),
     [expanded, setExpanded] = useState(null),
     deepLinkVisited = useRef(null);
   const path = '/' + (UI_HE ? 'he/' : '') + 'events';
@@ -99,7 +102,17 @@ export function CasesPageV2({ visible, cases, error, feed }) {
   // (aviation is often one story) reads as rare rather than broken.
   const inGroup = key => all.filter(x => key === 'all' || x.group === key);
   // 29.11 (owner): «Безопасность» — 2/3 of all stories — splits by region.
-  const [region, setRegion] = useState('all');
+  const [region, setRegion] = useState(
+    requestedGroup === 'security' && STORY_REGION_KEYS.includes(requestedRegion) ? requestedRegion : 'all',
+  );
+  const pickGroup = next => {
+    setGroup(next);
+    onRouteContext?.({ group: next === 'all' ? '' : next, region: next === 'security' && region !== 'all' ? region : '', story: '' });
+  };
+  const pickRegion = next => {
+    setRegion(next);
+    onRouteContext?.({ group: 'security', region: next === 'all' ? '' : next, story: '' });
+  };
   const byRegion = group === 'security' && region !== 'all';
   const filtered = inGroup(group).filter(x => !byRegion || (x.regions || []).includes(region));
   const pk = byRegion ? 'security:' + region : group;
@@ -161,7 +174,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
     if (byRegion && cases && visibleList.length < Math.min(STEP, shownTotal) && !pages[pk]?.done && !paging)
       loadMore();
   }, [pk, cases, pages[pk]?.done]);
-  const id = new URLSearchParams(location.search).get('story');
+  const id = query.get('story');
   useEffect(() => {
     if (!id || deepLinkVisited.current === id || !all.some(x => x.id === id)) return;
     deepLinkVisited.current = id;
@@ -214,7 +227,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
               'aria-pressed': group === key,
               className: (group === key ? 'active' : '') + (cases && !n ? ' rw-filter-empty' : ''),
               disabled: !!cases && !n && group !== key,
-              onClick: () => setGroup(key),
+              onClick: () => pickGroup(key),
             },
             label,
             cases ? h('b', { className: 'rw-filter-count' }, String(n)) : null,
@@ -237,7 +250,7 @@ export function CasesPageV2({ visible, cases, error, feed }) {
                         key,
                         'aria-pressed': region === key,
                         className: region === key ? 'active' : '',
-                        onClick: () => setRegion(key),
+                        onClick: () => pickRegion(key),
                       },
                       label,
                       h('b', { className: 'rw-filter-count' }, String(n)),

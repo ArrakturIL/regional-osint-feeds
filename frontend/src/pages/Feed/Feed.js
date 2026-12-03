@@ -19,7 +19,7 @@ export function recentOfficial(items, now = Date.now()) {
     .slice(0, 5);
 }
 
-export function FeedPage({ data, officialPosts }) {
+export function FeedPage({ data, officialPosts, onRouteContext }) {
   const [view, setView] = useState(() => (location.hash === '#official' ? 'official' : 'media'));
   const L = UI_HE
     ? {
@@ -86,11 +86,7 @@ export function FeedPage({ data, officialPosts }) {
   const olderCentcom = centcom.filter(x => !fresh.some(y => y.url === x.url));
   const pick = v => {
     setView(v);
-    history.replaceState(
-      history.state,
-      '',
-      location.pathname + location.search + (v === 'official' ? '#official' : ''),
-    );
+    onRouteContext({}, v === 'official' ? '#official' : '');
   };
   // 30.11 (owner): IDF posts come from its English Telegram channel. Say so
   // when the text is not in the page language: Russian gets a machine
@@ -142,7 +138,7 @@ export function FeedPage({ data, officialPosts }) {
       ),
     ),
     view === 'media'
-      ? h(NewsArchive, {})
+      ? h(NewsArchive, { initialSearch: location.search, onRouteContext })
       : h(
           'section',
           { className: 'section rw-official-layers', id: 'official' },
