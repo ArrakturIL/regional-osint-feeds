@@ -1,14 +1,12 @@
 {
   "source": "airlabs_schedules",
-  "checked_at": "2026-12-03T19:17:31Z",
+  "checked_at": "2026-12-03T20:17:40Z",
   "day": "2026-12-03",
   "month": "2026-12",
   "state": "ok",
   "used_day": 27,
   "used_month": 83,
-  "fetched": [
-    "TLV"
-  ],
+  "fetched": [],
   "failed": [],
   "key_expires": "2026-12-11",
   "limit_month": 1000,
