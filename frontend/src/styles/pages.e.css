@@ -671,8 +671,8 @@ html[lang='he'] .rw-page .rw-analyst-links a {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    margin-inline: -16px;
-    padding-inline: 16px;
+    margin-inline: calc(-1 * var(--rw-phone-gutter, 15px));
+    padding-inline: var(--rw-phone-gutter, 15px);
   }
   .rw-page .rw-author-row::-webkit-scrollbar {
     display: none;

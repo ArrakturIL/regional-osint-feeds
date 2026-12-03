@@ -8,10 +8,26 @@ const src = readFileSync(new URL('../src/components/NewsArchive/NewsArchive.js',
   .replace(/^export\s+(?=(?:function|const)\s)/gm, '');
 function helpers() {
   const ctx = { URLSearchParams, Date, RangeError, Error, Number, String, Array, Object, Set };
-  return vm.runInNewContext(src + '\n({rwArchiveRequest,rwArchiveRange,rwArchiveValidatePayload})', ctx, {
+  return vm.runInNewContext(src + '\n({rwArchiveRequest,rwArchiveRange,rwArchiveValidatePayload,rwArchiveFiltersFromSearch})', ctx, {
     filename: 'NewsArchive.js',
   });
 }
+
+test('locale handoff reads allowed filter values and does not pass unknown options to the API', () => {
+  const { rwArchiveFiltersFromSearch } = helpers();
+  const now = 1794873600000;
+  const query = '?sort=priority&category=other&period=24h&verification=multi_outlet_reporting&source=Test+Outlet';
+  const options = rwArchiveFiltersFromSearch(query, now);
+  assert.deepEqual(
+    [options.sort, options.category, options.period, options.verification, options.source, options.fromMs],
+    ['priority', 'other', '24h', 'multi_outlet_reporting', 'Test Outlet', now - 86400000],
+  );
+  const fallback = rwArchiveFiltersFromSearch('?sort=bad&category=bad&period=bad&verification=bad&source=%20', now);
+  assert.deepEqual(
+    [fallback.sort, fallback.category, fallback.period, fallback.verification, fallback.source, fallback.fromMs],
+    ['latest', '', 'all', '', '', null],
+  );
+});
 
 test('C-06 actual archive request includes all applied filters and exact stable continuation hash', () => {
   const { rwArchiveRequest } = helpers();

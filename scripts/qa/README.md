@@ -4,6 +4,10 @@ Agent-facing. Every script takes BASE as argv[1] (default `https://regional-watc
 
 Setup: `pip install playwright && python -m playwright install chromium`.
 
+Offline locale-navigation regression: build with `node frontend/scripts/build-site.mjs`,
+then run `python scripts/qa/locale_navigation.py`. This script uses the local
+build, with synthetic API responses; it makes no network requests to the site.
+
 | Script                  | Checks                                                                                                                                                       | Baseline 18.11 (Claude)                                                           |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | `layout_a11y.py`        | 8 routes × 390/719/1363: overflow, unnamed controls, touch targets <32 px (mobile), img alt, `aria-current`, `lang`/`dir`, console errors → `qa_layout.json` | clean; only inline ADS-B links in `/data` text are small (WCAG inline exception)  |

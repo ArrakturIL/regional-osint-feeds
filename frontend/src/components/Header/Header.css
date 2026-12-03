@@ -5,7 +5,8 @@
    Below (28.11, owner: no burger): brand + language on top; the five sections
    are a fixed bottom tab bar with icons. The source count and /ops moved to the
    home footer line.
-   Direction follows the page: RTL in Hebrew, the menu sits at the inline end. */
+   Brand and language keep their physical edges. Only the menus follow the
+   page direction. */
 
 .rw-global-header.rw-header {
   display: grid;
@@ -17,7 +18,10 @@
   padding: 14px 0;
   margin: 0;
   border-bottom: 1px solid var(--rw7-line);
-  direction: inherit;
+  direction: ltr;
+}
+html[dir='rtl'] .rw-global-header :is(.rw-skip-link, .rw-site-links) {
+  direction: rtl;
 }
 
 /* Skip link: visible only on keyboard focus. */

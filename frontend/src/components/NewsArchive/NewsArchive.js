@@ -88,7 +88,31 @@ export function rwArchiveValidatePayload(body, lang, offset, pageSize) {
   return body;
 }
 
-export function NewsArchive() {
+const RW_ARCHIVE_QUERY = {
+  sort: ['priority'],
+  category: ['strike', 'military', 'negotiation', 'diplomacy', 'election', 'governance', 'sanctions', 'statement', 'other'],
+  period: ['24h', '72h', '7d'],
+  verification: ['multi_outlet_reporting'],
+  source: null,
+};
+export function rwArchiveFiltersFromSearch(search, now = Date.now()) {
+  const q = new URLSearchParams(search);
+  const filters = archiveDefaults();
+  for (const [name, choices] of Object.entries(RW_ARCHIVE_QUERY)) {
+    const value = q.get(name);
+    if (choices ? choices.includes(value) : value?.trim() && value.length <= 160)
+      filters[name] = value.trim();
+  }
+  return { ...filters, ...rwArchiveRange(filters, now) };
+}
+function rwArchiveFilterParams(filters) {
+  const defaults = archiveDefaults();
+  return Object.fromEntries(Object.keys(RW_ARCHIVE_QUERY).map(name => [
+    name, filters[name] === defaults[name] ? '' : filters[name],
+  ]));
+}
+
+export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
   const [page, setPage] = useState(1),
     [expanded, setExpanded] = useState(null),
     [read, setRead] = useState({}),
@@ -96,7 +120,7 @@ export function NewsArchive() {
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(null),
     [refresh, setRefresh] = useState(0);
-  const [applied, setApplied] = useState(() => ({ ...archiveDefaults(), fromMs: null, toMs: null })),
+  const [applied, setApplied] = useState(() => rwArchiveFiltersFromSearch(initialSearch)),
     [sheet, setSheet] = useState(false),
     [outlets, setOutlets] = useState([]);
   const [notice, setNotice] = useState(null);
@@ -278,14 +302,16 @@ export function NewsArchive() {
     setPage(1);
   };
   const setFilter = (key, value) => {
-    setApplied(x => {
-      const next = { ...x, [key]: value };
-      return key === 'period' ? { ...next, ...rwArchiveRange({ period: value }, Date.now()) } : next;
-    });
+    const changed = { ...applied, [key]: value };
+    const next = key === 'period' ? { ...changed, ...rwArchiveRange(changed) } : changed;
+    setApplied(next);
+    onRouteContext?.(rwArchiveFilterParams(next));
     restart();
   };
   const reset = () => {
-    setApplied(x => ({ ...archiveDefaults(), sort: x.sort, fromMs: null, toMs: null }));
+    const next = { ...archiveDefaults(), sort: applied.sort, fromMs: null, toMs: null };
+    setApplied(next);
+    onRouteContext?.(rwArchiveFilterParams(next));
     restart();
   };
   const sortBy = sort => {
