@@ -136,7 +136,7 @@ test('tension index (21.11): codes and numbers only; a missing table gives null,
   assert.equal(assembleOverview({}).tension, null);
 });
 
-test('seven peak days follow Israel time, distinguish missing and calm, and choose the first tied maximum', async t => {
+test('seven-day observation window follows Israel time and chooses the first tied qualifying hour', async t => {
   const db = d1();
   t.after(() => db.raw.close());
   db.raw.exec('CREATE TABLE tension_hours(hour_ms INTEGER PRIMARY KEY, index_json TEXT)');
@@ -152,7 +152,7 @@ test('seven peak days follow Israel time, distinguish missing and calm, and choo
             coverage: { seen, total: 6 },
             families: family ? [family] : [],
             flagged: family
-              ? [{ indicator: 'news_events', value: 12, p95: 5, median: 3, internal: 'not public' }]
+              ? [{ indicator: 'news_events', family, value: 12, p95: 5, median: 3, internal: 'not public' }]
               : [],
           },
         ],
@@ -176,7 +176,53 @@ test('seven peak days follow Israel time, distinguish missing and calm, and choo
   assert.deepEqual(days[0].peak.coverage, { seen: 3, total: 6 });
   assert.deepEqual(days[0].peak.details, [{ indicator: 'news_events', value: 12, p95: 5, median: 3 }]);
   assert.equal(days[1].peak.level, 2);
-  assert.equal(days[2].peak.level, 1);
+  assert.equal(days[2].peak, null);
+  assert.equal(days[2].hours, 1);
   assert.equal(days[3].peak, null);
   assert.equal(days[6].day, '2026-11-27');
+});
+
+test('27–30.11 Israel history ignores threshold equality and keeps the first real above-normal hour', async t => {
+  const db = d1();
+  t.after(() => db.raw.close());
+  db.raw.exec('CREATE TABLE tension_hours(hour_ms INTEGER PRIMARY KEY, index_json TEXT)');
+  const put = (at, level, flagged) =>
+    db.raw.prepare('INSERT INTO tension_hours VALUES(?,?)').run(
+      Date.parse(at),
+      JSON.stringify({
+        calibrating: true,
+        regions: [
+          {
+            id: 'israel',
+            level,
+            coverage: { seen: 7, total: 7 },
+            families: [...new Set(flagged.map(s => s.family))],
+            flagged,
+          },
+        ],
+      }),
+    );
+  const notice = value => ({ indicator: 'official_notice', family: 'official', rule: 1, value });
+  put('2026-11-27T10:00:00Z', 1, []);
+  put('2026-11-28T10:00:00Z', 1, []);
+  put('2026-11-29T10:00:00Z', 2, [notice(1)]);
+  // Two actual 30.11 observations from the screenshot investigation.
+  put('2026-11-29T22:00:00Z', 2, [notice(1)]);
+  put('2026-11-30T17:00:00Z', 2, [notice(2)]);
+  put('2026-11-30T18:00:00Z', 2, [notice(2)]);
+  // An equal-to-rule flag alongside an observed anomaly must not inflate the family count.
+  put('2026-12-01T10:00:00Z', 3, [
+    notice(1),
+    { indicator: 'gdelt_conflict', family: 'news', value: 12, p95: 5, median: 3 },
+  ]);
+  const result = await indexReader.readTensionHistory(db, Date.parse('2026-12-03T03:30:00Z'));
+  const days = Object.fromEntries(result.regions.israel.map(d => [d.day, d]));
+  for (const day of ['2026-11-27', '2026-11-28', '2026-11-29']) assert.equal(days[day].peak, null);
+  assert.equal(days['2026-11-30'].peak.as_of, '2026-11-30T17:00:00.000Z');
+  assert.deepEqual(days['2026-11-30'].peak.details, [{ indicator: 'official_notice', rule: 1, value: 2 }]);
+  assert.deepEqual(days['2026-12-01'].peak.families, ['news']);
+  assert.deepEqual(
+    days['2026-12-01'].peak.details.map(x => x.indicator),
+    ['gdelt_conflict'],
+  );
 });

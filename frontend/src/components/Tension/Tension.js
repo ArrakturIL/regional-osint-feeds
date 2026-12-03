@@ -342,13 +342,13 @@ const TENSION_DETAIL = {
 };
 const PEAK_COPY = {
   ru: {
-    title: 'Пики за 7 дней', missing: 'Нет данных', calm: 'Как обычно', partial: 'день ещё не завершён',
-    coverage: 'Покрытие', hours: 'Часов с данными', demo: 'Пик в режиме калибровки', unavailable: 'История пиков сейчас недоступна.',
+    title: 'Выше нормы за неделю', missing: 'Нет данных за этот период.', none: 'Превышений не было по имеющимся данным.', partial: 'день ещё не завершён',
+    coverage: 'Покрытие', hours: 'Часов с данными', demo: 'Данные за период калибровки', unavailable: 'История превышений сейчас недоступна.',
     familyCount: n => n === 1 ? '1 семейство' : n < 5 ? n + ' семейства' : n + ' семейств',
   },
   he: {
-    title: 'שיאים ב־7 הימים האחרונים', missing: 'אין נתונים', calm: 'כרגיל', partial: 'היום טרם הסתיים',
-    coverage: 'כיסוי', hours: 'שעות עם נתונים', demo: 'השיא נמדד במצב כיול', unavailable: 'היסטוריית השיאים אינה זמינה כרגע.',
+    title: 'מעל לנורמה בשבעת הימים האחרונים', missing: 'אין נתונים לתקופה הזאת.', none: 'בנתונים הזמינים לא נמדדו חריגות.', partial: 'היום טרם הסתיים',
+    coverage: 'כיסוי', hours: 'שעות עם נתונים', demo: 'נתונים מתקופת הכיול', unavailable: 'היסטוריית החריגות אינה זמינה כרגע.',
     familyCount: n => n === 1 ? 'משפחה אחת' : n + ' משפחות',
   },
 };
@@ -356,6 +356,7 @@ function tensionPeaks(id, history, lang, labels, details) {
   const days = history?.regions?.[id];
   if (!Array.isArray(days)) return null;
   const C = PEAK_COPY[lang];
+  const exceededDays = days.filter(d => d.peak?.details?.length > 0);
   const locale = lang === 'he' ? 'he-IL' : 'ru-RU';
   const clock = new Intl.DateTimeFormat(locale,{timeZone:'Asia/Jerusalem',hour:'2-digit',minute:'2-digit'});
   const calendar = new Intl.DateTimeFormat(locale,{timeZone:'UTC',day:'2-digit',month:'2-digit'});
@@ -363,15 +364,15 @@ function tensionPeaks(id, history, lang, labels, details) {
   return h(
     'details',{className:'rw-peak-history'},
     h('summary',null,C.title),
-    h('ol',{className:'rw-peak-days'},...days.map(d=>{
+    exceededDays.length ? h('ol',{className:'rw-peak-days'},...exceededDays.map(d=>{
       const peak=d.peak;
       const date=h('time',{dateTime:d.day},calendar.format(new Date(d.day+'T12:00:00Z')));
       const row=h('span',{className:'rw-peak-row'},date,
-        peak && peak.level>=2 ? h('time',{dateTime:peak.as_of},clock.format(new Date(peak.as_of))) : null,
-        h('span',null,peak ? (peak.level>=2 ? C.familyCount(peak.families.length) : C.calm) : C.missing),
+        h('time',{dateTime:peak.as_of},clock.format(new Date(peak.as_of))),
+        h('span',null,C.familyCount(peak.families.length)),
         d.partial ? h('small',null,C.partial) : null,
       );
-      return h('li',{key:d.day},!peak || peak.level<2 ? row : h('details',null,
+      return h('li',{key:d.day},h('details',null,
         h('summary',null,row),
         h('div',{className:'rw-peak-detail'},
           t('p',null,peak.families.map(f=>labels.families[f]||f).join(' · ')),
@@ -383,7 +384,7 @@ function tensionPeaks(id, history, lang, labels, details) {
           ))) : null,
         ),
       ));
-    })),
+    })) : t('p','hint',days.some(d=>d.hours>0) ? C.none : C.missing),
   );
 }
 export function TensionDetail({ tension, history }) {

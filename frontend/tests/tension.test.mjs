@@ -241,7 +241,7 @@ test('GDELT reads as media reports, in percent above the usual maximum', () => {
   );
 });
 
-test('daily history stays on Data and distinguishes partial, missing and quiet days in RU and HE', () => {
+test('weekly history renders only expandable detected days on Data in RU and HE', () => {
   for (const he of [false, true]) {
     const ui = render(he);
     const tension = { regions: [{ id: 'israel', level: 2, details: [], coverage: { seen: 3, total: 6 } }] };
@@ -262,28 +262,59 @@ test('daily history stays on Data and distinguishes partial, missing and quiet d
           },
           { day: '2026-12-02', partial: false, hours: 0, peak: null },
           {
-            day: '2026-12-01',
+            day: '2026-11-28',
             partial: false,
             hours: 8,
             peak: {
-              as_of: '2026-12-01T02:00:00.000Z',
+              as_of: '2026-11-28T02:00:00.000Z',
               level: 1,
               families: [],
               details: [],
               coverage: { seen: 6, total: 6 },
             },
           },
+          { day: '2026-11-27', partial: false, hours: 8, peak: null },
         ],
       },
     };
     const home = text(ui.Tension({ tension, history }));
-    const data = text(ui.TensionDetail({ tension, history }));
-    assert.doesNotMatch(home, /Пики за 7 дней|שיאים ב־7 הימים/);
-    assert.match(data, he ? /שיאים ב־7 הימים/ : /Пики за 7 дней/);
+    const tree = ui.TensionDetail({ tension, history });
+    const data = text(tree);
+    const nodes = (n, tag) =>
+      !n || typeof n !== 'object'
+        ? []
+        : [...(n.tag === tag ? [n] : []), ...(n.children || []).flatMap(child => nodes(child, tag))];
+    const historyBlock = nodes(tree, 'details').find(x => x.props?.className === 'rw-peak-history');
+    const title = he ? /מעל לנורמה בשבעת הימים האחרונים/ : /Выше нормы за неделю/;
+    assert.doesNotMatch(home, title);
+    assert.match(data, title);
+    assert.doesNotMatch(data, /[Пп]ик|שיא/);
+    const rows = nodes(historyBlock, 'ol')[0].children;
+    assert.deepEqual(
+      rows.map(x => x.props.key),
+      ['2026-12-03'],
+    );
+    assert.equal(rows[0].children[0].tag, 'details');
+    assert.equal(rows[0].children[0].children[0].tag, 'summary');
     assert.match(data, he ? /היום טרם הסתיים/ : /день ещё не завершён/);
-    assert.match(data, he ? /אין נתונים/ : /Нет данных/);
-    assert.match(data, he ? /כרגיל/ : /Как обычно/);
+    assert.doesNotMatch(text(historyBlock), /27\.11|28\.11|Как обычно|כרגיל/);
     assert.match(data, /12/);
     assert.match(data, /3\/6/);
+  }
+});
+
+test('empty weekly history distinguishes observed no exceedance from no readings', () => {
+  for (const he of [false, true]) {
+    const ui = render(he);
+    const tension = { regions: [{ id: 'israel', level: 1, details: [], coverage: { seen: 1, total: 6 } }] };
+    const history = hours => ({ regions: { israel: [{ day: '2026-11-28', hours, peak: null }] } });
+    assert.match(
+      text(ui.TensionDetail({ tension, history: history(24) })),
+      he ? /לא נמדדו חריגות/ : /Превышений не было/,
+    );
+    assert.match(
+      text(ui.TensionDetail({ tension, history: history(0) })),
+      he ? /אין נתונים לתקופה הזאת/ : /Нет данных за этот период/,
+    );
   }
 });
