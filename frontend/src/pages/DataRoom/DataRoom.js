@@ -391,7 +391,7 @@ export function DataRoomV2({
       ].map(([href, label]) => h('a', { href, key: href }, label)),
     ),
     error ? h(FeedState, { feed }) : null,
-    h(TensionDetail, { tension }),
+    h(TensionDetail, { tension, history: data?.tension_history }),
     panelNotice('aviation', L.aviation, aviation, aviationError, aviationPending),
     h(Warnings, { aviation: aviation && aviation.display_policy !== 'hide' ? aviation : null, advisories: data?.advisories }),
     h(

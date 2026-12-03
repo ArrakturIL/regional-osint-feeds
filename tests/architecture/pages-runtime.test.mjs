@@ -36,6 +36,11 @@ function mockEnv() {
         seen.sql.push(sql);
         return {
           sql,
+          ...(sql.includes('ORDER BY hour_ms LIMIT 192') && {
+            async all() {
+              return { results: [] };
+            },
+          }),
           bind() {
             return this;
           },
@@ -160,13 +165,22 @@ test('local read-only pages endpoints use D1 and preserve output schemas', async
   const overview = await (await pages.fetch(request('/api/overview'), env)).json();
   assert.equal(overview.analysis.state, 'normal');
   assert.equal(overview.total, 0);
+  assert.equal('tension_history' in overview, false);
+  assert.equal(
+    seen.sql.some(sql => sql.includes('LIMIT 192')),
+    false,
+  );
   const data = await (await pages.fetch(request('/api/data'), env)).json();
   assert.deepEqual(
     data.markets.map(m => m.id),
     ['A'],
   );
   assert.deepEqual(data.aviationSamples, []);
-  assert.equal(seen.sql.length, 9); // + tension_hours, advisories (21.11)
+  assert.equal(data.tension_history.time_zone, 'Asia/Jerusalem');
+  assert.equal(data.tension_history.regions.israel.length, 7);
+  assert.ok(data.tension_history.regions.israel.every(day => day.peak === null));
+  assert.equal(seen.sql.filter(sql => /^SELECT .*FROM tension_hours WHERE .*LIMIT 192$/.test(sql)).length, 1);
+  assert.equal(seen.sql.length, 10);
 });
 test('private API and methods fail closed; unavailable bindings report 503', async () => {
   const { env, seen } = mockEnv();
@@ -274,7 +288,10 @@ test('public aviation boundary forwards only bounded sampled fields, never raw M
     assert.equal(response.measurements[0].current_count, 0);
     assert.equal(response.measurements[0].receiver_coverage_verified, false);
     assert.equal(response.measurements[0].series_24h[0].count, 0);
-    assert.doesNotMatch(JSON.stringify(response), /NEVER-PUBLISH|hidden-secret|private_aircraft_ids|untrusted/);
+    assert.doesNotMatch(
+      JSON.stringify(response),
+      /NEVER-PUBLISH|hidden-secret|private_aircraft_ids|untrusted/,
+    );
   }
   assert.deepEqual(he.items, []);
   const satellite = publicMonitorPayload({ ...upstream, schema_version: 1 }, { lang: 'he' });

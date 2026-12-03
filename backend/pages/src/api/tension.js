@@ -57,3 +57,80 @@ export function publicTension(index) {
     })),
   };
 }
+
+const PEAK_REGIONS = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq'];
+const PEAK_FAMILIES = new Set(['air', 'sea', 'ground', 'cyber', 'news', 'official']);
+const DAY_MS = 24 * HOUR;
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' });
+
+// 03.12 (owner): use the already computed hourly values. No recalibration, no writes.
+export async function readTensionHistory(db, now = Date.now()) {
+  try {
+    const today = dayFormat.format(now);
+    const todayUtc = Date.parse(today + 'T00:00:00Z');
+    const days = Array.from({ length: 7 }, (_, i) =>
+      new Date(todayUtc - i * DAY_MS).toISOString().slice(0, 10),
+    );
+    const rows = await db
+      .prepare(
+        'SELECT hour_ms,index_json FROM tension_hours WHERE hour_ms>=? AND hour_ms<=? ORDER BY hour_ms LIMIT 192',
+      )
+      .bind(todayUtc - 6 * DAY_MS - 4 * HOUR, now)
+      .all();
+    const regions = Object.fromEntries(
+      PEAK_REGIONS.map(id => [id, days.map(day => ({ day, partial: day === today, hours: 0, peak: null }))]),
+    );
+    const dayIndex = new Map(days.map((day, i) => [day, i]));
+    for (const row of rows.results || []) {
+      let value;
+      try {
+        value = JSON.parse(row.index_json);
+      } catch {
+        continue;
+      }
+      const index = dayIndex.get(dayFormat.format(row.hour_ms));
+      if (index === undefined || !Array.isArray(value?.regions)) continue;
+      for (const region of value.regions) {
+        if (
+          !PEAK_REGIONS.includes(region?.id) ||
+          !Number.isInteger(region.level) ||
+          region.level < 1 ||
+          region.level > 5 ||
+          !Number.isInteger(region.coverage?.seen) ||
+          region.coverage.seen <= 0
+        )
+          continue;
+        const bucket = regions[region.id][index];
+        bucket.hours++;
+        if (bucket.peak && bucket.peak.level >= region.level) continue;
+        bucket.peak = {
+          as_of: new Date(row.hour_ms).toISOString(),
+          level: region.level,
+          families: [
+            ...new Set(
+              (Array.isArray(region.families) ? region.families : []).filter(f => PEAK_FAMILIES.has(f)),
+            ),
+          ],
+          coverage: {
+            seen: region.coverage.seen,
+            total: Number.isInteger(region.coverage.total) ? region.coverage.total : null,
+          },
+          calibrating: Boolean(value.calibrating),
+          details: (Array.isArray(region.flagged) ? region.flagged : [])
+            .slice(0, 12)
+            .map(d => ({
+              indicator:
+                typeof d?.indicator === 'string' && /^[a-z0-9_]{1,48}$/.test(d.indicator) ? d.indicator : '',
+              ...Object.fromEntries(
+                ['value', 'rule', 'p95', 'median'].filter(k => Number.isFinite(d?.[k])).map(k => [k, d[k]]),
+              ),
+            }))
+            .filter(d => d.indicator),
+        };
+      }
+    }
+    return { time_zone: 'Asia/Jerusalem', regions };
+  } catch {
+    return null;
+  }
+}

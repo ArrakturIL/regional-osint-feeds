@@ -265,3 +265,15 @@ html[lang='he'] .rw-tension-level {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* 03.12 (owner): compact daily peaks in the regional Data panels only. */
+.rw-peak-history { margin-block-start: 12px; border-top: 1px solid var(--rw7-line); }
+.rw-peak-history summary { cursor: pointer; min-height: 44px; align-content: center; }
+.rw-peak-days { list-style: none; margin: 0; padding: 0; }
+.rw-peak-days > li { border-top: 1px solid var(--rw7-line); }
+.rw-peak-row { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; padding-block: 8px; align-items: baseline; max-width: 100%; overflow-wrap: anywhere; }
+.rw-peak-row time { font-family: var(--rw7-mono); }
+.rw-peak-row small,.rw-peak-detail { color: var(--rw7-text-2); }
+.rw-peak-detail { padding-inline-start: 12px; overflow-wrap: anywhere; }
+.rw-peak-detail p,.rw-peak-detail ul { margin-block: 4px 8px; }
+.rw-peak-detail ul { padding-inline-start: 20px; }
