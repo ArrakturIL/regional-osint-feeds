@@ -172,3 +172,38 @@ test('news archive: failures render the classified reader text, never "HTTP 503"
     'Сервер временно недоступен.',
   );
 });
+
+test('official publications distinguishes loading and failed requests from a verified empty result', () => {
+  for (const UI_HE of [false, true]) {
+    const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat() });
+    const FeedState = () => null;
+    const ctx = {
+      h,
+      t: (type, className, ...children) => h(type, { className }, ...children),
+      UI_HE,
+      Intro() {},
+      FeedState,
+      Loading: ({ label }) => label,
+      NewsArchive() {},
+      OfficialGroup() {},
+      checkedLine: () => '',
+      location: { hash: '#official' },
+      useState: init => [init()],
+    };
+    const fn = vm.runInNewContext(strip('../src/pages/Feed/Feed.js') + '\nFeedPage', ctx);
+    const flatten = n => (n && typeof n === 'object' ? [n, ...n.children.flatMap(flatten)] : [n]);
+    const render = (dataFeed, officialFeed) =>
+      flatten(fn({ data: dataFeed.value, officialPosts: officialFeed.value, dataFeed, officialFeed }));
+    const freshEmpty = /новых публикаций в отслеживаемых|אין פרסומים רשמיים חדשים ב/;
+    const text = nodes =>
+      nodes.map(x => (typeof x === 'string' ? x : x?.type === ctx.Loading ? x.props.label : '')).join(' ');
+    const good = { value: { items: [] } };
+    const missing = { value: null };
+    const failed = { value: null, failure: { kind: 'http', status: 503 } };
+    assert.doesNotMatch(text(render(missing, missing)), freshEmpty);
+    assert.match(text(render(missing, missing)), /Загружаем официальные|טוענים פרסומים/);
+    assert.doesNotMatch(text(render(failed, good)), freshEmpty);
+    assert.ok(render(failed, good).some(n => n?.type === FeedState && n.props.feed === failed));
+    assert.match(text(render(good, good)), freshEmpty);
+  }
+});

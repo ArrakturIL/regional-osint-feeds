@@ -206,7 +206,9 @@ export function App() {
         route === '/events'
           ? h(CasesPageV2, { key, visible: true, cases: normalizedCases, error: cases.error, feed: cases, onRouteContext })
           : null,
-        route === '/feed' ? h(FeedPage, { key, data: data.value, officialPosts: officialPosts.value, onRouteContext }) : null,
+        route === '/feed'
+          ? h(FeedPage, { key, data: data.value, officialPosts: officialPosts.value, dataFeed: data, officialFeed: officialPosts, onRouteContext })
+          : null,
         route === '/data'
           ? h(DataRoomV2, {
               visible: true,

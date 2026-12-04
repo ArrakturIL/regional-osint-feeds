@@ -3,6 +3,8 @@ import { NewsArchive } from '../../components/NewsArchive/NewsArchive.js';
 import { OfficialGroup, checkedLine, officialDates } from '../../components/Official/OfficialGroup.js';
 import { External } from '../../components/External/External.js';
 import { Intro } from '../../components/PageIntro/Intro.js';
+import { FeedState } from '../../components/FeedState/FeedState.js';
+import { Loading } from '../../components/Loading/Loading.js';
 
 // Publication date, not ingestion time: an old document is never a fresh event.
 const publicationMs = x => {
@@ -19,7 +21,7 @@ export function recentOfficial(items, now = Date.now()) {
     .slice(0, 5);
 }
 
-export function FeedPage({ data, officialPosts, onRouteContext }) {
+export function FeedPage({ data, officialPosts, dataFeed, officialFeed, onRouteContext }) {
   const [view, setView] = useState(() => (location.hash === '#official' ? 'official' : 'media'));
   const L = UI_HE
     ? {
@@ -84,6 +86,10 @@ export function FeedPage({ data, officialPosts, onRouteContext }) {
     ...centcom.map(x => ({ ...x, agency: L.centcom })),
   ], now);
   const olderCentcom = centcom.filter(x => !fresh.some(y => y.url === x.url));
+  const endpoints = [officialFeed, dataFeed].filter(Boolean);
+  const waiting = endpoints.some(feed => !feed.value && !feed.failure);
+  const failed = endpoints.filter(feed => feed.failure);
+  const emptyKnown = !waiting && !failed.length;
   const pick = v => {
     setView(v);
     onRouteContext({}, v === 'official' ? '#official' : '');
@@ -148,11 +154,13 @@ export function FeedPage({ data, officialPosts, onRouteContext }) {
             { className: 'rw-official-layer', 'aria-label': L.fresh },
             h('h2', null, L.fresh),
             t('p', 'hint', [L.freshHelp, checkedLine(data?.sources, ['idf_official', 'centcom_dvids'])].filter(Boolean).join(' ')),
+            ...failed.map((feed, i) => h(FeedState, { key: i, feed })),
+            waiting ? h(Loading, { label: UI_HE ? 'טוענים פרסומים רשמיים…' : 'Загружаем официальные публикации…' }) : null,
             fresh.length
               ? h('div', { className: 'rw-official-compact-list' }, ...fresh.map(x => compact(x, x.agency)))
-              : t('p', 'hint', L.noFresh),
+              : emptyKnown ? t('p', 'hint', L.noFresh) : null,
           ),
-          h(
+          data ? h(
             'section',
             { className: 'rw-official-layer', 'aria-label': L.sea },
             h('h2', null, L.sea),
@@ -164,8 +172,8 @@ export function FeedPage({ data, officialPosts, onRouteContext }) {
                   ...marine.slice(0, 3).map(x => compact(x, L.marad, true)),
                 )
               : t('p', 'hint', L.noSea),
-          ),
-          h(
+          ) : null,
+          data ? h(
             'details',
             { className: 'rw-official-layer rw-official-archive' },
             h('summary', null, L.standing),
@@ -188,7 +196,7 @@ export function FeedPage({ data, officialPosts, onRouteContext }) {
                 }),
               ),
             ),
-          ),
+          ) : null,
         ),
     t('p', 'rw-fineprint', L.fine),
   );
