@@ -31,6 +31,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         missing: 'התרגום לתיק המבוקש אינו זמין כרגע.',
         switchOriginal: 'הצג את הגרסה הרוסית',
         empty: 'אין כרגע תיקים בקטגוריה זו.',
+        partial: 'בקטגוריה זו יש תיקים, אבל אף אחד מהם לא הופיע ברשימה שנטענה.',
         shown: (n, m) => 'מוצגים ' + n + ' האחרונים מתוך ' + m + ' מ־45 הימים האחרונים.',
         more: 'הצגת עוד',
         moreLoading: 'טוענים…',
@@ -65,6 +66,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         missing: 'Запрошенное досье не найдено.',
         switchOriginal: 'Открыть оригинал',
         empty: 'В этой категории пока нет записей.',
+        partial: 'В этой категории есть досье, но ни одного нет в загруженном списке.',
         shown: (n, m) => 'Показаны последние ' + n + ' из ' + m + ' за 45 дней.',
         more: 'Показать ещё',
         moreLoading: 'Загружаем…',
@@ -214,7 +216,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         title: strings.head,
         sub: strings.sub,
         icon: 'files',
-        right: t('span', 'hint', strings.count(shownTotal)),
+        right: cases ? t('span', 'hint', strings.count(shownTotal)) : null,
       }),
       h(
         'div',
@@ -283,7 +285,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         : error
           ? h(FeedState, { feed })
           : h(Loading, { label: strings.load }),
-      cases && !filtered.length ? t('p', 'hint', strings.empty) : null,
+      cases && !filtered.length ? t('p', 'hint', shownTotal > 0 ? strings.partial : strings.empty) : null,
       cases && visibleList.length && shownTotal > visibleList.length
         ? t('p', 'hint', strings.shown(visibleList.length, shownTotal))
         : null,
