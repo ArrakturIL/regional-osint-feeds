@@ -8,23 +8,38 @@ const src = readFileSync(new URL('../src/components/NewsArchive/NewsArchive.js',
   .replace(/^export\s+(?=(?:function|const)\s)/gm, '');
 function helpers() {
   const ctx = { URLSearchParams, Date, RangeError, Error, Number, String, Array, Object, Set };
-  return vm.runInNewContext(src + '\n({rwArchiveRequest,rwArchiveRange,rwArchiveValidatePayload,rwArchiveFiltersFromSearch})', ctx, {
-    filename: 'NewsArchive.js',
-  });
+  return vm.runInNewContext(
+    src + '\n({rwArchiveRequest,rwArchiveRange,rwArchiveValidatePayload,rwArchiveFiltersFromSearch})',
+    ctx,
+    {
+      filename: 'NewsArchive.js',
+    },
+  );
 }
 
 test('locale handoff reads allowed filter values and does not pass unknown options to the API', () => {
   const { rwArchiveFiltersFromSearch } = helpers();
   const now = 1794873600000;
-  const query = '?sort=priority&category=other&period=24h&verification=multi_outlet_reporting&source=Test+Outlet';
+  const query =
+    '?sort=priority&category=other&period=24h&verification=multi_outlet_reporting&source=Test+Outlet';
   const options = rwArchiveFiltersFromSearch(query, now);
   assert.deepEqual(
     [options.sort, options.category, options.period, options.verification, options.source, options.fromMs],
     ['priority', 'other', '24h', 'multi_outlet_reporting', 'Test Outlet', now - 86400000],
   );
-  const fallback = rwArchiveFiltersFromSearch('?sort=bad&category=bad&period=bad&verification=bad&source=%20', now);
+  const fallback = rwArchiveFiltersFromSearch(
+    '?sort=bad&category=bad&period=bad&verification=bad&source=%20',
+    now,
+  );
   assert.deepEqual(
-    [fallback.sort, fallback.category, fallback.period, fallback.verification, fallback.source, fallback.fromMs],
+    [
+      fallback.sort,
+      fallback.category,
+      fallback.period,
+      fallback.verification,
+      fallback.source,
+      fallback.fromMs,
+    ],
     ['latest', '', 'all', '', '', null],
   );
 });
@@ -201,5 +216,126 @@ test('C-06 archive: one row of controls; the sheet holds chips, a toggle and an 
       assert.equal(nodes.filter(n => n.type === 'input' && n.props.type === 'search').length, 0);
       assert.match(all, he ? /תקיפה/ : /Удары/);
       assert.match(all, he ? /24 שעות/ : /24 часа/);
+    }
+});
+
+test('archive filter sheet isolates keyboard focus and restores it on each dismissal', () => {
+  for (const he of [false, true])
+    for (const closeWith of ['Escape', 'Done', 'backdrop']) {
+      let keydown,
+        activeElement,
+        dismissals = 0;
+      function control() {
+        const el = {
+          tabIndex: 0,
+          isConnected: true,
+          matches: () => false,
+          getClientRects: () => [{}],
+          focus: () => {
+            activeElement = el;
+          },
+        };
+        return el;
+      }
+      const opener = control(),
+        done = control(),
+        last = control();
+      const root = { inert: false };
+      const panel = { focus: () => {}, querySelector: () => done, querySelectorAll: () => [done, last] };
+      const h = (type, props, ...children) => ({
+        type,
+        props: props || {},
+        children: children.flat(Infinity),
+      });
+      const effects = [];
+      const runtime = {
+        URLSearchParams,
+        Date,
+        RangeError,
+        Error,
+        Number,
+        String,
+        Array,
+        Object,
+        Set,
+        UI_HE: he,
+        D: { createPortal: x => x },
+        document: {
+          body: {},
+          get activeElement() {
+            return activeElement;
+          },
+          getElementById: id => (id === 'root' ? root : panel),
+          addEventListener: (name, cb) => {
+            assert.equal(name, 'keydown');
+            keydown = cb;
+          },
+          removeEventListener: (name, cb) => {
+            assert.equal(name, 'keydown');
+            assert.equal(keydown, cb);
+            keydown = null;
+          },
+        },
+        h,
+        t: (tag, cls, body) => h(tag, { className: cls }, body),
+        useState: initial => [
+          initial === false ? true : typeof initial === 'function' ? initial() : initial,
+          update => {
+            if (initial === false && update === false) dismissals++;
+          },
+        ],
+        useRef: initial => ({ current: initial }),
+        useEffect: (effect, deps) => {
+          if (deps.length === 1 && deps[0] === true) effects.push(effect);
+        },
+        rwNormalizeNewsArticle: x => x,
+        Loading() {},
+        NewsMasonry() {},
+        Head() {},
+      };
+      const rendered = vm.runInNewContext(src + '\nNewsArchive()', runtime, { filename: 'NewsArchive.js' });
+      const nodes = [];
+      const walk = n => {
+        if (!n || typeof n !== 'object') return;
+        nodes.push(n);
+        for (const child of n.children || []) walk(child);
+      };
+      walk(rendered);
+      const trigger = nodes.find(n => n.props['aria-haspopup'] === 'dialog');
+      const dialog = nodes.find(n => n.props.role === 'dialog');
+      const backdrop = nodes.find(n => n.props.className === 'rw-sheet-backdrop');
+      const doneButton = dialog.children[0].children.find(n => n.type === 'button');
+      if (trigger.props.ref) trigger.props.ref.current = opener;
+      opener.focus();
+      const cleanup = effects.at(-1)();
+      assert.equal(activeElement, done, 'initial focus');
+      assert.equal(root.inert, true, 'background cannot receive focus');
+
+      function key(key, shiftKey = false) {
+        let prevented = false;
+        keydown({
+          key,
+          shiftKey,
+          preventDefault: () => {
+            prevented = true;
+          },
+        });
+        return prevented;
+      }
+      assert.equal(key('Tab', true), true, 'wrap backwards');
+      assert.equal(activeElement, last);
+      assert.equal(key('Tab'), true, 'wrap forwards');
+      assert.equal(activeElement, done);
+      assert.equal(key('Tab'), false, 'ordinary traversal remains native');
+      backdrop.props.onClick({ target: dialog, currentTarget: backdrop });
+      assert.equal(dismissals, 0, 'inside click does not dismiss');
+      if (closeWith === 'Escape') assert.equal(key('Escape'), true);
+      else if (closeWith === 'Done') doneButton.props.onClick();
+      else backdrop.props.onClick({ target: backdrop, currentTarget: backdrop });
+      assert.equal(dismissals, 1);
+      cleanup();
+      assert.equal(root.inert, false);
+      assert.equal(keydown, null);
+      assert.equal(activeElement, opener, 'restore the filter trigger');
     }
 });
