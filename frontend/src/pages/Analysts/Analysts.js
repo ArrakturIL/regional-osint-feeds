@@ -8,7 +8,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
   const [search, setSearch] = useState(''),
     [query, setQuery] = useState(''),
     [author, setAuthor] = useState(() => new URLSearchParams(location.search).get('author') || ''),
-    [extra, setExtra] = useState({ key: '', posts: [], more: null, busy: false }),
+    [extra, setExtra] = useState(null),
     [refresh, setRefresh] = useState(0);
   const parts = location.pathname.split('/').filter(Boolean),
     idx = parts.indexOf('analysts'),
@@ -33,21 +33,41 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
     onRouteContext({ author: next });
   };
   const firstPage = Array.isArray(posts.value?.posts) ? posts.value.posts : HE_ITEMS(posts.value);
-  const pages = extra.key === listUrl ? extra : { key: listUrl, posts: [], more: null, busy: false };
+  const pages =
+    extra?.key === listUrl
+      ? extra
+      : { key: listUrl, posts: [], more: null, nextOffset: null, busy: false, error: false };
+  // Localized responses can withhold rows, but offsets count every source row.
+  const rowCount = payload =>
+    (payload?.posts?.length ?? payload?.items?.length ?? 0) +
+    (Number.isSafeInteger(payload?.withheld_count) && payload.withheld_count > 0 ? payload.withheld_count : 0);
   const hasMore = pages.more === null ? Boolean(posts.value?.has_more) : pages.more;
   const loadMore = async () => {
-    if (pages.busy) return;
-    setExtra({ ...pages, busy: true });
+    if (pages.busy || !hasMore) return;
+    const offset = pages.nextOffset ?? rowCount(posts.value);
+    setExtra({ ...pages, busy: true, error: false });
+    const finish = update =>
+      setExtra(current => (current?.key === listUrl ? { ...current, ...update } : current));
     try {
-      const r = await fetch(listUrl + '&offset=' + (firstPage.length + pages.posts.length), {
+      const r = await fetch(listUrl + '&offset=' + offset, {
         cache: 'no-store',
         headers: { Accept: 'application/json' },
       });
+      if (!r.ok) throw Error('HTTP ' + r.status);
       const j = await r.json();
-      const got = Array.isArray(j?.posts) ? j.posts : HE_ITEMS(j);
-      setExtra({ key: listUrl, posts: [...pages.posts, ...got], more: Boolean(j?.has_more), busy: false });
+      const rows = j?.posts ?? j?.items;
+      const consumed = rowCount(j);
+      if (
+        !Array.isArray(rows) ||
+        rows.some(x => !x || typeof x !== 'object' || Array.isArray(x)) ||
+        typeof j.has_more !== 'boolean' ||
+        (j.has_more && !consumed)
+      )
+        throw Error('Invalid analyst page');
+      const got = Array.isArray(j.posts) ? j.posts : HE_ITEMS(j);
+      finish({ posts: [...pages.posts, ...got], more: j.has_more, nextOffset: offset + consumed, busy: false });
     } catch {
-      setExtra({ ...pages, busy: false });
+      finish({ busy: false, error: true });
     }
   };
   const people = useFeed('/api/analysts?lang=ru&refresh=' + refresh, 300000, !he && !slug);
@@ -98,6 +118,9 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         profiles: 'מקורות ופרשנים',
         all: 'כולם',
         more: 'עוד פרסומים',
+        moreError: 'לא ניתן לטעון פרסומים נוספים.',
+        retryMore: 'טעינה מחדש',
+        noLoadedMatches: 'לא נמצאו התאמות בפרסומים שכבר נטענו. אפשר לטעון עוד.',
         nothing: 'לא נמצאו פרסומים.',
         search: 'חיפוש בפרסומים',
         refresh: 'רענון',
@@ -123,6 +146,9 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         profiles: 'Источники и авторы',
         all: 'Все',
         more: 'Показать ещё',
+        moreError: 'Не удалось загрузить другие публикации.',
+        retryMore: 'Повторить загрузку',
+        noLoadedMatches: 'В загруженных публикациях совпадений нет. Можно загрузить ещё.',
         nothing: 'Ничего не нашлось.',
         search: 'Поиск по публикациям',
         refresh: 'Обновить',
@@ -279,18 +305,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         ? t('p', 'rw-analyst-notice', L.pending(pendingCount))
         : null,
       normalized.length
-        ? h(
-            'div',
-            null,
-            h('div', { className: 'rw-analyst-grid' }, ...normalized.map(entry)),
-            !slug && hasMore
-              ? h(
-                  'button',
-                  { type: 'button', className: 'rw-analyst-more', onClick: loadMore, disabled: pages.busy },
-                  pages.busy ? L.loading : L.more,
-                )
-              : null,
-          )
+        ? h('div', { className: 'rw-analyst-grid' }, ...normalized.map(entry))
         : h(
             'div',
             { className: 'rw-analyst-empty', role: 'status' },
@@ -303,11 +318,23 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
                   ? L.notFound
                   : L.loading
               : posts.value
-                ? query || search || author
-                  ? L.nothing
-                  : L.empty
+                ? hasMore
+                  ? L.noLoadedMatches
+                  : query || search || author
+                    ? L.nothing
+                    : L.empty
                 : L.loading,
           ),
+      !slug && pages.error
+        ? h('div', { className: 'rw-analyst-error', role: 'alert' }, L.moreError)
+        : null,
+      !slug && hasMore
+        ? h(
+            'button',
+            { type: 'button', className: 'rw-analyst-more', onClick: loadMore, disabled: pages.busy },
+            pages.busy ? L.loading : pages.error ? L.retryMore : L.more,
+          )
+        : null,
     ),
   );
 }
