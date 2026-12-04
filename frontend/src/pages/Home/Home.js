@@ -60,7 +60,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
     news?.stories ? h(TopNow, { events, go }) : null,
     h(Tension, { tension: overview?.tension }),
     h(CivilDefense, {}),
-    h('div', { className: 'rw-editorial-lead' }, h(Editorial, { notes: news?.editorials })),
+    h('div', { className: 'rw-editorial-lead' }, h(Editorial, { notes: news?.editorials, feed: feeds?.editorial })),
     h(
       'section',
       { className: 'section' },
