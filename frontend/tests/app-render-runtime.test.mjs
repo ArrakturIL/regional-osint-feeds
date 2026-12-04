@@ -125,3 +125,102 @@ test('analyst labels use a Hebrew singular and describe the original publication
   assert.match(render(true, [row, { ...row, id: 'p2' }]), /2 פרסומים ממתינים לתרגום או לבדיקה/);
   assert.match(render(false, [row]), /Опубликовано у автора: 03.12, 17:33/);
 });
+
+function mountAnalystList(he, first, next) {
+  const source = readFileSync(new URL('../src/pages/Analysts/Analysts.js', import.meta.url), 'utf8')
+    .replace(/^import[^\n]+\n/gm, '')
+    .replace(/^export /gm, '');
+  const state = [],
+    offsets = [];
+  let slot = 0;
+  const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat() });
+  const AnalystShared = vm.runInNewContext(source + '\nAnalystShared;', {
+    UI_HE: he,
+    h,
+    t: (tag, cls, ...children) => h(tag, { className: cls }, ...children),
+    Intro() {},
+    Head() {},
+    External() {},
+    HE_ITEMS: () => [],
+    URLSearchParams,
+    URL,
+    location: { pathname: he ? '/he/analysts' : '/analysts', search: '' },
+    useState(init) {
+      const i = slot++;
+      if (!(i in state)) state[i] = typeof init === 'function' ? init() : init;
+      return [state[i], value => (state[i] = typeof value === 'function' ? value(state[i]) : value)];
+    },
+    useEffect() {},
+    useFeed: url => ({ value: url.startsWith('/api/analyst-posts?') ? first : null }),
+    fetch: async url => {
+      offsets.push(new URL(url, 'https://reader.test').searchParams.get('offset'));
+      return next.shift();
+    },
+  });
+  const tree = node => (node && typeof node === 'object' ? [node, ...node.children.flatMap(tree)] : []);
+  const textOf = node => (typeof node === 'string' ? node : (node?.children || []).map(textOf).join(' '));
+  return {
+    offsets,
+    view() {
+      slot = 0;
+      const view = AnalystShared({ onRouteContext() {} });
+      const nodes = tree(view);
+      return {
+        search: nodes.find(node => node.type === 'input'),
+        more: nodes.find(node => node.props.className === 'rw-analyst-more'),
+        alert: textOf(nodes.find(node => node.props.role === 'alert')),
+        articles: nodes.filter(node => node.type === 'article').map(textOf),
+      };
+    },
+  };
+}
+
+const analystPage = (posts, has_more, withheld_count = 0) => ({ posts, has_more, withheld_count });
+const analystPost = (id, title, lang) => ({ id, title, content_language: lang });
+const analystReply = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+for (const he of [false, true]) {
+  test('analyst list keeps its articles and retries failed page in ' + (he ? 'HE' : 'RU'), async () => {
+    const lang = he ? 'he' : 'ru',
+      one = he ? 'דוגמה ראשונה' : 'Первый пример',
+      two = he ? 'דוגמה שנייה' : 'Второй пример';
+    const app = mountAnalystList(he, analystPage([analystPost('p1', one, lang)], true), [
+      analystReply({ error: 'temporary' }, 503),
+      analystReply({ error: 'invalid payload' }),
+      analystReply(analystPage([analystPost('p2', two, lang)], false)),
+    ]);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await app.view().more.props.onClick();
+      const { more, alert, articles } = app.view();
+      assert.ok(more, 'More remains available to retry the exact failed offset');
+      assert.match(alert, he ? /לא ניתן לטעון/ : /Не удалось загрузить/);
+      assert.ok(articles.some(article => article.includes(one)));
+    }
+    await app.view().more.props.onClick();
+    const { more, alert, articles } = app.view();
+    assert.equal(more, undefined);
+    assert.equal(alert, '');
+    assert.ok(articles.some(article => article.includes(one)));
+    assert.ok(articles.some(article => article.includes(two)));
+    assert.deepEqual(app.offsets, ['1', '1', '1']);
+  });
+}
+
+test('HE client search can reach matches after empty and withheld pages', async () => {
+  const app = mountAnalystList(true, analystPage([analystPost('p1', 'דוגמה ראשונה', 'he')], true, 2), [
+    analystReply(analystPage([], true, 3)),
+    analystReply(analystPage([analystPost('p7', 'התאמה אחרת', 'he')], false)),
+  ]);
+  app.view().search.props.onChange({ target: { value: 'התאמה' } });
+  assert.equal(app.view().articles.length, 0);
+  assert.ok(app.view().more, 'nothing on the loaded page is not the end of search');
+  await app.view().more.props.onClick();
+  assert.equal(app.view().articles.length, 0);
+  assert.ok(app.view().more, 'a fully withheld page can still have a next raw offset');
+  await app.view().more.props.onClick();
+  assert.ok(app.view().articles[0].includes('התאמה אחרת'));
+  assert.equal(app.view().more, undefined);
+  assert.deepEqual(app.offsets, ['3', '6']);
+});
