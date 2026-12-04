@@ -4,9 +4,11 @@ import { Intro } from '../../components/PageIntro/Intro.js';
 import { Head } from '../../components/SectionHead/Head.js';
 import { useFeed } from '../../hooks/useFeed.js';
 import { HE_ITEMS } from '../../i18n/meta.js';
+const rwAnalystSearch = value => String(value || '').trim().slice(0, 80);
 export function AnalystShared({ heProfiles, onRouteContext }) {
-  const [search, setSearch] = useState(''),
-    [query, setQuery] = useState(''),
+  const initialSearch = rwAnalystSearch(new URLSearchParams(location.search).get('q'));
+  const [search, setSearch] = useState(initialSearch),
+    [query, setQuery] = useState(initialSearch),
     [author, setAuthor] = useState(() => new URLSearchParams(location.search).get('author') || ''),
     [extra, setExtra] = useState({ key: '', posts: [], more: null, busy: false }),
     [refresh, setRefresh] = useState(0);
@@ -18,19 +20,23 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
   // search, so both reach every publication, not only the first page. Hebrew
   // search stays in the browser (the stored text is Russian).
   useEffect(() => {
-    const id = setTimeout(() => setQuery(search.trim()), 350);
+    const id = setTimeout(() => setQuery(rwAnalystSearch(search)), 350);
     return () => clearTimeout(id);
   }, [search]);
   const listUrl =
     '/api/analyst-posts?lang=' +
     (he ? 'he' : 'ru') +
     (author ? '&author=' + encodeURIComponent(author) : '') +
-    (!he && query ? '&q=' + encodeURIComponent(query) : '');
+    (!he && query ? '&' + new URLSearchParams({ q: query }).toString() : '');
   const posts = useFeed(listUrl + '&refresh=' + refresh, 120000, !slug);
   const pickAuthor = id => {
     const next = author === id ? '' : id;
     setAuthor(next);
     onRouteContext({ author: next });
+  };
+  const pickSearch = value => {
+    setSearch(value);
+    onRouteContext?.({ q: rwAnalystSearch(value) });
   };
   const firstPage = Array.isArray(posts.value?.posts) ? posts.value.posts : HE_ITEMS(posts.value);
   const pages = extra.key === listUrl ? extra : { key: listUrl, posts: [], more: null, busy: false };
@@ -155,11 +161,17 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
       translation_status: x.translation_status,
     }))
     .filter(
-      x =>
-        (!slug || slug === x.id) &&
-        (!he || (x.title + ' ' + x.summary + ' ' + x.author).toLocaleLowerCase().includes(search.toLocaleLowerCase())),
+      x => slug
+        ? slug === x.id
+        : !he || (x.title + ' ' + x.summary + ' ' + x.author).toLocaleLowerCase().includes(search.toLocaleLowerCase()),
     );
   const base = he ? '/he/analysts' : '/analysts';
+  const readerContext = new URLSearchParams();
+  if (author) readerContext.set('author', author);
+  if (rwAnalystSearch(search)) readerContext.set('q', rwAnalystSearch(search));
+  const contextQuery = readerContext.toString();
+  const suffix = contextQuery ? '?' + contextQuery : '';
+  const postHref = id => base + '/' + encodeURIComponent(id) + suffix;
   // 22.11 (owner): authors on top as compact chips; a tap filters the list.
   const initials = name =>
     String(name || '')
@@ -208,7 +220,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
       h(
         'h3',
         { lang: x.content_language || undefined, dir: 'auto' },
-        slug ? x.title : h('a', { href: base + '/' + encodeURIComponent(x.id) }, x.title),
+        slug ? x.title : h('a', { href: postHref(x.id) }, x.title),
       ),
       he && x.content_language !== 'he'
         ? h('small', { className: 'rw-translation-state' }, 'תרגום ממתין — מוצג נוסח המקור')
@@ -229,7 +241,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         'div',
         { className: 'rw-analyst-links' },
         x.url ? h(External, { url: x.url }, L.original + ' ↗') : null,
-        !slug ? h('a', { href: base + '/' + encodeURIComponent(x.id) }, L.open) : null,
+        !slug ? h('a', { href: postHref(x.id) }, L.open) : null,
       ),
     );
   return h(
@@ -242,7 +254,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
       h(Head, { title: slug ? L.detail : L.posts, sub: L.sub, icon: 'users' }),
       slug ? null : authorChips(),
       slug
-        ? h('a', { className: 'rw-more-link', href: base }, L.back)
+        ? h('a', { className: 'rw-more-link', href: base + suffix }, L.back)
         : h(
             'div',
             { className: 'rw-analyst-controls' },
@@ -250,7 +262,8 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
               type: 'search',
               value: search,
               placeholder: L.search,
-              onChange: e => setSearch(e.target.value),
+              onChange: e => pickSearch(e.target.value),
+              maxLength: 80,
               'aria-label': L.search,
             }),
             h('button', { type: 'button', onClick: () => setRefresh(x => x + 1) }, L.refresh),
