@@ -72,6 +72,39 @@ class NavigationTests(unittest.TestCase):
         self.page.goto(HOST + path, wait_until='domcontentloaded')
         expect(self.page.locator('.rw-global-header')).to_be_visible()
 
+    def test_page_intro_titles_fit_ru_and_he_at_narrow_and_desktop_widths(self):
+        for width in (320, 384, 1363):
+            self.page.set_viewport_size({'width': width, 'height': 820})
+            for path in ('/feed', '/events', '/analysts', '/data', '/he/feed',
+                         '/he/events', '/he/analysts', '/he/data'):
+                with self.subTest(width=width, path=path):
+                    self.open(path)
+                    heading = self.page.locator('.page-intro h1')
+                    expect(heading).to_be_visible()
+                    overflow = heading.evaluate(r"""async heading => {
+                        await document.fonts.ready;
+                        const clip = heading.closest('.page-intro').getBoundingClientRect();
+                        const range = document.createRange();
+                        range.selectNodeContents(heading);
+                        const clipped = [...range.getClientRects()].some(rect =>
+                            rect.width && (rect.left < clip.left - 0.5 || rect.right > clip.right + 0.5));
+                        const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+                        let split = false;
+                        while (walker.nextNode()) {
+                            const node = walker.currentNode;
+                            for (const word of node.textContent.matchAll(/\S+/g)) {
+                                range.setStart(node, word.index);
+                                range.setEnd(node, word.index + word[0].length);
+                                if (new Set([...range.getClientRects()].map(rect => rect.top)).size > 1) {
+                                    split = true;
+                                }
+                            }
+                        }
+                        return {clipped, split};
+                    }""")
+                    self.assertFalse(overflow['clipped'], 'Heading text crosses the clipping boundary')
+                    self.assertFalse(overflow['split'], 'Heading wraps inside a word at normal text size')
+
     def switch(self, locale):
         self.page.locator('.rw-site-language [lang=' + locale + ']').click()
         expect(self.page.locator('html')).to_have_attribute('lang', locale)
