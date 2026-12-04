@@ -2,7 +2,9 @@ import { UI_HE, fmtTime, h, t } from '../../app/runtime.js';
 import { Card } from '../Card/Card.js';
 import { External } from '../External/External.js';
 import { UiIcon } from '../UiIcon/UiIcon.js';
-export function Editorial({ notes }) {
+import { FeedState } from '../FeedState/FeedState.js';
+import { Loading } from '../Loading/Loading.js';
+export function Editorial({ notes, feed }) {
   const note = Array.isArray(notes) ? notes[0] : null;
   return h(
     'section',
@@ -33,15 +35,14 @@ export function Editorial({ notes }) {
         { lang: note?.content_language || undefined, dir: 'auto' },
         note ? note.headline || note.title : UI_HE ? 'דבר העורך' : 'Реплика редактора',
       ),
-      h(
-        'p',
-        { lang: note?.content_language || undefined, dir: 'auto' },
-        note
-          ? note.text || note.body || note.excerpt || ''
-          : UI_HE
-            ? 'אין כרגע טור מערכת מאושר בעברית.'
-            : 'Пока нет опубликованной редакционной реплики.',
-      ),
+      feed?.failure ? h(FeedState, { feed }) : null,
+      note
+        ? h('p', { lang: note.content_language || undefined, dir: 'auto' }, note.text || note.body || note.excerpt || '')
+        : feed && !feed.value
+          ? feed.failure
+            ? null
+            : h(Loading, { label: UI_HE ? 'טוענים את דבר העורך…' : 'Загружаем реплику редактора…' })
+          : t('p', null, UI_HE ? 'אין כרגע טור מערכת מאושר בעברית.' : 'Пока нет опубликованной редакционной реплики.'),
       // #14: what the editor checked, only when it exists in the page language.
       note?.verifiedNote && note.verifiedLanguage === (UI_HE ? 'he' : 'ru')
         ? h(

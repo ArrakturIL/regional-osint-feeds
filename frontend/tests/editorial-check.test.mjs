@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../src/components/Editorial/Editorial.js', import.meta.url), 'utf8')
   .replace(/^import\s[^;]*?from\s*['"][^'"]+['"];?\n/gm, '')
   .replace(/^export /gm, '');
-function render(he, note) {
+function render(he, note, feed) {
   const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat() });
   const ctx = {
     UI_HE: he,
@@ -17,10 +17,20 @@ function render(he, note) {
     Card() {},
     External() {},
     UiIcon() {},
+    FeedState: () => null,
+    Loading: () => null,
   };
-  vm.runInNewContext(src + '\nthis.view = Editorial(args);', Object.assign(ctx, { args: { notes: [note] } }));
+  vm.runInNewContext(
+    src + '\nthis.view = Editorial(args);',
+    Object.assign(ctx, { args: { notes: [note], feed } }),
+  );
   const text = n =>
-    typeof n === 'string' ? n : n && typeof n === 'object' ? (n.children || []).map(text).join('') : '';
+    typeof n === 'string'
+      ? n
+      : n && typeof n === 'object'
+        ? (n.type === ctx.FeedState ? '[feed-error]' : n.type === ctx.Loading ? n.props.label : '') +
+          (n.children || []).map(text).join('')
+        : '';
   return text(ctx.view);
 }
 const base = { headline: 'H', text: 'T', time: '2026-11-18T10:00:00Z', content_language: 'ru' };
@@ -45,4 +55,21 @@ test('HE: a Hebrew verified note is shown as «מה נבדק»', () => {
     verifiedLanguage: 'he',
   });
   assert.match(out, /מה נבדק: רויטרס 18\.11/);
+});
+
+test('editorial distinguishes waiting, unavailable, verified empty and stale content in RU/HE', () => {
+  for (const he of [false, true]) {
+    const empty = he ? /אין כרגע טור/ : /Пока нет опубликованной/;
+    const waiting = he ? /טוענים/ : /Загружаем/;
+    assert.match(render(he, null, { value: null }), waiting);
+    assert.doesNotMatch(render(he, null, { value: null }), empty);
+    const failure = { kind: 'server' };
+    const missing = render(he, null, { value: null, failure });
+    assert.match(missing, /\[feed-error\]/);
+    assert.doesNotMatch(missing, empty);
+    assert.match(render(he, null, { value: { notes: [] } }), empty);
+    const stale = render(he, base, { value: { notes: [base] }, failure });
+    assert.match(stale, /\[feed-error\]/);
+    assert.match(stale, /H.*T/);
+  }
 });

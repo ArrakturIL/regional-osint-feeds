@@ -200,7 +200,7 @@ export function App() {
               cases: normalizedCases,
               go,
               errors: { news: news.error, cases: cases.error },
-              feeds: { news, cases },
+              feeds: { news, cases, editorial },
             })
           : null,
         route === '/events'
