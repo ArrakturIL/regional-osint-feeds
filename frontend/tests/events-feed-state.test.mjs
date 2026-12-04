@@ -10,7 +10,7 @@ const src = readFileSync(new URL('../src/pages/Events/Events.js', import.meta.ur
   .replace(/^import\s+[^\n]+\n/gm, '')
   .replace(/^export /gm, '');
 
-function render({ he = false, cases, error, feed }) {
+function render({ he = false, cases, error, feed, search = '' }) {
   const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat() });
   const FeedState = function FeedState() {};
   const ctx = {
@@ -20,7 +20,7 @@ function render({ he = false, cases, error, feed }) {
     useState: init => [init, () => {}],
     useRef: init => ({ current: init }),
     useEffect: () => {},
-    location: { search: '' },
+    location: { search },
     URLSearchParams,
     normalizeCase: x => x,
     ruPlural: (n, f) => f[2],
@@ -94,3 +94,39 @@ test('events page labels the chronology and the dossiers, in both languages', ()
     assert.ok(nodes.some(n => n.type.name === 'Head' && n.props.title === head));
   }
 });
+
+for (const he of [false, true]) {
+  const lang = he ? 'HE' : 'RU';
+  const count = n => (he ? n + ' תיקים' : n + ' досье');
+  const empty = he ? 'אין כרגע תיקים בקטגוריה זו.' : 'В этой категории пока нет записей.';
+  const partial = he
+    ? 'בקטגוריה זו יש תיקים, אבל אף אחד מהם לא הופיע ברשימה שנטענה.'
+    : 'В этой категории есть досье, но ни одного нет в загруженном списке.';
+  const headerCount = view => view.nodes.find(node => node.type.name === 'Head')?.props.right?.children[0];
+
+  test(`${lang}: no case count before initial load or after initial failure`, () => {
+    assert.equal(headerCount(render({ he, cases: null })), undefined);
+    assert.equal(headerCount(render({ he, cases: null, error: 'HTTP 503', feed: failedFeed })), undefined);
+  });
+
+  test(`${lang}: a successful empty response shows a genuine zero and empty message`, () => {
+    const view = render({ he, cases: { stories: [], groupCounts: { all: 0 } } });
+    assert.equal(headerCount(view), count(0));
+    assert.ok(view.text.includes(empty));
+  });
+
+  test(`${lang}: a nonzero regional total with no local matches is not a genuine empty state`, () => {
+    const view = render({
+      he,
+      cases: {
+        stories: [{ id: 's1', group: 'security', regions: ['israel'] }],
+        groupCounts: { all: 40, security: 20 },
+        regionCounts: { iraq: 3 },
+      },
+      search: '?group=security&region=iraq',
+    });
+    assert.equal(headerCount(view), count(3));
+    assert.ok(view.text.includes(partial));
+    assert.ok(!view.text.includes(empty));
+  });
+}
