@@ -125,6 +125,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     [outlets, setOutlets] = useState([]);
   const [notice, setNotice] = useState(null);
   const orderHash = useRef(null);
+  const filterOpener = useRef(null);
   const pageSize = 12,
     label = UI_HE;
   const strings = label
@@ -339,10 +340,42 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
   }, [sheet]);
   useEffect(() => {
     if (!sheet) return;
-    const onKey = e => e.key === 'Escape' && setSheet(false);
+    const dialog = document.getElementById('rw-filter-sheet');
+    const opener = filterOpener.current;
+    const background = document.getElementById('root');
+    if (!dialog || !opener) return;
+
+    // The sheet is outside the app root so the background can be made inert.
+    const wasInert = background?.inert;
+    if (background) background.inert = true;
+    const focusable = () =>
+      Array.from(dialog.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')).filter(
+        el => !el.matches(':disabled') && el.tabIndex >= 0 && el.getClientRects().length,
+      );
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSheet(false);
+      } else if (e.key === 'Tab') {
+        const items = focusable();
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (!first || !last) {
+          e.preventDefault();
+          dialog.focus();
+        } else if (!items.includes(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    (focusable()[0] || dialog).focus();
     document.addEventListener('keydown', onKey);
-    document.getElementById('rw-filter-sheet')?.querySelector('button')?.focus();
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (background) background.inert = wasInert;
+      if (opener.isConnected) opener.focus({ preventScroll: true });
+    };
   }, [sheet]);
   const CATEGORIES = [
     ['strike', strings.strike],
@@ -412,6 +445,8 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
           className: 'rw-archive-open' + (active.length ? ' active' : ''),
           'aria-haspopup': 'dialog',
           'aria-expanded': sheet,
+          'aria-controls': sheet ? 'rw-filter-sheet' : undefined,
+          ref: filterOpener,
           onClick: () => setSheet(true),
         },
         strings.filters + (active.length ? ' · ' + active.length : ''),
@@ -447,6 +482,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
             {
               className: 'rw-sheet',
               id: 'rw-filter-sheet',
+              tabIndex: -1,
               role: 'dialog',
               'aria-modal': 'true',
               'aria-label': strings.filterTitle,
