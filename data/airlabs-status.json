@@ -1,15 +1,24 @@
 {
   "source": "airlabs_schedules",
-  "checked_at": "2026-12-04T23:17:27Z",
-  "day": "2026-12-04",
+  "checked_at": "2026-12-05T00:17:37Z",
+  "day": "2026-12-05",
   "month": "2026-12",
-  "state": "partial",
-  "used_day": 30,
-  "used_month": 114,
-  "fetched": [],
+  "state": "ok",
+  "used_day": 9,
+  "used_month": 123,
+  "fetched": [
+    "AMM",
+    "BEY",
+    "IKA",
+    "DAM",
+    "DOH",
+    "DXB",
+    "EBL",
+    "KWI",
+    "THR"
+  ],
   "failed": [],
   "key_expires": "2026-12-11",
   "limit_month": 1000,
-  "key_type": "free",
-  "detail": "budget"
+  "key_type": "free"
 }
