@@ -12,3 +12,14 @@
 .rw-fineprint{font-size:11px!important;color:#a4bead;line-height:1.75;margin-top:13px}
 .rw-service-line{padding:15px 17px;background:#162920;border:1px solid #31503f;border-radius:12px;display:flex;justify-content:space-between;gap:20px;align-items:center}
 .rw-service-line strong{font-size:13px}.rw-service-line p{font-size:11px;line-height:1.65;color:#b3c7b6;margin:4px 0 0}
+/* 05.12 (owner): a story updated after its event day says so on the card. */
+.rw-story-update {
+  margin: 8px 0 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--accent, currentColor);
+  font-size: 0.95em;
+}
+.rw-story-update strong {
+  color: var(--accent, inherit);
+  font-weight: 600;
+}

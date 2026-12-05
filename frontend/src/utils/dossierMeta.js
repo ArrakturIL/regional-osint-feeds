@@ -30,6 +30,29 @@ export function eventDateLabel(value, he) {
   return +m[3] + '–' + fmt.format(day(+m[4]));
 }
 
+// 05.12 (owner): GPT updates a story by adding a timeline step — the card kept
+// its old title and event date, so the update was invisible. When the story
+// changed after its event day, show when and the newest step.
+const dayOf = v => {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v || '').trim());
+  return m ? m[1] : '';
+};
+export function storyUpdate(story, he) {
+  const changed = dayOf(story?.last_material_change_at);
+  const start = dayOf(story?.event_date || story?.eventDate);
+  if (!changed || !start || changed <= start) return null;
+  const at = Date.parse(changed + 'T12:00:00Z');
+  const when = new Intl.DateTimeFormat(he ? 'he-IL' : 'ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(at),
+  );
+  const steps = (Array.isArray(story.timeline) ? story.timeline : [])
+    .map(x => ({ day: dayOf(x?.date || x?.at || x?.time), text: String(x?.description || x?.text || '').trim() }))
+    .filter(x => x.day && x.day > start && x.text.length >= 18);
+  const latest = steps.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))[0];
+  const text = latest && !(he && /\p{Script=Cyrillic}/u.test(latest.text)) ? latest.text : '';
+  return { label: (he ? 'עודכן ' : 'Обновлено ') + when, text };
+}
+
 const DOSSIER_LANG = {
   ru: { en: 'английском', he: 'иврите', ar: 'арабском', fr: 'французском', fa: 'персидском' },
   he: { en: 'באנגלית', ru: 'ברוסית', ar: 'בערבית', fr: 'בצרפתית', fa: 'בפרסית' },
