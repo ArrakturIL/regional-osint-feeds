@@ -46,6 +46,14 @@ export function ensureJobs(db) {
           db.prepare(
             'CREATE INDEX IF NOT EXISTS translation_jobs_due ON translation_jobs(language,state,next_at_ms)',
           ),
+          // 06.12 (D1 budget): the manual-queue reads and the 72 h expiry scanned
+          // the whole table (~1.9k rows) every 5 min — ~0.9M rows/day.
+          db.prepare(
+            'CREATE INDEX IF NOT EXISTS translation_jobs_state_updated ON translation_jobs(state,updated_ms)',
+          ),
+          db.prepare(
+            'CREATE INDEX IF NOT EXISTS translation_jobs_state_created ON translation_jobs(state,created_ms)',
+          ),
         ])
         .catch(e => {
           ready.delete(db);

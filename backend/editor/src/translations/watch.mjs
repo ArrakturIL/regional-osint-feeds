@@ -306,13 +306,19 @@ async function goodTranslation(env, job) {
 export async function settleManualJobs(env, now = Date.now()) {
   const db = env.NEWS_DB;
   await ensureJobs(db);
-  const expired = await db
-    .prepare(
-      "UPDATE translation_jobs SET state='expired',last_reason=COALESCE(last_reason,'')||' · expired',updated_ms=? " +
-        "WHERE state='manual' AND created_ms<?",
-    )
-    .bind(now, now - MANUAL.maxAgeMs)
-    .run();
+  // 06.12 (owner): jobs live 72 h, so the expiry runs once every 6 h (the
+  // first 5-min tick of hours 0, 6, 12, 18 UTC); settling finished jobs
+  // below stays on every tick.
+  const expiryTick = Math.floor(now / 3600000) % 6 === 0 && now % 3600000 < 5 * 60000;
+  const expired = !expiryTick
+    ? { meta: { changes: 0 } }
+    : await db
+        .prepare(
+          "UPDATE translation_jobs SET state='expired',last_reason=COALESCE(last_reason,'')||' · expired',updated_ms=? " +
+            "WHERE state='manual' AND created_ms<?",
+        )
+        .bind(now, now - MANUAL.maxAgeMs)
+        .run();
   const rows =
     (
       await db

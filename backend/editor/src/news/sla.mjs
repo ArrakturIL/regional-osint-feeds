@@ -17,6 +17,15 @@ export function ensureLatencyTable(db) {
             'tier TEXT NOT NULL,discovered_ms INTEGER NOT NULL,shown_ms INTEGER NOT NULL,PRIMARY KEY(kind,item_id,language))',
         )
         .run()
+        // 06.12 (D1 budget): «WHERE kind=? AND discovered_ms>?» read the whole
+        // table (~1.9k rows) every 5 min — ~0.4M rows/day.
+        .then(() =>
+          db
+            .prepare(
+              'CREATE INDEX IF NOT EXISTS translation_latency_kind_discovered ON translation_latency(kind,discovered_ms)',
+            )
+            .run(),
+        )
         .catch(e => {
           ensured.delete(db);
           throw e;
