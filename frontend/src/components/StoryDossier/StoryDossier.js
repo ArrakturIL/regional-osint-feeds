@@ -8,6 +8,7 @@ import {
   originalLanguageNote,
   relatedCount,
   sourceCount,
+  storyUpdate,
 } from '../../utils/dossierMeta.js';
 const RTL_LANGS = new Set(['he', 'ar', 'fa']);
 export function titleDir(lang) {
@@ -107,6 +108,9 @@ export function StoryDossier({ story, open, onToggle }) {
           ? t('p', 'rw-event-meta', labels.recorded + fmtTime(story.observedAt))
           : null,
       t('p', null, story.summary || story.excerpt || ''),
+      (u => (u && u.text ? h('p', { className: 'rw-story-update', dir: 'auto' }, t('strong', null, u.label + ': '), u.text) : null))(
+        storyUpdate(story, UI_HE),
+      ),
       story.context
         ? t('div', 'rw-dossier-insight', t('strong', null, labels.additional), t('p', null, story.context))
         : null,
