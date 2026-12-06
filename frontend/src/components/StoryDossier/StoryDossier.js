@@ -60,7 +60,9 @@ export function StoryDossier({ story, open, onToggle }) {
     unknowns = rwUnknowns(story),
     confirmed = Array.isArray(story.confirmed) ? story.confirmed : [],
     unconfirmed = Array.isArray(story.unconfirmed) ? story.unconfirmed : [],
-    hasDetail = !!(timeline || unknowns.length || confirmed.length || unconfirmed.length || story.related?.length);
+    // 06.12 (owner): every dossier card looks the same — the toggle is always
+    // there, and a dossier from before 28.11 says it has no timeline.
+    hasDetail = true;
   const list = (cls, head, items) =>
     items.length
       ? h('div', { className: cls }, t('strong', null, head), h('ul', null, ...items.map((x, i) => h('li', { key: i }, x))))
@@ -148,7 +150,12 @@ export function StoryDossier({ story, open, onToggle }) {
       ? h(
           'div',
           { className: 'rw-dossier-detail', id: 'case-details-' + story.id },
-          timeline,
+          timeline ||
+            t(
+              'p',
+              'hint rw-dossier-no-timeline',
+              UI_HE ? 'לתיק הזה לא נוהל ציר זמן.' : 'Хронология по этому досье не велась.',
+            ),
           list('rw-dossier-confirmed', labels.confirmed, confirmed),
           list('rw-dossier-claimed', labels.unconfirmed, unconfirmed),
           list('rw-dossier-unknown', labels.unclear, unknowns),
