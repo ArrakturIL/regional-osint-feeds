@@ -174,11 +174,11 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
   )
     .bind(since, since, WINDOW_ROWS)
     .all();
-  const index = (light.results || []).filter(r => r && r.event_id);
-  const activityTimes = new Map(index.map(r => [r.event_id, r.activity_at_ms ?? r.updated_at_ms]));
-  const ranks = new Map(index.map((r, i) => [r.event_id, i]));
+  const all = (light.results || []).filter(r => r && r.event_id);
+  const activityTimes = new Map(all.map(r => [r.event_id, r.activity_at_ms ?? r.updated_at_ms]));
+  const ranks = new Map(all.map((r, i) => [r.event_id, i]));
   const regionsOf = new Map();
-  for (const r of index) {
+  for (const r of all) {
     let list = r.regions;
     try {
       if (typeof list === 'string') list = JSON.parse(list);
@@ -187,6 +187,13 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
     }
     regionsOf.set(r.event_id, storyRegions({ ...r, regions: list }));
   }
+  // 06.12 (owner): an «other» story about no region of ours (Apple iCloud,
+  // US 911 outages from mid-November) is not a dossier of this site.
+  const groupOf = new Map(all.map(r => [r.event_id, caseGroup(r.cat, r.title || '', r.summary || '')]));
+  const index = all.filter(
+    r =>
+      !(r.cat && groupOf.get(r.event_id) === 'other' && regionsOf.get(r.event_id).every(x => x === 'other')),
+  );
   const region_counts = Object.fromEntries(STORY_REGIONS.map(x => [x, 0]));
   const group_counts = { all: index.length, ...Object.fromEntries(CASE_GROUPS.map(g => [g, 0])) };
   const paging =
@@ -197,7 +204,7 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
   const perGroup = Object.fromEntries(CASE_GROUPS.map(g => [g, 0]));
   let more = 0;
   for (const r of index) {
-    const g = caseGroup(r.cat);
+    const g = groupOf.get(r.event_id);
     group_counts[g] += 1;
     if (g === 'security') for (const x of regionsOf.get(r.event_id)) region_counts[x] += 1;
     if (paging) {
@@ -263,7 +270,7 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
         ...storyProvenance(data),
         ...storyDetails(data, lang),
         category: data.category || n.category || null,
-        group: caseGroup(data.category || n.category),
+        group: groupOf.get(n.event_id) || caseGroup(data.category || n.category),
         regions: regionsOf.get(n.event_id) || ['other'],
         updated_at_ms: n.updated_at_ms,
         activity_at_ms: activityTimes.get(n.event_id),

@@ -162,7 +162,9 @@ test('19.11: the dossier badge says who says it, not what was not checked', asyn
 });
 
 // 28.11 (GPT audit, owner 23.11): event date leads; no «Обновлено»; no empty toggle.
-test('dossier leads with the event date and shows sources inline when there is nothing to expand', () => {
+// 06.12 (owner): every dossier card has the same toggle now; an empty one says
+// it has no timeline.
+test('dossier leads with the event date; the details toggle is always there', () => {
   const story = {
     id: 's2',
     title: 'T',
@@ -175,13 +177,14 @@ test('dossier leads with the event date and shows sources inline when there is n
   const ru = renderDossier(story, false);
   assert.match(ru, /^\s*Событие: /);
   assert.match(ru, /В журнале: /);
-  assert.doesNotMatch(ru, /Обновлено|Подробности и источники/);
+  assert.doesNotMatch(ru, /Обновлено/);
+  assert.match(ru, /Подробности и источники/);
   assert.match(ru, /1 первоисточник/);
   const noDate = renderDossier({ ...story, eventDate: null }, false);
   assert.match(noDate, /В журнале: /);
   assert.doesNotMatch(noDate, /Обновлено|Событие:/);
   const he = renderDossier(story, true);
-  assert.doesNotMatch(he, /עודכן|פרטים ומקורות/);
+  assert.doesNotMatch(he, /עודכן/);
 });
 
 // 28.11 (variant Б): a structured story opens onto its timeline, confirmed,

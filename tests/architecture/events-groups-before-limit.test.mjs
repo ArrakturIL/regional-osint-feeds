@@ -231,3 +231,40 @@ test('stories follow a material change, not a late technical write, and do not d
   );
   assert.equal(more.has_more, true);
 });
+
+// 06.12 (owner): «Море»/«Небо» looked empty — free-form categories put port
+// strikes into «Прочее»; the title/summary now decide when the category is silent.
+test('text moves sea and air stories out of security/other; off-region other is hidden', async () => {
+  const { caseGroup } = await import('../../backend/editor/src/localization/case-group.mjs');
+  assert.equal(
+    caseGroup('regional_escalation', 'Коалиция Саудовской Аравии ударила по порту Ходейда'),
+    'maritime',
+  );
+  assert.equal(
+    caseGroup('regional_escalation', 'Саудовская коалиция сообщила об ударе хуситов по порту Джизан'),
+    'maritime',
+  );
+  assert.equal(
+    caseGroup('regional_security', 'Иран закрыл воздушное пространство на западе страны'),
+    'aviation',
+  );
+  assert.equal(
+    caseGroup('regional_security', 'Израиль сообщил о гибели главы военного крыла ХАМАС при ударе в Газе'),
+    'security',
+  );
+  assert.equal(
+    caseGroup('regional_security', 'Ливан передал дело в Судебный совет', 'суда рассмотрят позже'),
+    'security',
+  );
+  assert.equal(caseGroup('regional_diplomacy', 'Иран и Оман обсудили Hormuz и диалог'), 'maritime');
+  // the summary does not move a story — it mentions Hormuz in passing too often
+  assert.equal(
+    caseGroup('diplomacy', 'Трамп отверг условия Ирана', 'посредники обсуждают Ормузский пролив'),
+    'other',
+  );
+  assert.equal(
+    caseGroup('regional_security', 'Сирия подтвердила гибель командующего ВМС в Саудовской Аравии'),
+    'security',
+  );
+  assert.equal(caseGroup('maritime_security', ''), 'maritime');
+});
