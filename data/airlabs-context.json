@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-07T04:17:26Z",
+ "generated_at": "2026-12-07T06:17:26Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -809,24 +809,17 @@
    ]
   },
   "IKA": {
-   "checked_at": "2026-12-07T00:17:28Z",
-   "flights": 13,
+   "checked_at": "2026-12-07T06:17:26Z",
+   "flights": 14,
    "cancelled": 0,
    "foreign": 3,
    "foreign_cancelled": 0,
-   "delayed": 0,
-   "rows": 13,
+   "delayed": 1,
+   "rows": 14,
    "capped": false,
-   "avg_delay": 0,
+   "avg_delay": 125,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-11-23T05:17:27Z",
-     17,
-     0,
-     0,
-     1
-    ],
     [
      "2026-11-23T11:17:29Z",
      10,
@@ -1218,28 +1211,28 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-07T06:17:26Z",
+     14,
+     0,
+     0,
+     1
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2026-12-07T00:17:28Z",
-   "flights": 35,
+   "checked_at": "2026-12-07T06:17:26Z",
+   "flights": 41,
    "cancelled": 0,
-   "foreign": 18,
+   "foreign": 16,
    "foreign_cancelled": 0,
-   "delayed": 0,
-   "rows": 61,
+   "delayed": 1,
+   "rows": 74,
    "capped": false,
-   "avg_delay": 0,
+   "avg_delay": 277,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-11-23T05:17:27Z",
-     39,
-     1,
-     0,
-     1
-    ],
     [
      "2026-11-23T11:17:29Z",
      32,
@@ -1631,31 +1624,31 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-07T06:17:26Z",
+     41,
+     0,
+     0,
+     1
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-12-07T00:17:28Z",
-   "flights": 53,
-   "cancelled": 4,
-   "foreign": 18,
-   "foreign_cancelled": 2,
-   "delayed": 4,
-   "rows": 100,
-   "capped": true,
-   "avg_delay": 42,
+   "checked_at": "2026-12-07T06:17:26Z",
+   "flights": 49,
+   "cancelled": 2,
+   "foreign": 17,
+   "foreign_cancelled": 1,
+   "delayed": 1,
+   "rows": 90,
+   "capped": false,
+   "avg_delay": 60,
    "cancelled_by": {
-    "RJ": 2,
-    "TK": 2
+    "RJ": 1,
+    "TK": 1
    },
    "history": [
-    [
-     "2026-11-23T05:17:27Z",
-     52,
-     1,
-     0,
-     10
-    ],
     [
      "2026-11-23T11:17:29Z",
      40,
@@ -2047,6 +2040,13 @@
      4,
      2,
      4
+    ],
+    [
+     "2026-12-07T06:17:26Z",
+     49,
+     2,
+     1,
+     1
     ]
    ]
   },
