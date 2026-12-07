@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-07T20:17:27Z",
+ "generated_at": "2026-12-07T22:17:26Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -2047,13 +2047,13 @@
    ]
   },
   "THR": {
-   "checked_at": "2026-12-07T00:17:28Z",
-   "flights": 33,
+   "checked_at": "2026-12-07T22:17:26Z",
+   "flights": 25,
    "cancelled": 0,
    "foreign": 11,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 33,
+   "rows": 25,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
@@ -2159,6 +2159,13 @@
     [
      "2026-12-07T00:17:28Z",
      33,
+     0,
+     0,
+     0
+    ],
+    [
+     "2026-12-07T22:17:26Z",
+     25,
      0,
      0,
      0
@@ -2798,15 +2805,15 @@
    ]
   },
   "KWI": {
-   "checked_at": "2026-12-07T00:17:28Z",
-   "flights": 29,
+   "checked_at": "2026-12-07T22:17:26Z",
+   "flights": 31,
    "cancelled": 1,
-   "foreign": 7,
+   "foreign": 8,
    "foreign_cancelled": 1,
-   "delayed": 1,
-   "rows": 41,
+   "delayed": 2,
+   "rows": 42,
    "capped": false,
-   "avg_delay": 37,
+   "avg_delay": 88,
    "cancelled_by": {
     "MS": 1
    },
@@ -2915,6 +2922,13 @@
      1,
      1,
      1
+    ],
+    [
+     "2026-12-07T22:17:26Z",
+     31,
+     1,
+     1,
+     2
     ]
    ]
   },
