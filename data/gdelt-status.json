@@ -1,9 +1,9 @@
 {
   "source": "gdelt_context",
-  "checked_at": "2026-11-26T14:37:42Z",
+  "checked_at": "2026-12-09T20:37:40Z",
   "state": "partial",
-  "last_batch": "20261126144500",
-  "detail": "GDELT exports not yet downloadable (4 batches); cursor kept",
+  "last_batch": "20261209204500",
+  "detail": "Partial export coverage: 1 unavailable batches; max 96 files per run",
   "provider": "GDELT Project",
   "source_url": "https://www.gdeltproject.org/"
 }
