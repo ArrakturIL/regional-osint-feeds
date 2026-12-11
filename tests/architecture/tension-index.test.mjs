@@ -294,3 +294,21 @@ test('retired MSCIO cannot produce official warning, MARAD maritime signal remai
   const onlyRetired = hourValues(H, { ...data, obs: { mscio: data.obs.mscio } }, none);
   assert.equal(onlyRetired.get('red_sea:official_notice').value, 0);
 });
+
+// 11.12 (owner): GDELT lit «news» at +3 % over the usual maximum; it now needs
+// more than +15 %. 30 days: 50 of 278 GDELT flags were under that.
+test('index: GDELT counts only above its usual maximum by more than 15 %', () => {
+  const norm = Array.from({ length: 100 }, (_, i) => (i % 10 === 0 ? 1100 : 600)); // p95 1100, median 600
+  const hist = new Map([['israel:gdelt_conflict', norm]]);
+  const at = value =>
+    hourIndex(H, new Map([['israel:gdelt_conflict', { value, has_data: 1 }]]), hist, 20).regions.find(
+      r => r.id === 'israel',
+    );
+  assert.equal(at(1143).level, 1, '+4 % is not an anomaly');
+  assert.equal(at(1250).level, 1, '+14 % is not either');
+  assert.equal(at(1300).level, 2, '+20 % is');
+  assert.deepEqual(
+    at(1300).flagged.map(f => f.indicator),
+    ['gdelt_conflict'],
+  );
+});
