@@ -1,18 +1,12 @@
 {
   "source": "airlabs_schedules",
-  "checked_at": "2026-12-11T12:17:27Z",
+  "checked_at": "2026-12-11T13:17:28Z",
   "day": "2026-12-11",
   "month": "2026-12",
   "state": "ok",
   "used_day": 19,
   "used_month": 307,
-  "fetched": [
-    "AMM",
-    "BEY",
-    "IKA",
-    "DXB",
-    "EBL"
-  ],
+  "fetched": [],
   "failed": [],
   "key_expires": "2027-01-11",
   "limit_month": 1000,
