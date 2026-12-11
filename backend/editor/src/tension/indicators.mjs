@@ -101,7 +101,9 @@ export const INDICATORS = Object.freeze([
   { id: 'copernicus_activation', family: 'ground', regions: REGIONS, rule: 1 },
   { id: 'internet_outage', family: 'cyber', regions: REGIONS, rule: 1 },
   { id: 'urgent_news', family: 'news', regions: REGIONS, floor: 3 },
-  { id: 'gdelt_conflict', family: 'news', regions: REGIONS, floor: 10 },
+  // 11.12 (owner): +3 % over the usual maximum lit «news» — 30 days showed 50
+  // of 278 GDELT flags were under +15 %, each one lifting a region a level.
+  { id: 'gdelt_conflict', family: 'news', regions: REGIONS, floor: 10, margin: 0.15 },
   { id: 'official_notice', family: 'official', regions: REGIONS, rule: 1 },
 ]);
 
@@ -348,7 +350,7 @@ export function hourIndex(h, values, history, baselineDays) {
       if (past.length < MIN_BASELINE_HOURS) continue;
       const p95 = percentile(past, 0.95),
         median = percentile(past, 0.5);
-      if (v.value > p95 && v.value >= d.floor && v.value >= median * 1.5)
+      if (v.value > p95 * (1 + (d.margin || 0)) && v.value >= d.floor && v.value >= median * 1.5)
         flagged.push({ indicator: d.id, family: d.family, value: v.value, p95, median });
     }
     const families = [...new Set(flagged.map(f => f.family))];
