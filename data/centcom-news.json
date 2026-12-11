@@ -1,10 +1,17 @@
 {
   "source": "centcom_dvids",
   "source_feed": "https://www.dvidshub.net/rss/unit/72",
-  "fetched_at": "2026-12-08T11:45:36.554367Z",
-  "count": 4,
+  "fetched_at": "2026-12-11T05:00:38.862291Z",
+  "count": 5,
   "coverage": "DVIDS unit news only; not all CENTCOM public releases",
   "items": [
+    {
+      "url": "https://www.dvidshub.net/news/581025/centcom-hosts-2nd-industry-forum-promote-maritime-cooperation-middle-east",
+      "title": "CENTCOM Hosts 2nd Industry Forum to Promote Maritime Cooperation in Middle East",
+      "published_at": "2026-12-09T11:01:24Z",
+      "source": "DVIDS U.S. Central Command Public Affairs",
+      "source_feed": "https://www.dvidshub.net/rss/unit/72"
+    },
     {
       "url": "https://www.dvidshub.net/news/580826/us-disables-commercial-tanker-attempting-violate-blockade-against-iran",
       "title": "U.S. Disables Commercial Tanker Attempting to Violate Blockade Against Iran",
