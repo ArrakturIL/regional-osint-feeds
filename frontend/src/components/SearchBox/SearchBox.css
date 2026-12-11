@@ -1,0 +1,51 @@
+/* 11.12 (owner): one search row for the feed and the dossiers. */
+.rw-search {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin: 0 0 12px;
+}
+.rw-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(127, 127, 127, 0.45);
+  border-radius: 0;
+}
+.rw-search input:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 1px;
+}
+.rw-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.rw-search button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid rgba(127, 127, 127, 0.45);
+  cursor: pointer;
+}
+.rw-search .rw-search-go {
+  border-color: var(--accent, currentColor);
+  color: var(--accent, inherit);
+}
+.rw-search button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.rw-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

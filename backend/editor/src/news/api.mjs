@@ -11,6 +11,7 @@ import {
 import { localizeNewsRow } from '../localization/localization.mjs';
 import { displayForPage } from '../localization/display-policy.mjs';
 import { newsTier } from './tier.mjs';
+import { newsEventIdsForQuery, searchQuery } from '../localization/search.mjs';
 import { disabledPublishers } from './source-controls.mjs';
 const HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -80,7 +81,11 @@ export async function readNewsEvents(request, env) {
     (fromMs !== null && toMs !== null && fromMs > toMs)
   )
     return respond({ error: 'invalid_filters' }, 400);
+  // 11.12 (owner): text search over the 7-day feed (original, RU, HE).
+  const search = searchQuery(url.searchParams.get('q'));
+  if (search.error) return respond({ error: 'invalid_filters' }, 400);
   const applied_filters = {
+    ...(search.q ? { q: search.q } : {}),
     sources,
     categories,
     verifications,
@@ -116,9 +121,13 @@ export async function readNewsEvents(request, env) {
   const categoryNames = new Set(categories);
   const verificationNames = new Set(verifications);
   const off = await offRead;
+  const found = search.q
+    ? await newsEventIdsForQuery(env.NEWS_DB, search.q, Date.now() - 7 * 86400000)
+    : null;
   const matching = rows.filter(row => {
     // A rolled-back publisher's text must not stay public as an event representative.
     if (off.size && off.has(publisher(row.source))) return false;
+    if (found && !found.has(row.event_id)) return false;
     if (fromMs !== null && Number(row.last_seen_ms) < fromMs) return false;
     if (toMs !== null && Number(row.last_seen_ms) > toMs) return false;
     if (minPriority !== null && Number(row.event_priority) < minPriority) return false;
