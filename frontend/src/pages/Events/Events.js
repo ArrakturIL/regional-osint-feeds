@@ -5,6 +5,7 @@ import { Loading } from '../../components/Loading/Loading.js';
 import { Intro } from '../../components/PageIntro/Intro.js';
 import { Head } from '../../components/SectionHead/Head.js';
 import { StoryDossier } from '../../components/StoryDossier/StoryDossier.js';
+import { SearchBox } from '../../components/SearchBox/SearchBox.js';
 const STORY_REGION_KEYS = ['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq', 'other'];
 const STORY_GROUPS = ['security', 'aviation', 'maritime', 'other'];
 export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
@@ -13,6 +14,26 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
   const [group, setGroup] = useState(STORY_GROUPS.includes(requestedGroup) ? requestedGroup : 'all'),
     [expanded, setExpanded] = useState(null),
     deepLinkVisited = useRef(null);
+  // 11.12 (owner): search across all dossiers of 45 days (RU, HE, originals).
+  const [q, setQ] = useState((query.get('q') || '').slice(0, 80)),
+    [found, setFound] = useState(null);
+  useEffect(() => {
+    if (!q) return setFound(null);
+    let alive = true;
+    setFound({ state: 'loading', items: [] });
+    fetch('/api/stories?lang=' + (UI_HE ? 'he' : 'ru') + '&limit=40&q=' + encodeURIComponent(q))
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(body => alive && setFound({ state: 'ok', items: (body?.stories || []).map(normalizeCase) }))
+      .catch(() => alive && setFound({ state: 'error', items: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [q]);
+  const search = value => {
+    setQ(value);
+    setExpanded(null);
+    onRouteContext?.({ q: value, story: '' });
+  };
   const path = '/' + (UI_HE ? 'he/' : '') + 'events';
   const strings = UI_HE
     ? {
@@ -37,6 +58,12 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         moreLoading: 'טוענים…',
         moreError: 'הטעינה נכשלה. אפשר לנסות שוב.',
         load: 'טוענים תיקי אירוע…',
+        search: 'חיפוש בתיקים',
+        searchHint: 'מילה או שם — בעברית, ברוסית או במקור',
+        found: n => (n === 1 ? 'נמצא תיק אחד' : 'נמצאו ' + n + ' תיקים'),
+        notFound: 'לא נמצאו תיקים. החיפוש עובר על 45 הימים האחרונים.',
+        searchError: 'החיפוש אינו זמין כרגע. נסו שוב מאוחר יותר.',
+        searching: 'מחפשים…',
         disclaimer: 'אנו מסכמים מקורות ומציינים מי דיווח מה.',
         regionLabel: 'אזור',
         allRegions: 'כל האזורים',
@@ -72,6 +99,12 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         moreLoading: 'Загружаем…',
         moreError: 'Не удалось загрузить. Попробуй ещё раз.',
         load: 'Загружаем досье…',
+        search: 'Поиск по досье',
+        searchHint: 'Слово или имя — по-русски, на иврите или в оригинале',
+        found: n => 'Найдено досье: ' + n,
+        notFound: 'Ничего не найдено. Поиск идёт по досье за последние 45 дней.',
+        searchError: 'Поиск сейчас недоступен. Попробуйте позже.',
+        searching: 'Ищем…',
         disclaimer: 'Мы пересказываем источники и указываем, кто что сообщил.',
         regionLabel: 'Регион',
         allRegions: 'Все регионы',
@@ -218,7 +251,38 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         icon: 'files',
         right: cases ? t('span', 'hint', strings.count(shownTotal)) : null,
       }),
-      h(
+      h(SearchBox, {
+        id: 'rw-events-search',
+        value: q,
+        label: strings.search,
+        placeholder: strings.searchHint,
+        onSearch: search,
+      }),
+      q
+        ? h(
+            'div',
+            { className: 'rw-search-results', 'aria-live': 'polite' },
+            !found || found.state === 'loading'
+              ? h(Loading, { label: strings.searching })
+              : found.state === 'error'
+                ? t('p', 'hint', strings.searchError)
+                : found.items.length
+                  ? [
+                      t('p', 'hint', strings.found(found.items.length)),
+                      h(
+                        'div',
+                        { className: 'rw-dossier-list', key: 'found' },
+                        ...found.items.map(story =>
+                          h(StoryDossier, { key: story.id, story, open: expanded === story.id, onToggle: setExpanded }),
+                        ),
+                      ),
+                    ]
+                  : t('p', 'hint', strings.notFound),
+          )
+        : null,
+      q
+        ? null
+        : h(
         'div',
         { className: 'filters' },
         ...cats.map(([key, label]) => {
@@ -238,7 +302,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
           );
         }),
       ),
-      group === 'security' && cases
+      !q && group === 'security' && cases
         ? h(
             'div',
             { className: 'filters rw-region-filters', role: 'group', 'aria-label': strings.regionLabel },
@@ -274,7 +338,9 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
               : null,
           )
         : null,
-      cases
+      q
+        ? null
+        : cases
         ? h(
             'div',
             { className: 'rw-dossier-list' },
@@ -285,11 +351,11 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         : error
           ? h(FeedState, { feed })
           : h(Loading, { label: strings.load }),
-      cases && !filtered.length ? t('p', 'hint', shownTotal > 0 ? strings.partial : strings.empty) : null,
-      cases && visibleList.length && shownTotal > visibleList.length
+      !q && cases && !filtered.length ? t('p', 'hint', shownTotal > 0 ? strings.partial : strings.empty) : null,
+      !q && cases && visibleList.length && shownTotal > visibleList.length
         ? t('p', 'hint', strings.shown(visibleList.length, shownTotal))
         : null,
-      canMore
+      !q && canMore
         ? h(
             'button',
             {

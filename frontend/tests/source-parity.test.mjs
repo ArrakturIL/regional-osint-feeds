@@ -16,7 +16,7 @@ const code = s =>
     .replace(/'/g, '"')
     .replace(/,([)\]}])/g, '$1');
 test('all ordered source modules exist', () => {
-  assert.equal(manifest.order.length, 62); // 28.11: -HomeHero, +HomeTop, +HomeTop/regionMapData
+  assert.equal(manifest.order.length, 63); // 11.12: +SearchBox. 28.11: -HomeHero, +HomeTop, +HomeTop/regionMapData
   for (const p of manifest.order) assert.ok(existsSync(resolve(here, 'src', p)), p + ' is missing');
 });
 test('bundle contains the intentional news/grid fixes', () => {

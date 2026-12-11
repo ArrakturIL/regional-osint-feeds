@@ -30,6 +30,7 @@ function render({ he = false, cases, error, feed, search = '' }) {
     Intro() {},
     Head() {},
     StoryDossier() {},
+    SearchBox() {},
   };
   vm.runInNewContext(
     src + '\nthis.view = CasesPageV2(args);',

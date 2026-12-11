@@ -2,6 +2,7 @@ import { HEADERS, respond } from './read-core.mjs';
 import { readLocalizedNews } from './news-reader.mjs';
 import { readLocalizedEditorialNotes } from './editorial-reader.mjs';
 import { readLocalizedStories } from './stories-reader.mjs';
+import { searchQuery } from './search.mjs';
 import { readLocalizedAnalysts } from './analyst-api.mjs';
 import { translateScheduled } from './scheduled.mjs';
 export { fingerprint } from './shared.mjs';
@@ -41,7 +42,10 @@ export async function fetchLocalized(request, env, analystService) {
     return readLocalizedEditorialNotes(env, lang, lim);
   }
   if (path === '/api/stories') {
+    const search = searchQuery(url.searchParams.get('q'));
+    if (search.error) return respond({ error: search.error, message: 'q must be 2 to 80 characters' }, 400);
     return readLocalizedStories(env, lang, lim, {
+      q: search.q,
       group: url.searchParams.get('group') || 'all',
       region: url.searchParams.get('region') || '',
       before: Number(url.searchParams.get('before')),

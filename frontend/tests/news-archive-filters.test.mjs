@@ -177,6 +177,7 @@ test('C-06 archive: one row of controls; the sheet holds chips, a toggle and an 
         rwNormalizeNewsArticle: x => x,
         Loading() {},
         NewsMasonry() {},
+        SearchBox() {},
         Head() {},
       };
       const root = vm.runInNewContext(src + '\nNewsArchive()', runtime, { filename: 'NewsArchive.js' });
@@ -291,6 +292,7 @@ test('archive filter sheet isolates keyboard focus and restores it on each dismi
         rwNormalizeNewsArticle: x => x,
         Loading() {},
         NewsMasonry() {},
+        SearchBox() {},
         Head() {},
       };
       const rendered = vm.runInNewContext(src + '\nNewsArchive()', runtime, { filename: 'NewsArchive.js' });
@@ -338,4 +340,13 @@ test('archive filter sheet isolates keyboard focus and restores it on each dismi
       assert.equal(keydown, null);
       assert.equal(activeElement, opener, 'restore the filter trigger');
     }
+});
+
+// 11.12 (owner): the feed request carries the search query; the URL keeps it.
+test('search query goes to the API and survives the locale handoff', () => {
+  const { rwArchiveRequest, rwArchiveFiltersFromSearch } = helpers();
+  const url = rwArchiveRequest({ language: 'ru', q: ' Ормуз ' });
+  assert.equal(new URL(url, 'https://x').searchParams.get('q'), 'Ормуз');
+  assert.equal(new URL(rwArchiveRequest({}), 'https://x').searchParams.get('q'), null);
+  assert.equal(rwArchiveFiltersFromSearch('?q=%D0%9B%D0%B8%D0%B2%D0%B0%D0%BD', 1794873600000).q, 'Ливан');
 });

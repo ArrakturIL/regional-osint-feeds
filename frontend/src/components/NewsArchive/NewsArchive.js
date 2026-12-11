@@ -4,8 +4,10 @@ import { D, UI_HE, h, t, useEffect, useRef, useState } from '../../app/runtime.j
 import { Loading } from '../Loading/Loading.js';
 import { NewsMasonry } from '../NewsMasonry/NewsMasonry.js';
 import { Head } from '../SectionHead/Head.js';
+import { SearchBox } from '../SearchBox/SearchBox.js';
 
 const archiveDefaults = () => ({
+  q: '',
   sort: 'latest',
   source: '',
   category: '',
@@ -51,12 +53,14 @@ export function rwArchiveRequest({
   fromMs = null,
   toMs = null,
   expectedHash = null,
+  q: query = '',
 } = {}) {
   const q = new URLSearchParams();
   q.set('lang', language);
   q.set('limit', String(pageSize));
   q.set('offset', String((page - 1) * pageSize));
   q.set('sort', sort);
+  if (String(query).trim()) q.set('q', String(query).trim().slice(0, 80));
   if (String(source).trim()) q.set('source', String(source).trim());
   if (category) q.set('category', category);
   if (verification) q.set('verification', verification);
@@ -94,6 +98,7 @@ const RW_ARCHIVE_QUERY = {
   period: ['24h', '72h', '7d'],
   verification: ['multi_outlet_reporting'],
   source: null,
+  q: null,
 };
 export function rwArchiveFiltersFromSearch(search, now = Date.now()) {
   const q = new URLSearchParams(search);
@@ -131,6 +136,8 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
   const strings = label
     ? {
         heading: 'כל העדכונים',
+        search: 'חיפוש בחדשות',
+        searchHint: 'מילה או שם — בעברית, ברוסית או במקור',
         sub: 'פרסומים משבעת הימים האחרונים.',
         latest: 'החדשות ביותר',
         priority: 'החשובות',
@@ -184,6 +191,8 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
       }
     : {
         heading: 'Все публикации',
+        search: 'Поиск по новостям',
+        searchHint: 'Слово или имя — по-русски, на иврите или в оригинале',
         sub: 'Публикации за последние семь дней.',
         latest: 'Последние',
         priority: 'Важные',
@@ -399,6 +408,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     applied.period !== 'all' && ['period', (PERIODS.find(c => c[0] === applied.period) || [])[1] || applied.period, 'all'],
     applied.verification && ['verification', strings.multiple, ''],
     applied.source && ['source', applied.source, ''],
+    applied.q && ['q', '«' + applied.q + '»', ''],
   ].filter(Boolean);
   const chip = (key, value, text, on) =>
     h(
@@ -415,6 +425,13 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
   const controls = h(
     'div',
     { className: 'rw-archive-controls rw-archive-bar' },
+    h(SearchBox, {
+      id: 'rw-feed-search',
+      value: applied.q || '',
+      label: strings.search,
+      placeholder: strings.searchHint,
+      onSearch: value => setFilter('q', value),
+    }),
     h(
       'div',
       { className: 'rw-archive-row' },

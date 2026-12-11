@@ -1,3 +1,4 @@
+import { storyIdsForQuery } from './search.mjs';
 import { CASE_GROUPS, caseGroup } from './case-group.mjs';
 import { DAY, sourceText } from './shared.mjs';
 import { respond, localized, fieldLocale } from './read-core.mjs';
@@ -174,7 +175,9 @@ export async function readLocalizedStories(env, lang, lim, page = {}) {
   )
     .bind(since, since, WINDOW_ROWS)
     .all();
-  const all = (light.results || []).filter(r => r && r.event_id);
+  // 11.12 (owner): search — only dossiers whose payload holds the query.
+  const found = page.q ? await storyIdsForQuery(env.CORE_DB, page.q, since) : null;
+  const all = (light.results || []).filter(r => r && r.event_id && (!found || found.has(r.event_id)));
   const activityTimes = new Map(all.map(r => [r.event_id, r.activity_at_ms ?? r.updated_at_ms]));
   const ranks = new Map(all.map((r, i) => [r.event_id, i]));
   const regionsOf = new Map();

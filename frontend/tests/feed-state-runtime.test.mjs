@@ -184,6 +184,7 @@ test('official publications distinguishes loading and failed requests from a ver
       Intro() {},
       FeedState,
       Loading: ({ label }) => label,
+      SearchBox: () => null,
       NewsArchive() {},
       OfficialGroup() {},
       checkedLine: () => '',
