@@ -1,6 +1,6 @@
 {
-  "checked_at": "2026-12-04T07:37:28Z",
-  "state": "ok",
+  "checked_at": "2026-12-12T06:22:26Z",
+  "state": "partial",
   "sources": [
     {
       "source_id": "auslender-telegram",
@@ -10,32 +10,32 @@
     },
     {
       "source_id": "auslender-youtube",
-      "state": "ok",
-      "count": 6,
-      "detail": null
+      "state": "error",
+      "count": 0,
+      "detail": "HTTPError: HTTP Error 503: Service Unavailable"
     },
     {
       "source_id": "yigal-telegram",
       "state": "ok",
-      "count": 18,
+      "count": 11,
       "detail": null
     },
     {
       "source_id": "dina-telegram",
       "state": "ok",
-      "count": 15,
+      "count": 18,
       "detail": null
     },
     {
       "source_id": "abuali-telegram",
       "state": "ok",
-      "count": 13,
+      "count": 18,
       "detail": null
     },
     {
       "source_id": "stein-telegram",
       "state": "ok",
-      "count": 19,
+      "count": 20,
       "detail": null
     },
     {
