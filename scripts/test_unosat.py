@@ -80,4 +80,28 @@ class Tests(unittest.TestCase):
   self.assertEqual(health["state"],"ok")
   self.assertEqual(snapshot["products"],[])
 
+ def test_unreachable_host_keeps_previous_mirror_and_exits_zero(self):
+  import tempfile,urllib.error
+  with tempfile.TemporaryDirectory() as d:
+   old_out,old_status=m.OUT,m.STATUS
+   m.OUT,m.STATUS=Path(d)/"a.json",Path(d)/"s.json"
+   m.OUT.write_text("previous",encoding="utf-8");m.STATUS.write_text("previous",encoding="utf-8")
+   def down(url):raise urllib.error.URLError("unreachable")
+   try:
+    self.assertEqual(m.main(getter=down),0)
+    self.assertEqual(m.OUT.read_text(encoding="utf-8"),"previous")
+    self.assertEqual(m.STATUS.read_text(encoding="utf-8"),"previous")
+   finally:
+    m.OUT,m.STATUS=old_out,old_status
+
+ def test_schema_error_still_fails_run(self):
+  import tempfile
+  with tempfile.TemporaryDirectory() as d:
+   old_out,old_status=m.OUT,m.STATUS
+   m.OUT,m.STATUS=Path(d)/"a.json",Path(d)/"s.json"
+   try:
+    self.assertEqual(m.main(getter=lambda url:["bad root"]),1)
+   finally:
+    m.OUT,m.STATUS=old_out,old_status
+
 if __name__=="__main__":unittest.main()
