@@ -99,9 +99,19 @@ def collect(now=None,getter=get):
             "products":len(results),"errors":errors[:12]}
  return snapshot,heartbeat
 
-def main():
+UPSTREAM_DOWN=(TimeoutError,urllib.error.URLError,OSError)
+
+def main(getter=get):
  try:
-  snapshot,heartbeat=collect()
+  snapshot,heartbeat=collect(getter=getter)
+ except UPSTREAM_DOWN as e:
+  # UNOSAT host unreachable: not our failure. Keep the last good mirror and
+  # status files untouched (nothing to commit); the site already marks the
+  # source as delayed from the file age. Schema/validation errors still fail.
+  heartbeat={"source":"unosat_analysis","checked_at":checked_time(),"state":"upstream_unavailable","products":0,"errors":[{"type":type(e).__name__}]}
+  print(json.dumps(heartbeat,ensure_ascii=False))
+  print(f"::warning::UNOSAT upstream unavailable ({type(e).__name__}); previous mirror kept")
+  return 0
  except Exception as e:
   now=checked_time()
   snapshot={"schema_version":1,"source":"unosat_analysis","checked_at":now,"state":"error","products":[],"quality":{"error":"root_catalog_unavailable"}}
