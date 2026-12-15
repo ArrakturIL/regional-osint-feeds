@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-13T20:22:27Z",
+  "checked_at": "2026-12-15T04:37:27Z",
   "state": "ok",
   "sources": [
     {
@@ -11,25 +11,25 @@
     {
       "source_id": "auslender-youtube",
       "state": "ok",
-      "count": 9,
+      "count": 8,
       "detail": null
     },
     {
       "source_id": "yigal-telegram",
       "state": "ok",
-      "count": 20,
+      "count": 18,
       "detail": null
     },
     {
       "source_id": "dina-telegram",
       "state": "ok",
-      "count": 18,
+      "count": 20,
       "detail": null
     },
     {
       "source_id": "abuali-telegram",
       "state": "ok",
-      "count": 17,
+      "count": 18,
       "detail": null
     },
     {
