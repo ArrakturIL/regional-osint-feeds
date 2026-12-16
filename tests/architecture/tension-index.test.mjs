@@ -85,7 +85,7 @@ test('official: EASA validity-index rows restate standing CZIBs and are never a 
   assert.equal(v.get('israel:official_notice').value, 0);
 });
 
-test('official: an EASA bulletin first seen after a gap counts only if EASA revised it in the last 72 h', () => {
+test('official: an EASA bulletin first seen after a gap counts only if EASA revised it in the last 24 h', () => {
   const first = H - 30 * DAY;
   const url = rev => 'https://www.easa.europa.eu/domains/air-operations/czibs/' + rev;
   const iso = ms => new Date(ms).toISOString();
@@ -176,7 +176,7 @@ test('index: a norm indicator flags only above its p95, its floor and 1.5× medi
   assert.equal(young.calibrating, true);
 });
 
-test('index: the level counts families, not indicators; official at three families gives 5', () => {
+test('index: the level counts families, not indicators; one step per family, official included (16.12)', () => {
   const calm = Array.from({ length: 100 }, () => 0);
   const hist = new Map(
     ['mil_aircraft', 'mil_tanker_airlift', 'urgent_news', 'firms_hotspots', 'gdelt_conflict'].map(i => [
@@ -215,7 +215,8 @@ test('index: the level counts families, not indicators; official at three famili
       ['urgent_news', 9],
       ['official_notice', 1],
     ]),
-    5,
+    4,
+    'official is one family like the others',
   );
   assert.equal(
     level([
@@ -311,4 +312,49 @@ test('index: GDELT counts only above its usual maximum by more than 15 %', () =>
     at(1300).flagged.map(f => f.indicator),
     ['gdelt_conflict'],
   );
+});
+
+test('official: a notice lights its region for 24 h, not 72 h (16.12)', () => {
+  const first = H - 30 * DAY;
+  const at = ms => ({
+    obs: {
+      fcdo: [
+        row(first, { country: 'oman' }),
+        row(ms, { country: 'lebanon', title: 'Lebanon travel advice' }),
+      ],
+    },
+    news: [],
+    firstSeen: { fcdo: first },
+  });
+  assert.equal(hourValues(H, at(H - 20 * HOUR), none).get('lebanon_syria:official_notice').value, 1);
+  assert.equal(hourValues(H, at(H - 30 * HOUR), none).get('lebanon_syria:official_notice').value, 0);
+});
+
+test('air: an aircraft inside overlapping boxes counts in one region only, Israel first (16.12)', () => {
+  const data = {
+    obs: {
+      mil_lol: [
+        mil(H - HOUR, {
+          israel_jordan: { aircraft_ids: ['il1', 'il2'] },
+          eastern_mediterranean: { aircraft_ids: ['il1', 'il2', 'med'] },
+          syria_iraq: { aircraft_ids: ['il2', 'iq'] },
+        }),
+      ],
+    },
+    news: [],
+  };
+  const v = hourValues(H, data, none);
+  assert.equal(v.get('israel:mil_aircraft').value, 2);
+  assert.equal(v.get('iraq:mil_aircraft').value, 1, 'il2 is already Israel');
+  assert.equal(v.get('lebanon_syria:mil_aircraft').value, 1, 'only med is left');
+});
+
+test('index: 3 military aircraft over a norm of 2 is not an anomaly any more (16.12)', () => {
+  const hist = new Map([['gulf:adsb_military', Array.from({ length: 100 }, (_, i) => (i % 10 ? 1 : 2))]]);
+  const at = value =>
+    hourIndex(H, new Map([['gulf:adsb_military', { value, has_data: 1 }]]), hist, 20).regions.find(
+      r => r.id === 'gulf',
+    ).level;
+  assert.equal(at(3), 1);
+  assert.equal(at(5), 2);
 });

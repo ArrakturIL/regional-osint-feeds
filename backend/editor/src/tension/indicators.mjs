@@ -17,15 +17,24 @@ export const DAY = 24 * HOUR;
 export const REGIONS = Object.freeze(['israel', 'lebanon_syria', 'iran', 'gulf', 'red_sea', 'iraq']);
 export const FAMILIES = Object.freeze(['air', 'sea', 'ground', 'cyber', 'news', 'official']);
 
-// mil_lol area names → regions (syria_iraq counts for both).
+// mil_lol area names → regions. The boxes overlap (an aircraft over Israel is
+// also inside eastern_mediterranean and syria_iraq), so each aircraft id is
+// counted once, by the first region in MIL_CLAIM_ORDER that sees it (16.12:
+// Israel and Lebanon/Syria showed the same aircraft hour after hour).
 const MIL_AREAS = {
   iran: ['western_iran', 'central_eastern_iran'],
-  israel: ['israel_jordan', 'eastern_mediterranean'],
+  israel: ['israel_jordan'],
   lebanon_syria: ['eastern_mediterranean', 'syria_iraq'],
   gulf: ['persian_gulf', 'gulf_of_oman'],
   red_sea: ['red_sea'],
   iraq: ['syria_iraq'],
 };
+// Israel first (owner 22.11); Syria-only boxes are shared with Iraq, so
+// Lebanon/Syria keeps what is left after Israel and Iraq.
+const MIL_CLAIM_ORDER = ['israel', 'iraq', 'gulf', 'lebanon_syria', 'red_sea', 'iran'];
+// Official notices light the region for one day (16.12, owner: with 72 h a
+// routine FCDO update kept Lebanon/Syria «one deviation» half of the time).
+const OFFICIAL_WINDOW = DAY;
 // adsb / adsb_alt point samples → regions.
 const ADSB_AREAS = {
   iran: ['tehran', 'western_iran', 'northern_iran', 'eastern_iran'],
@@ -93,9 +102,11 @@ const within = (rows, from, to) => rows.filter(r => r.observed_at >= from && r.o
 // Indicator definitions. `rule` indicators are events (flag when value ≥ rule);
 // the rest are compared with their own 14-day norm (p95), with an absolute floor.
 export const INDICATORS = Object.freeze([
-  { id: 'mil_aircraft', family: 'air', regions: Object.keys(MIL_AREAS), floor: 3 },
-  { id: 'mil_tanker_airlift', family: 'air', regions: Object.keys(MIL_AREAS), floor: 2 },
-  { id: 'adsb_military', family: 'air', regions: Object.keys(ADSB_AREAS), floor: 2 },
+  // 16.12 (owner): floors raised — 3 aircraft against a norm of 2 was lifting
+  // the Gulf to the top level.
+  { id: 'mil_aircraft', family: 'air', regions: Object.keys(MIL_AREAS), floor: 5 },
+  { id: 'mil_tanker_airlift', family: 'air', regions: Object.keys(MIL_AREAS), floor: 4 },
+  { id: 'adsb_military', family: 'air', regions: Object.keys(ADSB_AREAS), floor: 4 },
   { id: 'sar_dark_vessels', family: 'sea', regions: ['gulf'], rule: 1.3 },
   { id: 'firms_hotspots', family: 'ground', regions: ['iran', 'gulf', 'iraq'], floor: 15 },
   { id: 'copernicus_activation', family: 'ground', regions: REGIONS, rule: 1 },
@@ -138,19 +149,22 @@ export function hourValues(h, data, tierOf) {
 
   // Air: military-tagged aircraft (mil_lol), last 6 h.
   const mil = within(obs('mil_lol'), h - 6 * HOUR, h).map(r => json(r.payload));
-  for (const [region, areas] of Object.entries(MIL_AREAS)) {
+  const claimed = new Set();
+  for (const region of MIL_CLAIM_ORDER) {
+    const areas = MIL_AREAS[region];
     const ids = new Set();
     let heavy = 0;
     for (const p of mil)
       for (const a of areas) {
         const area = p.areas?.[a];
         if (!area) continue;
-        for (const id of area.aircraft_ids || []) ids.add(id);
+        for (const id of area.aircraft_ids || []) if (!claimed.has(id)) ids.add(id);
         heavy = Math.max(
           heavy,
           Object.entries(area.types || {}).reduce((n, [t, c]) => n + (TANKER_AIRLIFT.has(t) ? c : 0), 0),
         );
       }
+    for (const id of ids) claimed.add(id);
     put(region, 'mil_aircraft', ids.size, mil.length > 0);
     put(region, 'mil_tanker_airlift', heavy, mil.length > 0);
   }
@@ -243,7 +257,7 @@ export function hourValues(h, data, tierOf) {
     );
     put(region, 'gdelt_conflict', n, gdelt.length > 0);
   }
-  // Official: a new advisory or a new revision in the last 72 h. The first
+  // Official: a new advisory or a new revision in the last OFFICIAL_WINDOW. The first
   // import of each source (its first hour) is history, not news.
   // EASA: a bulletin seen for the first time is news only if EASA revised it
   // recently. After a collection gap (16–28.11) the RSS returned revisions
@@ -258,7 +272,7 @@ export function hourValues(h, data, tierOf) {
   const notices = Object.entries(data.obs)
     .filter(([s]) => OFFICIAL.has(s))
     .flatMap(([s, rows]) =>
-      within(rows, h - 3 * DAY, h)
+      within(rows, h - OFFICIAL_WINDOW, h)
         .filter(r => r.observed_at > (data.firstSeen?.[s] || 0) + HOUR)
         // EASA validity-index rows (step 6) restate standing CZIBs every week;
         // only RSS items are new bulletins.
@@ -267,12 +281,12 @@ export function hourValues(h, data, tierOf) {
           if (s !== 'easa') return true;
           const p = json(r.payload);
           const revised = easaRevised.get(p.url);
-          if (revised !== undefined) return revised >= h - 3 * DAY;
+          if (revised !== undefined) return revised >= h - OFFICIAL_WINDOW;
           // 01.12 (owner): Information Notes are not in the validity index;
           // the Israel note of 16.11 came back on 29.11 after a gap and lit
           // «официальные» for three days. Their own date decides.
           const own = Date.parse(p.updated_at || p.published || '');
-          return !Number.isFinite(own) || own >= h - 3 * DAY;
+          return !Number.isFinite(own) || own >= h - OFFICIAL_WINDOW;
         })
         .map(r => {
           const p = json(r.payload);
@@ -355,7 +369,9 @@ export function hourIndex(h, values, history, baselineDays) {
     }
     const families = [...new Set(flagged.map(f => f.family))];
     const n = families.length;
-    const level = n === 0 ? 1 : n === 1 ? 2 : n === 2 ? 3 : n >= 4 || families.includes('official') ? 5 : 4;
+    // 16.12 (owner): one step per family; an official notice no longer jumps
+    // three families straight to 5 (level 4 never appeared in 14 days).
+    const level = Math.min(5, n + 1);
     regions.push({ id: region, level, families, flagged, coverage: { seen, total: defs.length } });
   }
   return {
