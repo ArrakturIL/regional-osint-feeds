@@ -2,7 +2,7 @@ import { assemble } from '../scripts/build.mjs';
 import { assembleStyles } from '../scripts/build-styles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
@@ -99,6 +99,21 @@ test('robots.txt allows crawling, hides /ops and names the sitemap', () => {
   const robots = load('robots.txt');
   assert.match(robots, /^User-agent: \*$/m);
   assert.match(robots, /^Disallow: \/ops$/m);
+  // Rendering crawlers must reach every public endpoint the pages fetch (16.12).
+  const src = readdirSync(resolve(root, 'src'), { recursive: true })
+    .filter(f => f.endsWith('.js'))
+    .map(f => readFileSync(resolve(root, 'src', f), 'utf8'))
+    .join('\n');
+  const allowed = [...robots.matchAll(/^Allow: (\/api\/\S+)$/gm)].map(m => m[1]);
+  const used = new Set([...src.matchAll(/['"`](\/api\/[a-z][a-z0-9_/-]*)/g)].map(m => m[1]));
+  assert.ok(used.size >= 8, 'found the API paths used by the frontend');
+  for (const p of used)
+    assert.ok(
+      allowed.some(a => p.startsWith(a)),
+      p + ' is closed to crawlers',
+    );
+  assert.ok(!allowed.some(a => '/api/ops'.startsWith(a)), '/api/ops must stay closed');
+  assert.match(robots, /^Disallow: \/api\/$/m);
   assert.match(robots, /^Sitemap: https:\/\/regional-watch\.pages\.dev\/sitemap\.xml$/m);
   assert.match(load('sitemap.xml'), /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
 });
