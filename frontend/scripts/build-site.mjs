@@ -92,9 +92,27 @@ for (const lang of ['ru', 'he'])
 }
 // 27.11: our own robots.txt — the sitemap and the owner-only /ops. Cloudflare may
 // prepend its content-signals comment block; that does not change these rules.
+// 16.12 (owner): the pages fill themselves from these public GET endpoints, so a
+// crawler that renders JS must be allowed to read them — with all of /api/ closed
+// Google saw only the static shell and left /he unindexed. The longest matching
+// rule wins, so the rest of /api/ (/api/ops and the like) stays closed.
+const PUBLIC_API = Object.freeze([
+  '/api/overview',
+  '/api/news',
+  '/api/stories',
+  '/api/analysts',
+  '/api/analyst-posts',
+  '/api/official-posts',
+  '/api/editorial-notes',
+  '/api/data',
+  '/api/rw/',
+  '/api/rw-localized/',
+]);
 write(
   'robots.txt',
-  'User-agent: *\nAllow: /\nDisallow: /ops\nDisallow: /api/\n\nSitemap: https://regional-watch.pages.dev/sitemap.xml\n',
+  'User-agent: *\nAllow: /\n' +
+    PUBLIC_API.map(p => 'Allow: ' + p + '\n').join('') +
+    'Disallow: /ops\nDisallow: /api/\n\nSitemap: https://regional-watch.pages.dev/sitemap.xml\n',
 );
 console.log(
   'Built standalone static Pages payload: 10 locale routes + /ops + 404 + modular frontend assets.',
