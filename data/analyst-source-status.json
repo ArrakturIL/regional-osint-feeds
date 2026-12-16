@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-15T04:37:27Z",
+  "checked_at": "2026-12-16T12:37:31Z",
   "state": "ok",
   "sources": [
     {
@@ -17,19 +17,19 @@
     {
       "source_id": "yigal-telegram",
       "state": "ok",
-      "count": 18,
+      "count": 19,
       "detail": null
     },
     {
       "source_id": "dina-telegram",
       "state": "ok",
-      "count": 20,
+      "count": 11,
       "detail": null
     },
     {
       "source_id": "abuali-telegram",
       "state": "ok",
-      "count": 18,
+      "count": 14,
       "detail": null
     },
     {
