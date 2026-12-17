@@ -4,17 +4,19 @@
 >
 > ✅ закрыто · ◐ частично / ждёт приёмки · ○ открыто · ⏸ пауза · ❓ ждёт решения владельца. `код есть` ≠ `CI green` ≠ `merged` ≠ `production` ≠ `live QA принят`.
 
-**Обновлено:** 16.12.2026 19:40 (время Израиля, UTC+2).
+**Обновлено:** 17.12.2026 04:30 (время Израиля, UTC+2).
 
 ## Production
 
 - Релиз: merge в `main` по путям приложения → coordinated release Pages + Editor + Monitor ([docs/architecture/release.md](architecture/release.md)). `docs/` и данные сборщиков релиз не запускают.
 - Разделы: Главная · Лента · События · Аналитики · Данные (нижняя панель на телефоне; порядок — владелец 29.11). Служебный пульт `/ops` — ссылка в подвале.
-- Последний релиз приложения: `a24b378` (11.12, поиск [#381](https://github.com/ArrakturIL/regional-osint-feeds/pull/381)), [app-check](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/48818850759) прошёл. После него в `main` только [#382](https://github.com/ArrakturIL/regional-osint-feeds/pull/382) (сборщик UNOSAT, без релиза) и автокоммиты сборщиков.
+- Последний релиз приложения: `06a1930` (16.12 19:10, калибровка индекса [#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385)), [app-check](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/49855212461) прошёл, job «Publish coordinated Pages and Workers» зелёный. Перед ним `3ef40df` (16.12 19:00, robots.txt [#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384), [app-check](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/49853178135)). После них в `main` только документы ([#383](https://github.com/ArrakturIL/regional-osint-feeds/pull/383), [#386](https://github.com/ArrakturIL/regional-osint-feeds/pull/386), [#387](https://github.com/ArrakturIL/regional-osint-feeds/pull/387)) и автокоммиты сборщиков.
 - Живая проверка 16.12: RU и HE отвечают 200; лента, досье, аналитики и реплика редактора обновлялись в последние полчаса; `live production smoke` 16.12 зелёный. Сборщик аналитиков падает примерно в 1 из 60 запусков на шаге Neon → D1 (следующий запуск догоняет).
 
 ### С 04.12 в production
 
+- Индекс: официальные предупреждения 24 ч, уровень по семействам, пороги авиации 5/4/4, борт в одном регионе ([#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385), 16.12).
+- `robots.txt` открывает роботам публичные GET-эндпоинты, `/api/ops` закрыт ([#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384), 16.12).
 - Поиск по ленте и досье на RU, HE и в оригинале ([#381](https://github.com/ArrakturIL/regional-osint-feeds/pull/381)).
 - Индекс: GDELT срабатывает только при превышении обычного максимума больше чем на 15% ([#380](https://github.com/ArrakturIL/regional-osint-feeds/pull/380)).
 - Плановая задача: окно с прошлого прогона, проверка активных досье, военные самолёты ([#371](https://github.com/ArrakturIL/regional-osint-feeds/pull/371)); авиапредупреждения без закрытия неба ([#375](https://github.com/ArrakturIL/regional-osint-feeds/pull/375)); перезапись RU-перевода в ручных заданиях ([#377](https://github.com/ArrakturIL/regional-osint-feeds/pull/377)); бюджет D1 60 запросов за запуск ([#378](https://github.com/ArrakturIL/regional-osint-feeds/pull/378)); обрезанный оригинал ([#379](https://github.com/ArrakturIL/regional-osint-feeds/pull/379)).
@@ -23,9 +25,9 @@
 
 ## 1. Открыто — по порядку
 
-1. ◐ **Калибровка индекса «Необычная активность».** Замер D1 за 14 дней до 16.12: спокойно 33 из 336 ч, половина срабатываний — официальные предупреждения (72 ч), уровень 4 не встречался, Израиль и Ливан/Сирия считали одни и те же борта. Правка по решению владельца 16.12 — [#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385): официальные 24 ч, уровень = семейства + 1, пороги авиации 5/4/4, борт в одном регионе. Ждёт merge. Открытый вопрос: в «Выше нормы за неделю» предупреждение с `value = rule` не показывается (решение 03.12 «строго выше»), хотя входит в уровень.
-2. ◐ **Google Search Console: `/he` не индексируется.** Причина (16.12): `robots.txt` закрывал `/api/`, рендер Google видел только статическую оболочку. [#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384) открывает роботам публичные GET-эндпоинты (`/api/ops` закрыт). После релиза — URL Inspection → `/he` → «Запросить индексирование».
-3. ✅ **Контракт плановой задачи.** Пока у ChatGPT не работает автозапуск, задачу ведёт резервный запуск Claude раз в 4 ч (`duet-*` в `monitor_runs`; реплики редактора пишет он, поле `author` — `ChatGPT`). Он каждый раз читает `AGENTS.md`, [контракт](gpt-automations.md) и [SKILL](gpt/SKILL.md) из `main`; правила `region`, авиации и перезаписи перевода там уже есть. Переносить в ChatGPT нужно только при возврате GPT.
+1. ◐ **Калибровка индекса «Необычная активность».** Замер D1 за 14 дней до 16.12: спокойно 33 из 336 ч, половина срабатываний — официальные предупреждения (72 ч), уровень 4 не встречался, Израиль и Ливан/Сирия считали одни и те же борта. Правка по решению владельца 16.12 — [#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385): официальные 24 ч, уровень = семейства + 1, пороги авиации 5/4/4, борт в одном регионе. В production с 16.12 19:10; дальше — смотреть на `/ops`, как часто горит. Открытый вопрос: в «Выше нормы за неделю» предупреждение с `value = rule` не показывается (решение 03.12 «строго выше»), хотя входит в уровень.
+2. ◐ **Google Search Console: `/he` не индексируется.** Причина (16.12): `robots.txt` закрывал `/api/`, рендер Google видел только статическую оболочку. [#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384) открывает роботам публичные GET-эндпоинты (`/api/ops` закрыт), в production с 16.12 19:00. ❓ Шаг владельца: Search Console → URL Inspection → `/he` → «Запросить индексирование».
+3. ◐ **Плановая задача: GPT и резерв.** Пока у ChatGPT не работает автозапуск, задачу ведёт резервный запуск Claude раз в 4 ч (`duet-*` в `monitor_runs`; реплики редактора пишет он, поле `author` — `ChatGPT`). Он каждый раз читает `AGENTS.md`, [контракт](gpt-automations.md) и [SKILL](gpt/SKILL.md) из `main` и уступает, когда видит регулярные `gpt-scheduled-*`. 17.12 02:41 прогон GPT дошёл до D1, но упал на `No account selected`: коннектор видит два аккаунта Cloudflare. [#387](https://github.com/ArrakturIL/regional-osint-feeds/pull/387) прописал `account_id` в контракте; владельцу выдан новый промпт ежечасной задачи (:40). Закрыть, когда в `monitor_runs` снова пойдут регулярные `gpt-scheduled-*`.
 4. ○ **Reuters и AP.** В реестре как кандидаты без ленты, `license_status: pending_terms_review`. Нужны лента и проверка условий.
 5. ○ **AirLabs в индексе.** Показатель «Воздух: отмены рейсов» — история копится с 07.12, код не начат.
 6. ◐ **Очередь аналитиков.** 16.12 в очереди 9 (цель ниже 10; 22.11 было 14). Дневной лимит AI 60; повышение — решение владельца. Закрыть после ещё одного замера.
@@ -77,6 +79,8 @@
 **23.11**
 
 - Реплика редактора — круглосуточно каждые 3–4 ч, без суточного лимита. Остальные требования проверки, неповторения тем и иврита без изменений (`docs/gpt-automations.md`).
+- Сарказм реплики не направлять на Израиль и ЦАХАЛ: сайт их не очерняет.
+- Al Jazeera — на первую полосу и в высший приоритет только при подтверждении другими источниками.
 
 **28–30.11**
 
@@ -110,4 +114,4 @@
 
 ## 5. Границы для агентов
 
-Без явного разрешения владельца не делать: production merge/deploy, запись в production D1/Neon (preview делит bindings), cron, секреты, платные квоты и AI-лимиты, новые Workers. Разрешение, выданное в чате одному агенту, другим не передаётся.
+Без явного разрешения владельца не делать: production merge/deploy, запись в production D1/Neon (preview делит bindings), cron, секреты, платные квоты и AI-лимиты, новые Workers, смена цепочек моделей в `router.mjs`. Разрешение, выданное в чате одному агенту, другим не передаётся.

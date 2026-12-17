@@ -8,16 +8,17 @@
 
 ## Карта документов
 
-| Файл                                 | О чём                                   |
-| ------------------------------------ | --------------------------------------- |
-| `docs/STATUS.md`                     | состояние, очередь, решения владельца   |
-| `docs/architecture/release.md`       | релиз, проверки, откат, секреты         |
-| `docs/architecture/collectors.md`    | сборщики GitHub Actions → Neon → D1     |
-| `docs/architecture/translations.md`  | конвейер переводов и проверок (блок B)  |
-| `docs/architecture/tension-index.md` | индекс напряжённости: показатели, норма |
-| `docs/gpt-automations.md`            | контракт плановых задач GPT с сайтом    |
-| `docs/design/redesign-2077.md`       | дизайн-токены темы «2077»               |
-| `scripts/qa/README.md`               | браузерные QA-скрипты                   |
+| Файл                                   | О чём                                   |
+| -------------------------------------- | --------------------------------------- |
+| `docs/STATUS.md`                       | состояние, очередь, решения владельца   |
+| `docs/architecture/release.md`         | релиз, проверки, откат, секреты         |
+| `docs/architecture/collectors.md`      | сборщики GitHub Actions → Neon → D1     |
+| `docs/architecture/translations.md`    | конвейер переводов и проверок (блок B)  |
+| `docs/architecture/tension-index.md`   | индекс напряжённости: показатели, норма |
+| `docs/gpt-automations.md`              | контракт плановых задач GPT с сайтом    |
+| `docs/gpt/SKILL.md`, `instructions.md` | навыки и инструкция проекта GPT         |
+| `docs/design/redesign-2077.md`         | дизайн-токены темы «2077»               |
+| `scripts/qa/README.md`                 | браузерные QA-скрипты                   |
 
 Истории в репозитории нет: старые планы, аудиты и чекпойнты удалены 21.11 и доступны через `git log`.
 
@@ -54,11 +55,11 @@
 ## Подводные камни
 
 - Новый тест-файл добавь в явный список `.github/workflows/regional-watch-app-check.yml`, иначе CI его не запустит.
-- Новый или удалённый модуль меняет счётчики:
-  - `tests/architecture/arch07-integration-acceptance.test.mjs` — модули и рёбра импортов, сейчас 107 и 277; Editor — 54;
-  - `editor-cross-component-acceptance`;
-  - Monitor: `backend/monitor/build-order.json` и `source-parity` (44);
-  - frontend: `frontend/build-order.json` и `source-parity` (61).
+- Новый или удалённый модуль меняет счётчики (текущие числа — в `assert` самих тестов, здесь не дублируются):
+  - `tests/architecture/arch07-integration-acceptance.test.mjs` — модули и рёбра импортов;
+  - `tests/architecture/editor-cross-component-acceptance.test.mjs` — модули Editor;
+  - Monitor: `backend/monitor/build-order.json` и `backend/monitor/tests/source-parity.test.mjs`;
+  - frontend: `frontend/build-order.json` и `frontend/tests/source-parity.test.mjs`.
 - Сборщик без JSON в git (как ADS-B): вне `GITHUB_JSON_SOURCES`, но в `MIRROR_SOURCES` Monitor и в CHECK `source_key` обеих схем (см. `docs/architecture/collectors.md`).
 - D1 CORE: без `ALTER TABLE … RENAME`, таблицу пересоздавать копированием.
 - Preview Pages делит D1 и Workers с production. Запросы, меняющие состояние, на preview не делать.
@@ -69,6 +70,6 @@ Production merge/deploy · запись в production D1/Neon · cron, секр�
 
 ## GPT (ChatGPT)
 
-- Плановые задачи GPT работают по [docs/gpt-automations.md](docs/gpt-automations.md): что читать, куда писать, правила проверки и перевода.
+- Плановая задача GPT (одна, ежечасная) работает по [docs/gpt-automations.md](docs/gpt-automations.md): что читать, куда писать, правила проверки и перевода. Пока у ChatGPT не работает автозапуск, ту же задачу по тому же контракту ведёт резервный запуск Claude (`duet-*`, см. `docs/STATUS.md`).
 - Дополнительные правила GPT хранятся в ChatGPT Library: `/Regional Watch/00_CURRENT/REGIONAL_WATCH_GPT_ONLY_RULES.md`. При противоречии верен репозиторий.
 - Код и инфраструктуру GPT не меняет. Исключение — задача, на которую владелец явно разрешил GPT техническую работу (22.11: глоссарии, #283): GPT делает ветку, код, тесты и PR в оговорённых файлах, не вливает; проверку и мерж делает Claude.

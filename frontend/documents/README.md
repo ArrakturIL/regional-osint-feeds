@@ -1,5 +1,5 @@
-# Frozen HTML routes
+# HTML route shells
 
-All eight route shells were captured from Pages production deployment `0f39f36e` (not synthesized). They are not yet deployed from this repository. Use these exact documents for RU/HE baseline parity and future Pages static-asset packaging. Each retains its original title, canonical/alternate links, inline CSS and React script order.
+Source HTML for every route: `ru/` and `he/` (`home`, `feed`, `events`, `analysts`, `data`), plus `ops.html` and `404.html`. They were first captured from Pages deployment `0f39f36e`; since then they are edited here and published by the coordinated release.
 
-⚠️ Vendor scripts are still being captured. Production `react.js` identifies React 18.3.1; `react-dom.js` has version string `18.3.1-next-f1338f8080-20240426`. Do not silently replace with stock ReactDOM without separate browser regression testing.
+`frontend/scripts/build-site.mjs` copies them into `frontend/dist/` and rewrites the `/assets/…?v=` references to content-hashed assets.
