@@ -17,6 +17,8 @@
 | NEWS `regional-watch-news` | `d9ba2c51-d551-4615-bbe2-37e76e2d668a` | `news_items`, `editorial_notes`, `regional_i18n`, `translation_jobs`, `editor_state`     |
 | CORE `regional-osint`      | `c052acf3-b821-444a-92e4-ffd472a131f0` | `monitor_runs`, `monitor_events`, `source_status`, `regional_collector_cache`, аналитики |
 
+**Аккаунт Cloudflare — указывать явно в каждом вызове.** Обе базы лежат в аккаунте `2af782aa5a4d049a1e6c31bfef02e1b2`. Коннектор Cloudflare видит два аккаунта и без явного `account_id` отклоняет запрос (`INVALID_ARGUMENT: No account selected`, 17.12). Передавай этот `account_id` в каждом вызове D1 (параметр инструмента и путь `/accounts/2af782aa5a4d049a1e6c31bfef02e1b2/d1/database/{id}/query`). Если ошибка всё равно пришла — повтори запрос один раз с явным `account_id`; база при этом не сломана, это не авария.
+
 ## Задача 1 — «досье и здоровье сайта» (раз в час, :07)
 
 - **Поиск событий — каждый прогон, до анализа источников** (22.11; окно — владелец 05.12). Окно = от начала последнего прогона в CORE `monitor_runs` (`MAX(started_at_ms)`) до сейчас, но не меньше 2 ч и не больше 48 ч. Плановые прогоны ChatGPT часто пропускаются (05.12: 12 прогонов за 72 ч), фиксированные «2 ч» оставляли непросмотренными бо́льшую часть суток. В окне: NEWS `news_items` с `priority` ≥ 7 и `news_event_groups` с `priority` ≥ 4, обновлённые в окне. Правило «событию не больше 24 ч» не меняется. В отчёте указать окно (с — по).
