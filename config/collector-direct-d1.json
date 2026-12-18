@@ -1,3 +1,11 @@
 {
-  "direct_sources": ["adsb", "analysts", "centcom", "adsb_mil", "gdelt", "copernicus"]
+  "direct_sources": [
+    "adsb",
+    "analysts",
+    "centcom",
+    "adsb_mil",
+    "gdelt",
+    "copernicus",
+    "news_translation"
+  ]
 }
