@@ -1,0 +1,24 @@
+name: Select collector snapshot store
+description: Read the repository allowlist and refuse invalid snapshot routes
+inputs:
+  source:
+    description: Canonical collector source key
+    required: true
+outputs:
+  direct:
+    description: Whether the source writes directly to D1
+    value: ${{ steps.select.outputs.direct }}
+runs:
+  using: composite
+  steps:
+    - id: select
+      shell: bash
+      env:
+        COLLECTOR_SOURCE: ${{ inputs.source }}
+      run: |
+        set -euo pipefail
+        direct="$(python3 -m scripts.collector_direct_d1_flags "$COLLECTOR_SOURCE")"
+        case "$direct" in
+          true|false) printf 'direct=%s\n' "$direct" >> "$GITHUB_OUTPUT" ;;
+          *) echo 'Invalid collector snapshot route' >&2; exit 1 ;;
+        esac

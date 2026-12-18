@@ -5,6 +5,7 @@ Only public pages on the official dot.gov domain. No authentication,
 blocking bypass, or publication-date inference from collection time.
 """
 import json
+import os
 import re
 import sys
 import urllib.error
@@ -139,7 +140,10 @@ def main():
     except Exception as exc:
         state["detail"] = f"{type(exc).__name__}: {str(exc)[:220]}"
     prev = read_json(STATUS_PATH)
-    if (not prev or any(prev.get(k) != v for k, v in state.items() if k != "checked_at")
+    # The direct D1 pair is versioned by checked_at, even when status fields
+    # and total advisory count did not change. Preserve legacy throttling.
+    if (os.environ.get("REGIONAL_COLLECTOR_DIRECT_D1") == "1"
+            or not prev or any(prev.get(k) != v for k, v in state.items() if k != "checked_at")
             or now - datetime.fromisoformat(prev["checked_at"].replace("Z", "+00:00")) > timedelta(hours=12)):
         write_json(STATUS_PATH, state)
     print(json.dumps(state, ensure_ascii=False, sort_keys=True))

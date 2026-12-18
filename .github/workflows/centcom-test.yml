@@ -5,15 +5,13 @@ on:
     branches: [main]
     paths:
       - 'scripts/collect_centcom.py'
-      - 'scripts/centcom_writeback.py'
-      - 'scripts/test_centcom_writeback.py'
       - '.github/workflows/centcom-test.yml'
   workflow_dispatch:
   schedule:
     - cron: '*/15 * * * *'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: official-centcom-feed
@@ -21,6 +19,7 @@ concurrency:
 
 jobs:
   source-gate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     # H-04: a source rolled back via source-control.yml skips this collector.
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -41,40 +40,63 @@ jobs:
         run: python3 -m scripts.source_gate --workflow centcom-test.yml
   fetch-official-feed:
     needs: source-gate
-    if: needs.source-gate.outputs.enabled == 'true'
+    if: ${{ !cancelled() && (needs.source-gate.result == 'skipped' || needs.source-gate.outputs.enabled == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
-      - name: Test competing collector writeback
-        run: python3 -m unittest scripts.test_centcom_writeback
+          persist-credentials: false
+      - name: Check CENTCOM collector syntax without network
+        run: python3 -m py_compile scripts/collect_centcom.py
+      - name: Select collector snapshot store
+        id: route
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/collector-store-route
+        with:
+          source: centcom
+      - name: Restore verified last-good centcom files for this runner
+        if: steps.route.outputs.direct == 'true'
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.seed_collector_last_good --source centcom
       - name: Fetch and validate official DVIDS CENTCOM news
+        if: steps.route.outputs.direct == 'true' || steps.route.outputs.direct == 'false'
         id: collect
+        env:
+          REGIONAL_COLLECTOR_DIRECT_D1: ${{ steps.route.outputs.direct == 'true' && '1' || '0' }}
         run: python3 scripts/collect_centcom.py
+      - name: Publish verified centcom snapshot directly to D1
+        id: direct_d1
+        if: steps.route.outputs.direct == 'true'
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.publish_d1_snapshot --source centcom
       - name: Shadow-write validated centcom mirror to Neon
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: steps.route.outputs.direct == 'false'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
           if [ -z "$NEON_DATABASE_URL" ]; then
-            echo "Neon shadow skipped: no configured secret; GitHub remains active"
+            echo "Neon shadow skipped: no configured secret"
             exit 0
           fi
           if ! python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"; then
-            echo "Neon shadow dependency unavailable; GitHub remains active"
+            echo "Neon shadow dependency unavailable"
             exit 0
           fi
           python -m scripts.publish_neon_mirror --source centcom --mode shadow
       - name: Read per-source approved cutover policy
+        if: steps.route.outputs.direct == 'false'
         id: rollout
         run: python -m scripts.collector_rollout_flags --source centcom
       - name: Sync verified centcom cache from Neon to private D1
         id: neon_d1
-        continue-on-error: true
-        # Source-by-source cutover; empty repo variable means NO production D1 write.
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',centcom,') || steps.rollout.outputs.enabled == 'true')
+        if: steps.route.outputs.direct == 'false' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',centcom,') || steps.rollout.outputs.enabled == 'true')
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
@@ -82,27 +104,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${NEON_DATABASE_URL:-}" ] || [ -z "${CLOUDFLARE_D1_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "D1 cache selected but scoped secrets are missing; no legacy commit disabled"
+            echo "D1 cache selected but scoped secrets are missing"
             exit 1
           fi
           python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
           python -m scripts.publish_neon_mirror --source centcom --mode required
           python -m scripts.neon_to_d1 --source centcom --init-table
-      - name: Commit updated news or status heartbeat
-        if: always() && github.ref == 'refs/heads/main' && steps.collect.outcome == 'success' && !((contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',centcom,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'success')
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -f data/centcom-news.json ]; then git add data/centcom-news.json; fi
-          if [ -f data/centcom-status.json ]; then git add data/centcom-status.json; fi
-          if ! git diff --cached --quiet; then
-            git commit -m "Update official CENTCOM DVIDS news feed"
-            python3 scripts/centcom_writeback.py
-          else
-            echo "No new publications or status changes"
-          fi
-      - name: Signal Neon primary failure after attempting Legacy GitHub fallback
-        if: always() && (contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',centcom,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'failure'
-        run: |
-          echo "::error::Neon D1 primary sync failed for centcom; Legacy GitHub data writeback was attempted"
-          exit 1

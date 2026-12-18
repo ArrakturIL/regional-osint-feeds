@@ -66,9 +66,11 @@ test('ARCH-01 D1, AI and service bindings align with immutable release configura
   assert.equal(result.release.runtimeBindingGaps.length, 0, 'missing contractual binding for active source');
 });
 
-test('ARCH-01 every one of 8 mirrored collectors has its own gated workflow and private Neon-to-D1 path', () => {
+test('ARCH-01 every collector has its own gated direct and transitional D1 path', () => {
   const result = audit();
   assert.deepEqual(result.collectors.sources, [
+    'adsb',
+    'adsb_mil',
     'analysts',
     'centcom',
     'copernicus',
@@ -81,7 +83,7 @@ test('ARCH-01 every one of 8 mirrored collectors has its own gated workflow and 
   assert.equal(
     result.collectors.workflowGaps.length,
     0,
-    'collector missing publish-to-Neon, source-scoped private D1 readback or verified fallback',
+    'collector routes diverge or can write collector data to Git',
   );
   assert.equal(
     result.collectors.integrityGaps.length,

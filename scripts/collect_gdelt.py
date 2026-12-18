@@ -143,6 +143,20 @@ def _load_neon_checkpoint(url: str) -> dict | None:
 
 
 def load_previous():
+    if os.environ.get("REGIONAL_COLLECTOR_DIRECT_D1") == "1":
+        from scripts.seed_collector_last_good import read_verified_checkpoint
+
+        try:
+            previous = read_verified_checkpoint("gdelt")["data"]
+            cursor = previous.get("latest_batch")
+            if not isinstance(cursor, str) or not re.fullmatch(r"\d{14}", cursor):
+                raise ValueError("malformed D1 GDELT checkpoint")
+            datetime.strptime(cursor, "%Y%m%d%H%M%S")
+            return previous
+        except Exception:
+            # Direct mode is fail-closed on missing/corrupt/unavailable D1:
+            # the old checkout is not a safe resume point.
+            raise RuntimeError("D1 checkpoint unavailable") from None
     try:
         value = json.loads(SNAP.read_text(encoding="utf-8"))
         previous = value if isinstance(value, dict) and value.get("source") == "gdelt_context" else {}

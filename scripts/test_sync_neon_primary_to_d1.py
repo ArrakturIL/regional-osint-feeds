@@ -64,6 +64,20 @@ class TestNeonPrimaryReplication(unittest.TestCase):
         self.assertLess(self.trace.index(('verified_neon',self.sources[-1])),self.trace.index('d1_construct'))
         self.assertNotIn('load_snapshot',str(self.trace))
 
+    def test_migrated_source_is_not_read_from_neon_or_written_by_reconciler(self):
+        out = execute_replica_sync('neon', 'account', 'token',
+                                   direct_sources={'centcom', 'adsb'}, **self.hooks())
+        self.assertNotIn('centcom', out['sources'])
+        self.assertNotIn(('verified_neon', 'centcom'), self.trace)
+        self.assertNotIn(('d1_verified', 'centcom'), self.trace)
+        self.assertEqual(out['d1_verified'], 7)
+
+    def test_fully_migrated_reconcile_needs_no_credentials_and_opens_no_connection(self):
+        out = execute_replica_sync('', '', '', direct_sources=set(self.sources), **self.hooks())
+        self.assertEqual(out['mode'], 'disabled')
+        self.assertEqual(out['sources'], [])
+        self.assertEqual(self.trace, [])
+
     def test_missing_or_mismatched_neon_row_fails_before_d1(self):
         for broken in ('missing','wrong_source'):
             with self.subTest(broken=broken):

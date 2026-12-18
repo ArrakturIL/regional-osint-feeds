@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import monitor from '../src/index.js';
 import { WORKFLOW_CADENCE, dueWorkflows, dispatchDueWorkflows } from '../src/schedule/dispatch.js';
 
@@ -189,7 +190,26 @@ test('workflow→source map is the same in Monitor and the operator config', () 
       new RegExp('python3 -m scripts\\.source_gate --workflow ' + wf.replace('.', '\\.')),
       wf + ' has no source gate',
     );
-    assert.match(yml, /if: needs\.source-gate\.outputs\.enabled == 'true'/, wf + ' collector job not gated');
+    const runner = yml.match(/^    needs: source-gate\r?\n    if: (.+)$/m);
+    assert.ok(runner, wf + ' collector job not gated');
+    const gate = runner[1]
+      .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+      .replaceAll('needs.source-gate', 'needs.sourceGate');
+    const allowed = (result, enabled, isCancelled = false) =>
+      Boolean(
+        runInNewContext(
+          gate,
+          { needs: { sourceGate: { result, outputs: { enabled } } }, cancelled: () => isCancelled },
+          { timeout: 100 },
+        ),
+      );
+    assert.equal(allowed('success', 'true'), true, wf + ' active source is blocked');
+    assert.equal(allowed('success', 'false'), false, wf + ' disabled source can run');
+    assert.equal(allowed('failure', undefined), false, wf + ' failed source gate can run');
+    if (yml.includes('./.github/actions/collector-store-route')) {
+      assert.equal(allowed('skipped', undefined), true, wf + ' offline tests cannot run');
+      assert.equal(allowed('success', 'true', true), false, wf + ' canceled collector can run');
+    }
   }
 });
 

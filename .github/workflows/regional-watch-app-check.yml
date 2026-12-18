@@ -25,6 +25,13 @@ on:
         'scripts/test_sync_neon_primary_to_d1.py',
         'scripts/collector_rollout_flags.py',
         'scripts/test_collector_rollout_flags.py',
+        'scripts/collector_direct_d1_flags.py',
+        'scripts/test_collector_direct_d1_flags.py',
+        'scripts/publish_d1_snapshot.py',
+        'scripts/test_publish_d1_snapshot.py',
+        'scripts/seed_collector_last_good.py',
+        'scripts/test_seed_collector_last_good.py',
+        'scripts/test_direct_collector_heartbeat.py',
         'config/collector-rollout.json',
         'config/source-controls.json',
         'config/usage-budgets.json',
@@ -59,6 +66,13 @@ on:
         'scripts/test_sync_neon_primary_to_d1.py',
         'scripts/collector_rollout_flags.py',
         'scripts/test_collector_rollout_flags.py',
+        'scripts/collector_direct_d1_flags.py',
+        'scripts/test_collector_direct_d1_flags.py',
+        'scripts/publish_d1_snapshot.py',
+        'scripts/test_publish_d1_snapshot.py',
+        'scripts/seed_collector_last_good.py',
+        'scripts/test_seed_collector_last_good.py',
+        'scripts/test_direct_collector_heartbeat.py',
         'config/collector-rollout.json',
         'config/source-controls.json',
         'config/usage-budgets.json',
@@ -104,6 +118,10 @@ jobs:
         run: python -m unittest scripts.test_audit_collector_cache -v
       - name: Verify source-by-source cutover approval contract
         run: python -m unittest scripts.test_collector_rollout_flags -v
+      - name: Direct D1 snapshot contracts offline
+        run: python -m unittest scripts.test_collector_direct_d1_flags scripts.test_publish_d1_snapshot scripts.test_seed_collector_last_good scripts.test_direct_collector_heartbeat -v
+      - name: Collector workflows are commit-free and fail closed
+        run: node --test tests/architecture/collector-fallback-policy.test.mjs
       - name: H-01/H-04 usage report and per-source rollback contracts
         run: python -m unittest scripts.test_source_control scripts.test_source_gate scripts.test_usage_report -v
       - name: Verify Neon-primary read-cache replication contract
