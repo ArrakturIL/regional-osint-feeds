@@ -6,6 +6,7 @@
     "adsb_mil",
     "gdelt",
     "copernicus",
-    "news_translation"
+    "news_translation",
+    "marad"
   ]
 }
