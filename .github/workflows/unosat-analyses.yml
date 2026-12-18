@@ -15,12 +15,13 @@ on:
       - scripts/test_unosat.py
       - .github/workflows/unosat-analyses.yml
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: unosat-official-mirror
   cancel-in-progress: false
 jobs:
   source-gate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     # H-04: a source rolled back via source-control.yml skips this collector.
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -41,42 +42,64 @@ jobs:
         run: python3 -m scripts.source_gate --workflow unosat-analyses.yml
   collect:
     needs: source-gate
-    if: needs.source-gate.outputs.enabled == 'true'
+    if: ${{ !cancelled() && (needs.source-gate.result == 'skipped' || needs.source-gate.outputs.enabled == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Offline data contract tests
         run: python -m unittest discover -s scripts -p "test_unosat.py" -v
+      - name: Select collector snapshot store
+        id: route
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/collector-store-route
+        with:
+          source: unosat
+      - name: Restore verified last-good unosat files for this runner
+        if: steps.route.outputs.direct == 'true'
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.seed_collector_last_good --source unosat
       - name: Read public UNOSAT ArcGIS service directory
+        id: collect
+        if: steps.route.outputs.direct == 'true' || steps.route.outputs.direct == 'false'
         run: python scripts/collect_unosat.py
+      - name: Publish verified unosat snapshot directly to D1
+        id: direct_d1
+        if: steps.route.outputs.direct == 'true'
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.publish_d1_snapshot --source unosat
       - name: Shadow-write validated unosat mirror to Neon
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: steps.route.outputs.direct == 'false'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
           if [ -z "$NEON_DATABASE_URL" ]; then
-            echo "Neon shadow skipped: no configured secret; GitHub remains active"
+            echo "Neon shadow skipped: no configured secret"
             exit 0
           fi
           if ! python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"; then
-            echo "Neon shadow dependency unavailable; GitHub remains active"
+            echo "Neon shadow dependency unavailable"
             exit 0
           fi
           python -m scripts.publish_neon_mirror --source unosat --mode shadow
       - name: Read per-source approved cutover policy
+        if: steps.route.outputs.direct == 'false'
         id: rollout
         run: python -m scripts.collector_rollout_flags --source unosat
       - name: Sync verified unosat cache from Neon to private D1
         id: neon_d1
-        continue-on-error: true
-        # Source-by-source cutover; empty repo variable means NO production D1 write.
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',unosat,') || steps.rollout.outputs.enabled == 'true')
+        if: steps.route.outputs.direct == 'false' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',unosat,') || steps.rollout.outputs.enabled == 'true')
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
@@ -84,40 +107,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${NEON_DATABASE_URL:-}" ] || [ -z "${CLOUDFLARE_D1_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "D1 cache selected but scoped secrets are missing; no legacy commit disabled"
+            echo "D1 cache selected but scoped secrets are missing"
             exit 1
           fi
           python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
           python -m scripts.publish_neon_mirror --source unosat --mode required
           python -m scripts.neon_to_d1 --source unosat --init-table
-      - name: Commit public-only metadata to GitHub (main)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !((contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',unosat,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'success')
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/unosat-analysis.json data/unosat-analysis-status.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Refresh UNOSAT public satellite-analysis layer mirror"
-            # Independent scheduled collectors may update main while we run.
-            # Rebase and retry without force-pushing or replacing their metadata.
-            for attempt in 1 2 3 4 5; do
-              git fetch origin main
-              if ! git rebase origin/main; then
-                git rebase --abort || true
-                echo "Mirror rebase conflict; refusing to overwrite other collector data."
-                exit 1
-              fi
-              if git push origin HEAD:main; then
-                echo "Mirror published successfully on attempt $attempt"
-                exit 0
-              fi
-              sleep $((attempt * 2))
-            done
-            echo "Unable to publish mirror after five safe retries"
-            exit 1
-          fi
-      - name: Signal Neon primary failure after attempting Legacy GitHub fallback
-        if: always() && (contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',unosat,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'failure'
-        run: |
-          echo "::error::Neon D1 primary sync failed for unosat; Legacy GitHub data writeback was attempted"
-          exit 1

@@ -31,6 +31,8 @@ function bindings(conf) {
   return (conf.d1 || conf.d1_databases || []).map(x => x.binding);
 }
 const workflowFor = {
+  adsb: 'adsb.yml',
+  adsb_mil: 'adsb-mil.yml',
   analysts: 'analysts.yml',
   centcom: 'centcom-test.yml',
   copernicus: 'copernicus-analytics.yml',
@@ -125,9 +127,9 @@ export function auditActiveArchitecture(root) {
       if (!known[owner].has(name)) runtimeBindingGaps.push(path + ': ' + name);
     }
   }
-  const sourceFile = contents(root, 'scripts/neon_mirror.py'),
-    block = sourceFile.match(/SOURCE_FILES:\s*dict\[[^\n]*\]\s*=\s*\{([\s\S]*?)\n\}/)?.[1] || '';
-  const sources = uniq([...block.matchAll(/^\s*"([^"]+)"\s*:/gm)].map(x => x[1]));
+  const sourceFile = contents(root, 'scripts/neon_mirror.py');
+  const block = sourceFile.slice(sourceFile.indexOf('SOURCE_FILES:'), sourceFile.indexOf('MAX_DOC_BYTES'));
+  const sources = uniq([...block.matchAll(/^\s*"([a-z_]+)": \(/gm)].map(x => x[1]));
   const workflowGaps = [];
   for (const source of sources) {
     const name = workflowFor[source];
@@ -137,16 +139,17 @@ export function auditActiveArchitecture(root) {
     }
     const y = contents(root, '.github/workflows/' + name);
     for (const [code, needle] of [
-      ['source mirror', 'publish_neon_mirror --source ' + source + ' --mode required'],
-      ['D1 readback', 'neon_to_d1 --source ' + source + ' --init-table'],
-      ['rollout flag', 'collector_rollout_flags --source ' + source],
-      ['successful writeback gate', "steps.neon_d1.outcome == 'success'"],
-      ['failed-writeback alert', "steps.neon_d1.outcome == 'failure'"],
+      ['transitional Neon writer', 'publish_neon_mirror --source ' + source + ' --mode required'],
+      ['transitional D1 readback', 'neon_to_d1 --source ' + source],
+      ['direct D1 writer', 'publish_d1_snapshot --source ' + source],
+      ['route selection', './.github/actions/collector-store-route'],
     ])
       if (!y.includes(needle)) workflowGaps.push(source + ': ' + code);
+    if (/git (push|add|commit)|contents: write/.test(y)) workflowGaps.push(source + ': Git data writeback');
   }
   const d1Module = contents(root, 'scripts/neon_to_d1.py'),
-    syncModule = contents(root, 'scripts/sync_neon_primary_to_d1.py');
+    syncModule = contents(root, 'scripts/sync_neon_primary_to_d1.py'),
+    directModule = contents(root, 'scripts/publish_d1_snapshot.py');
   const integrityGaps = [];
   for (const [label, src, needles] of [
     [
@@ -154,6 +157,7 @@ export function auditActiveArchitecture(root) {
       sourceFile,
       ['canonical_hash', 'READBACK_SQL', 'data_sha256', 'status_sha256', 'checked_at'],
     ],
+    ['direct D1', directModule, ['UPSERT_D1_SQL', 'read_d1_snapshot', 'canonical_hash', 'MAX_PAIR_BYTES']],
     ['Neon -> D1', d1Module, ['READ_D1_SQL', 'UPSERT_D1_SQL', 'canonical_hash', '_validate_d1_row']],
     [
       'private reconciliation',

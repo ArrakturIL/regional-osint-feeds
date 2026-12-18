@@ -167,36 +167,12 @@ class TestSourceWorkflowRollout(unittest.TestCase):
         for source,file in names.items():
             with self.subTest(source=source):
                 workflow=(workflows/file).read_text(encoding="utf8")
-                self.assertIn("vars.REGIONAL_NEON_D1_SOURCES",workflow)
                 self.assertIn("secrets.CLOUDFLARE_D1_API_TOKEN",workflow)
                 self.assertIn("secrets.NEON_DATABASE_URL",workflow)
                 self.assertIn("python -m scripts.publish_neon_mirror --source "+source+" --mode required",workflow)
-                self.assertIn("python -m scripts.neon_to_d1 --source "+source+" --init-table",workflow)
-                self.assertIn("git ",workflow,"GitHub fallback remains until reader cutover")
+                self.assertIn("python -m scripts.neon_to_d1 --source "+source,workflow)
+                self.assertNotIn("git push", workflow)
 
-
-class TestSafePrimaryCutover(unittest.TestCase):
-    def test_promotion_skips_GitHub_JSON_only_when_D1_mirror_succeeded(self):
-        from pathlib import Path
-        base=Path(__file__).resolve().parents[1]/".github/workflows"
-        workflows={
-           "gdelt":"gdelt.yml","analysts":"analysts.yml",
-           "centcom":"centcom-test.yml","copernicus":"copernicus-analytics.yml",
-           "marad":"marad.yml","satellite":"satellite.yml",
-           "unosat":"unosat-analyses.yml",
-           "news_translation":"news-open-source-translation.yml",
-        }
-        for source,file in workflows.items():
-            with self.subTest(source=source):
-                content=(base/file).read_text(encoding="utf8")
-                self.assertIn("id: neon_d1",content)
-                self.assertIn("continue-on-error: true",content)
-                self.assertIn("vars.REGIONAL_NEON_PRIMARY_SOURCES",content)
-                self.assertIn("steps.neon_d1.outcome == 'success'",content)
-                self.assertIn("steps.neon_d1.outcome == 'failure'",content)
-                self.assertIn("Legacy GitHub",content)
-                # D1-sync selected but failing must *not* disable fallback.
-                self.assertIn("git ",content)
 
 if __name__=="__main__":
     unittest.main()

@@ -23,7 +23,7 @@ on:
     # Four staggered chances per hour; GitHub may delay or drop scheduled runs.
     - cron: '7,22,37,52 * * * *'
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: regional-watch-analysts-mirror
   cancel-in-progress: false
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -43,32 +43,48 @@ jobs:
           python -m py_compile scripts/collect_analysts.py
           python scripts/test_analysts.py
           python scripts/test_analyst_mirror.py
+      - name: Select collector snapshot store
+        id: route
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/collector-store-route
+        with:
+          source: analysts
       - name: Collect official public-source content
+        id: collect
+        if: steps.route.outputs.direct == 'true' || steps.route.outputs.direct == 'false'
         run: python scripts/collect_analysts.py
       - name: Validate the two fresh mirror files
+        if: steps.route.outputs.direct == 'true' || steps.route.outputs.direct == 'false'
         run: python scripts/verify_analyst_mirror.py --max-age-minutes 15
+      - name: Publish verified analysts snapshot directly to D1
+        id: direct_d1
+        if: steps.route.outputs.direct == 'true'
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.publish_d1_snapshot --source analysts
       - name: Shadow-write validated analysts mirror to Neon
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: steps.route.outputs.direct == 'false'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
           if [ -z "$NEON_DATABASE_URL" ]; then
-            echo "Neon shadow skipped: no configured secret; GitHub remains active"
+            echo "Neon shadow skipped: no configured secret"
             exit 0
           fi
           if ! python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"; then
-            echo "Neon shadow dependency unavailable; GitHub remains active"
+            echo "Neon shadow dependency unavailable"
             exit 0
           fi
           python -m scripts.publish_neon_mirror --source analysts --mode shadow
       - name: Read per-source approved cutover policy
+        if: steps.route.outputs.direct == 'false'
         id: rollout
         run: python -m scripts.collector_rollout_flags --source analysts
       - name: Sync verified analysts cache from Neon to private D1
         id: neon_d1
-        continue-on-error: true
-        # Source-by-source cutover; empty repo variable means NO production D1 write.
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',analysts,') || steps.rollout.outputs.enabled == 'true')
+        if: steps.route.outputs.direct == 'false' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',analysts,') || steps.rollout.outputs.enabled == 'true')
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
@@ -76,75 +92,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${NEON_DATABASE_URL:-}" ] || [ -z "${CLOUDFLARE_D1_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "D1 cache selected but scoped secrets are missing; no legacy commit disabled"
+            echo "D1 cache selected but scoped secrets are missing"
             exit 1
           fi
           python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
           python -m scripts.publish_neon_mirror --source analysts --mode required
           python -m scripts.neon_to_d1 --source analysts --init-table
-      - name: Commit bounded mirror and source heartbeat
-        # Only collector JSON lives in GitHub; no backend files are deployed here.
-        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !((contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',analysts,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'success')
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          mirror_dir="$RUNNER_TEMP/regional-watch-analyst-mirror"
-          mkdir -p "$mirror_dir"
-          cp data/analyst-source-items.json "$mirror_dir/analyst-source-items.json"
-          cp data/analyst-source-status.json "$mirror_dir/analyst-source-status.json"
-          # Snapshot the newest main and overlay only these two generated files.
-          # Rebasing JSON blobs caused collisions against concurrent collector commits.
-          for attempt in 1 2 3 4 5; do
-            git fetch origin main
-            if MIRROR_DIR="$mirror_dir" python - <<'PY'
-          import json, os, subprocess
-          from pathlib import Path
-          local=json.loads((Path(os.environ["MIRROR_DIR"])/"analyst-source-status.json").read_text())
-          try:
-              remote=json.loads(subprocess.check_output(
-                  ["git","show","origin/main:data/analyst-source-status.json"],text=True))
-          except subprocess.CalledProcessError:
-              remote={}
-          # Do not overwrite a more recent collector heartbeat.
-          raise SystemExit(0 if remote.get("checked_at","") >= local.get("checked_at","") else 1)
-          PY
-            then
-              echo 'A newer/equal analyst mirror is already on main.'
-              exit 0
-            fi
-            git reset --hard origin/main
-            cp "$mirror_dir/analyst-source-items.json" data/analyst-source-items.json
-            cp "$mirror_dir/analyst-source-status.json" data/analyst-source-status.json
-            git add data/analyst-source-items.json data/analyst-source-status.json
-            if git diff --cached --quiet; then
-              echo 'Mirror is already current.'
-              exit 0
-            fi
-            git commit -m 'Refresh analyst public-source mirror'
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            sleep $((attempt * 2))
-          done
-          echo 'Unable to publish analyst mirror after five non-force push attempts'
-          exit 1
-
-      - name: Verify published mirror on remote main
-        if: success() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !((contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',analysts,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'success')
-        run: |
-          git fetch origin main
-          python - <<'PY'
-          import json, subprocess
-          from scripts.verify_analyst_mirror import validate
-          read = lambda file: json.loads(subprocess.check_output(
-              ['git','show','origin/main:data/'+file], text=True))
-          status = read('analyst-source-status.json')
-          items = read('analyst-source-items.json')
-          report = validate(items, status, max_age_minutes=20)
-          print('Published analyst mirror:', json.dumps(report, ensure_ascii=False))
-          PY
-      - name: Signal Neon primary failure after attempting Legacy GitHub fallback
-        if: always() && (contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',analysts,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'failure'
-        run: |
-          echo "::error::Neon D1 primary sync failed for analysts; Legacy GitHub data writeback was attempted"
-          exit 1

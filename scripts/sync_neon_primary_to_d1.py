@@ -13,6 +13,7 @@ import sys
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+from scripts.collector_direct_d1_flags import load_direct_sources
 from scripts.neon_mirror import GITHUB_JSON_SOURCES, SOURCE_FILES, read_stored_snapshot
 from scripts.neon_to_d1 import D1Client, mirror_source, READ_D1_SQL, _validate_d1_row
 from scripts.publish_neon_mirror import _open_connection
@@ -142,12 +143,17 @@ def execute_replica_sync(
     mirror=mirror_source,
     client_factory=D1Client,
     last_good_checker=verify_d1_last_good,
+    direct_sources=frozenset(),
 ) -> dict:
+    # An approved direct source is now authoritative in D1. The old
+    # reconciler must not even read it from Neon, let alone write it back.
+    sources = [source for source in GITHUB_JSON_SOURCES if source not in direct_sources]
+    if not sources:
+        return {"mode": "disabled", "sources": [], "d1_verified": 0,
+                "health": [], "health_summary": summarize_health([])}
     if not all((neon_url, account_id, token)):
         raise ValueError("required private Neon/D1 credentials missing")
 
-    # Actions-only sources (ADS-B) sync to D1 in their own workflow every run.
-    sources = list(GITHUB_JSON_SOURCES)
     checked = {}
     observations = []
     with connector(neon_url) as db:
@@ -206,11 +212,15 @@ def main(argv=None) -> int:
     neon = os.environ.get("NEON_DATABASE_URL", "").strip()
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     token = os.environ.get("CLOUDFLARE_D1_API_TOKEN", "").strip()
-    if not all((neon, account, token)):
-        print("replica_sync unavailable: required secrets missing", file=sys.stderr)
-        return 2
     try:
-        out = execute_replica_sync(neon, account, token)
+        direct_sources = load_direct_sources()
+        if any(source not in direct_sources for source in GITHUB_JSON_SOURCES) and not all((neon, account, token)):
+            print("replica_sync unavailable: required secrets missing", file=sys.stderr)
+            return 2
+        out = execute_replica_sync(neon, account, token, direct_sources=direct_sources)
+        if out["mode"] == "disabled":
+            print("replica_sync skipped: all reconciled sources now use direct D1")
+            return 0
         print("replica_sync mode={} sources={} d1_verified={}".format(
             out["mode"], len(out["sources"]), out["d1_verified"]
         ))

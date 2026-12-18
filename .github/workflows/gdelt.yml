@@ -14,7 +14,7 @@ on:
     - cron: '37 * * * *'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: gdelt-regional-context
@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   source-gate:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     # H-04: a source rolled back via source-control.yml skips this collector.
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -42,26 +43,29 @@ jobs:
         run: python3 -m scripts.source_gate --workflow gdelt.yml
   gdelt-context:
     needs: source-gate
-    if: needs.source-gate.outputs.enabled == 'true'
+    if: ${{ !cancelled() && (needs.source-gate.result == 'skipped' || needs.source-gate.outputs.enabled == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Read per-source approved cutover policy
-        id: rollout
-        run: python -m scripts.collector_rollout_flags --source gdelt
       - name: Syntax and offline parser checks
         run: |
           python -m py_compile scripts/collect_gdelt.py
           python scripts/test_gdelt.py
           python -m unittest scripts.test_gdelt_cursor -v
+      - name: Select collector snapshot store
+        id: route
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/collector-store-route
+        with:
+          source: gdelt
       - name: Prepare private verified Neon checkpoint reader (no external writes)
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: steps.route.outputs.direct == 'false'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
@@ -69,30 +73,50 @@ jobs:
           if [ -n "${NEON_DATABASE_URL:-}" ]; then
             python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
           fi
-      - name: Read recent public GDELT Project event exports
+      - name: Read recent public GDELT Project event exports with a D1 checkpoint
         id: collect
+        if: steps.route.outputs.direct == 'true'
+        env:
+          REGIONAL_COLLECTOR_DIRECT_D1: '1'
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.collect_gdelt
+      - name: Read recent public GDELT Project event exports
+        if: steps.route.outputs.direct == 'false'
+        id: collect_legacy
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: python -m scripts.collect_gdelt
+      - name: Publish verified gdelt snapshot directly to D1
+        id: direct_d1
+        if: steps.route.outputs.direct == 'true'
+        env:
+          CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          REGIONAL_CORE_D1_DATABASE_ID: ${{ vars.REGIONAL_CORE_D1_DATABASE_ID }}
+        run: python3 -m scripts.publish_d1_snapshot --source gdelt
       - name: Shadow-write paired GDELT JSON to Neon (nonfatal until verified cutover)
-        if: github.ref == 'refs/heads/main'
+        if: steps.route.outputs.direct == 'false'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
           if [ -z "$NEON_DATABASE_URL" ]; then
-            echo "Neon shadow skipped: NEON_DATABASE_URL not configured; GitHub JSON remains the reader"
+            echo "Neon shadow skipped: NEON_DATABASE_URL not configured"
             exit 0
           fi
           if ! python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"; then
-            echo "Neon shadow dependency unavailable; GitHub JSON remains active"
+            echo "Neon shadow dependency unavailable"
             exit 0
           fi
           python -m scripts.publish_neon_mirror --source gdelt --mode shadow
+      - name: Read per-source approved cutover policy
+        id: rollout
+        if: steps.route.outputs.direct == 'false'
+        run: python -m scripts.collector_rollout_flags --source gdelt
       - name: Sync verified gdelt cache from Neon to private D1
         id: neon_d1
-        continue-on-error: true
-        # Source-by-source cutover; empty repo variable means NO production D1 write.
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',gdelt,') || steps.rollout.outputs.enabled == 'true')
+        if: steps.route.outputs.direct == 'false' && (contains(format(',{0},', vars.REGIONAL_NEON_D1_SOURCES), ',gdelt,') || steps.rollout.outputs.enabled == 'true')
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           CLOUDFLARE_D1_API_TOKEN: ${{ secrets.CLOUDFLARE_D1_API_TOKEN }}
@@ -100,25 +124,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${NEON_DATABASE_URL:-}" ] || [ -z "${CLOUDFLARE_D1_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
-            echo "D1 cache selected but scoped secrets are missing; no legacy commit disabled"
+            echo "D1 cache selected but scoped secrets are missing"
             exit 1
           fi
           python -m pip install --disable-pip-version-check "psycopg[binary]>=3.2,<4"
           python -m scripts.publish_neon_mirror --source gdelt --mode required
           python -m scripts.neon_to_d1 --source gdelt --init-table
-      - name: Commit only small bounded news-context metadata
-        if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.collect.outcome == 'success' && !((contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',gdelt,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'success')
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -f data/gdelt-context.json ]; then git add data/gdelt-context.json; fi
-          if [ -f data/gdelt-status.json ]; then git add data/gdelt-status.json; fi
-          if ! git diff --cached --quiet; then
-            git commit -m "Update GDELT public regional news context"
-            git push
-          fi
-      - name: Signal Neon primary failure after attempting Legacy GitHub fallback
-        if: always() && (contains(format(',{0},', vars.REGIONAL_NEON_PRIMARY_SOURCES), ',gdelt,') || steps.rollout.outputs.enabled == 'true') && steps.neon_d1.outcome == 'failure'
-        run: |
-          echo "::error::Neon D1 primary sync failed for gdelt; Legacy GitHub data writeback was attempted"
-          exit 1

@@ -5,6 +5,7 @@ No scraping, credentials, workarounds for HTTP restrictions, or third-party
 proxies. Only direct links to DVIDS /news/ items are accepted.
 """
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -121,7 +122,12 @@ def read_json(path):
 
 
 def write_status_if_needed(status, checked):
-    """Commit a heartbeat at most every four hours unless status changed."""
+    """Write every direct D1 check; throttle only the former Git-bound pair."""
+    if os.environ.get("REGIONAL_COLLECTOR_DIRECT_D1") == "1":
+        # The checked_at timestamp versions the complete D1 pair, so even a
+        # same-count story correction needs a fresh heartbeat to publish.
+        write_json(STATUS_FILE, status)
+        return
     prior = read_json(STATUS_FILE)
     if prior:
         same = all(

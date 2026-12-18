@@ -25,7 +25,7 @@ def stamp(hour, minute):
     return f"20261116{hour:02d}{minute:02d}00"
 
 
-def run_collector(previous_batch, latest_batch, failures=()):
+def run_collector(previous_batch, latest_batch, failures=(), *, use_real_checkpoint=False):
     seen, emitted = [], []
 
     def request(url, *, limit):
@@ -46,10 +46,11 @@ def run_collector(previous_batch, latest_batch, failures=()):
             "reported_articles": 3,
         }]
 
+    checkpoint = contextlib.nullcontext() if use_real_checkpoint else patch.object(
+        gdelt, "load_previous", return_value={"source": "gdelt_context", "latest_batch": previous_batch},
+    )
     with patch.object(gdelt, "utcnow", return_value=NOW), \
-         patch.object(gdelt, "load_previous", return_value={
-             "source": "gdelt_context", "latest_batch": previous_batch
-         }), \
+         checkpoint, \
          patch.object(gdelt, "request", side_effect=request), \
          patch.object(gdelt, "parse_export", side_effect=parse_export), \
          patch.object(gdelt, "emit", side_effect=lambda *args: emitted.append(args)), \
@@ -182,6 +183,58 @@ class GdeltWatermarkSafety(unittest.TestCase):
                 self.assertEqual(gdelt.load_previous()["latest_batch"], "20261116194500")
 
 
+
+    def test_direct_d1_loads_verified_cursor_before_touching_git_or_neon(self):
+        from scripts import seed_collector_last_good as seed
+        from scripts.test_seed_collector_last_good import SQLiteFixture, CHECKED
+
+        fake = SQLiteFixture()
+        self.addCleanup(fake.db.close)
+        expected = {"source": "gdelt_context", "latest_batch": stamp(22, 30)}
+        fake.put("gdelt", expected,
+                 {"source": "gdelt_context", "state": "ok", "checked_at": CHECKED})
+        with patch.dict(os.environ, {"REGIONAL_COLLECTOR_DIRECT_D1": "1",
+                                     "NEON_DATABASE_URL": "postgresql://must-not-use"}, clear=True), \
+             patch.object(gdelt, "SNAP") as git_path, \
+             patch.object(gdelt, "_load_neon_checkpoint") as neon, \
+             patch.object(seed, "checkpoint_client", return_value=fake):
+            code, seen, emitted = run_collector(
+                None, stamp(23, 15), {stamp(23, 0)}, use_real_checkpoint=True,
+            )
+            self.assertEqual((code, emitted[1]), (0, "partial"))
+            self.assertEqual(seen, [stamp(22, 45), stamp(23, 0), stamp(23, 15)])
+            self.assertEqual(emitted[4]["latest_batch"], stamp(22, 45))
+            git_path.read_text.assert_not_called()
+            neon.assert_not_called()
+        self.assertEqual([params for _, params in fake.queries], [("gdelt",)])
+
+    def test_missing_invalid_or_unavailable_d1_checkpoint_fails_before_collection(self):
+        from scripts import seed_collector_last_good as seed
+        from scripts.test_seed_collector_last_good import SQLiteFixture, CHECKED
+
+        fake = SQLiteFixture()
+        self.addCleanup(fake.db.close)
+        status = {"source": "gdelt_context", "state": "ok", "checked_at": CHECKED}
+        with patch.dict(os.environ, {"REGIONAL_COLLECTOR_DIRECT_D1": "1"}, clear=True), \
+             patch.object(gdelt, "SNAP") as git_path, \
+             patch.object(gdelt, "request") as fetch, \
+             patch.object(seed, "checkpoint_client", return_value=fake):
+            for cursor in (None, "20261132000000"):
+                with self.subTest(cursor=cursor):
+                    # First response has no row; the second is hash-valid but an invalid date.
+                    if cursor is not None:
+                        fake.put("gdelt", {"source": "gdelt_context", "latest_batch": cursor},
+                                 status)
+                    with self.assertRaisesRegex(RuntimeError, "^D1 checkpoint unavailable$"):
+                        gdelt.collect()
+            git_path.read_text.assert_not_called()
+            fetch.assert_not_called()
+        with patch.dict(os.environ, {"REGIONAL_COLLECTOR_DIRECT_D1": "1"}, clear=True), \
+             patch.object(seed, "checkpoint_client",
+                          side_effect=OSError("sensitive fake token")):
+            with self.assertRaisesRegex(RuntimeError, "^D1 checkpoint unavailable$") as err:
+                gdelt.load_previous()
+            self.assertNotIn("sensitive fake token", str(err.exception))
 
     def test_actual_actions_entrypoint_can_import_verified_neon_reader(self):
         # Execute the actual command recorded in gdelt.yml in a subprocess,
