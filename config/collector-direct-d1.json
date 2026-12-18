@@ -1,3 +1,3 @@
 {
-  "direct_sources": ["adsb", "analysts"]
+  "direct_sources": ["adsb", "analysts", "centcom"]
 }
