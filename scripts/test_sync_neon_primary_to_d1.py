@@ -227,9 +227,24 @@ class TestNeonPrimaryReplication(unittest.TestCase):
         with self.assertRaises(ValueError):
             execute_replica_sync('','account','token',**self.hooks())
         self.assertEqual(self.trace,[])
-        with mock.patch.dict(os.environ,{},clear=True),contextlib.redirect_stderr(io.StringIO()) as stderr:
-            self.assertEqual(main([]),2)
-        self.assertNotIn('neon-secret',stderr.getvalue())
+        with (
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch('scripts.sync_neon_primary_to_d1.load_direct_sources', return_value=set()),
+            mock.patch('scripts.sync_neon_primary_to_d1.execute_replica_sync') as sync,
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertEqual(main([]), 2)
+            sync.assert_not_called()
+        self.assertNotIn('neon-secret', stderr.getvalue())
+
+    def test_main_fully_migrated_needs_no_credentials(self):
+        with (
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch('scripts.sync_neon_primary_to_d1.load_direct_sources', return_value=set(self.sources)),
+            contextlib.redirect_stdout(io.StringIO()) as stdout,
+        ):
+            self.assertEqual(main([]), 0)
+        self.assertIn('all reconciled sources now use direct D1', stdout.getvalue())
 
     def test_workflow_uses_neon_primary_and_never_checkout_legacy_json(self):
         workflow=(Path(__file__).resolve().parents[1]/'.github/workflows/collector-shadow-sync.yml').read_text(encoding='utf8')
