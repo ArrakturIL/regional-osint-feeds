@@ -246,12 +246,14 @@ class TestNeonPrimaryReplication(unittest.TestCase):
             self.assertEqual(main([]), 0)
         self.assertIn('all reconciled sources now use direct D1', stdout.getvalue())
 
-    def test_workflow_uses_neon_primary_and_never_checkout_legacy_json(self):
+    def test_workflow_runs_offline_regressions_without_live_reconciliation(self):
         workflow=(Path(__file__).resolve().parents[1]/'.github/workflows/collector-shadow-sync.yml').read_text(encoding='utf8')
-        self.assertIn('python -m scripts.sync_neon_primary_to_d1',workflow)
+        self.assertIn('python -m unittest scripts.test_sync_neon_primary_to_d1',workflow)
+        self.assertNotIn('python -m scripts.sync_neon_primary_to_d1',workflow)
         self.assertNotIn('python -m scripts.sync_collector_shadows --root',workflow)
         self.assertIn('contents: read',workflow)
-        self.assertIn('23 */2 * * *',workflow)
+        self.assertNotIn('workflow_dispatch:',workflow)
+        self.assertNotIn('schedule:',workflow)
         self.assertNotIn('git push',workflow)
 
 

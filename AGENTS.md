@@ -12,7 +12,7 @@
 | -------------------------------------- | --------------------------------------- |
 | `docs/STATUS.md`                       | состояние, очередь, решения владельца   |
 | `docs/architecture/release.md`         | релиз, проверки, откат, секреты         |
-| `docs/architecture/collectors.md`      | сборщики GitHub Actions → Neon → D1     |
+| `docs/architecture/collectors.md`      | сборщики GitHub Actions → D1     |
 | `docs/architecture/translations.md`    | конвейер переводов и проверок (блок B)  |
 | `docs/architecture/tension-index.md`   | индекс напряжённости: показатели, норма |
 | `docs/gpt-automations.md`              | контракт плановых задач GPT с сайтом    |
