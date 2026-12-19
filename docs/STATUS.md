@@ -4,14 +4,14 @@
 >
 > ✅ закрыто · ◐ частично / ждёт приёмки · ○ открыто · ⏸ пауза · ❓ ждёт решения владельца. `код есть` ≠ `CI green` ≠ `merged` ≠ `production` ≠ `live QA принят`.
 
-**Обновлено:** 18.12.2026 15:06 (время Израиля, UTC+2).
+**Обновлено:** 19.12.2026 05:41 (время Израиля, UTC+2).
 
 ## Production
 
 - Релиз: merge в `main` по путям приложения → coordinated release Pages + Editor + Monitor ([docs/architecture/release.md](architecture/release.md)). `docs/` и данные сборщиков релиз не запускают.
 - Разделы: Главная · Лента · События · Аналитики · Данные (нижняя панель на телефоне; порядок — владелец 29.11). Служебный пульт `/ops` — ссылка в подвале.
-- Последний релиз приложения: `06a1930` (16.12 19:10, калибровка индекса [#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385)), [app-check](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/49855212461) прошёл, job «Publish coordinated Pages and Workers» зелёный. Перед ним `3ef40df` (16.12 19:00, robots.txt [#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384), [app-check](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/49853178135)). После них в `main` только документы ([#383](https://github.com/ArrakturIL/regional-osint-feeds/pull/383), [#386](https://github.com/ArrakturIL/regional-osint-feeds/pull/386), [#387](https://github.com/ArrakturIL/regional-osint-feeds/pull/387)) и автокоммиты сборщиков.
-- Живая проверка 16.12: RU и HE отвечают 200; лента, досье, аналитики и реплика редактора обновлялись в последние полчаса; `live production smoke` 16.12 зелёный. Сборщик аналитиков падает примерно в 1 из 60 запусков на шаге Neon → D1 (следующий запуск догоняет).
+- Подтверждённый релиз перед отключением старой сверки: `670865c` (18.12, переключение спутникового сборщика), [Pages + Editor + Monitor](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/50342037319) зелёный. [Проверка production](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/50398874289) прошла.
+- Живая проверка 16.12: RU и HE отвечают 200; лента, досье, аналитики и реплика редактора обновлялись в последние полчаса; `live production smoke` 16.12 зелёный.
 
 ### С 04.12 в production
 
@@ -25,7 +25,7 @@
 
 ## 1. Открыто — по порядку
 
-◐ **Прямая запись снимков в D1.** Вариант A одобрен 18.12. Частоту сохраняем, продакшен ещё не переключён. Очередь и условия приёмки: [сборщики](architecture/collectors.md#перенос-на-прямую-запись-в-d1).
+✅ **Прямая запись снимков в D1.** Все 10 подтверждены штатными прогонами. [Последний источник](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/50436681466) сверён с D1. Старую сверку отключаем отдельным координированным релизом. [Схема и откат](architecture/collectors.md#перенос-на-прямую-запись-в-d1).
 
 1. ◐ **Калибровка индекса «Необычная активность».** Замер D1 за 14 дней до 16.12: спокойно 33 из 336 ч, половина срабатываний — официальные предупреждения (72 ч), уровень 4 не встречался, Израиль и Ливан/Сирия считали одни и те же борта. Правка по решению владельца 16.12 — [#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385): официальные 24 ч, уровень = семейства + 1, пороги авиации 5/4/4, борт в одном регионе. В production с 16.12 19:10; дальше — смотреть на `/ops`, как часто горит. Открытый вопрос: в «Выше нормы за неделю» предупреждение с `value = rule` не показывается (решение 03.12 «строго выше»), хотя входит в уровень.
 2. ◐ **Google Search Console: `/he` не индексируется.** Причина (16.12): `robots.txt` закрывал `/api/`, рендер Google видел только статическую оболочку. [#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384) открывает роботам публичные GET-эндпоинты (`/api/ops` закрыт), в production с 16.12 19:00. ❓ Шаг владельца: Search Console → URL Inspection → `/he` → «Запросить индексирование».

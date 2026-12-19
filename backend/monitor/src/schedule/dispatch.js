@@ -17,7 +17,6 @@ export const WORKFLOW_CADENCE = [
   { workflow: 'centcom-test.yml', source: 'centcom_dvids', every: 15, offset: 0 }, // */15 * * * *
   { workflow: 'gdelt.yml', source: 'gdelt_context', every: 60, offset: 37 }, // 37 * * * *
   { workflow: 'news-open-source-translation.yml', every: 120, offset: 17 }, // 17 */2 * * *
-  { workflow: 'collector-shadow-sync.yml', every: 120, offset: 23 }, // 23 */2 * * *
   { workflow: 'copernicus-analytics.yml', source: 'copernicus_ems', every: 360, offset: 13 }, // 13 */6 * * *
   { workflow: 'marad.yml', source: 'marad_official', every: 360, offset: 87 }, // 27 1,7,13,19 * * *
   { workflow: 'unosat-analyses.yml', source: 'unosat_analysis', every: 720, offset: 19 }, // 19 */12 * * *
