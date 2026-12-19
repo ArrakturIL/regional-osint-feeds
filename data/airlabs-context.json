@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-19T23:17:32Z",
+ "generated_at": "2026-12-19T23:55:15Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -1211,15 +1211,15 @@
    ]
   },
   "BEY": {
-   "checked_at": "2026-12-19T18:17:35Z",
-   "flights": 28,
+   "checked_at": "2026-12-19T23:55:15Z",
+   "flights": 42,
    "cancelled": 0,
-   "foreign": 26,
+   "foreign": 22,
    "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 57,
+   "delayed": 2,
+   "rows": 76,
    "capped": false,
-   "avg_delay": 59,
+   "avg_delay": 40,
    "cancelled_by": {},
    "history": [
     [
@@ -1613,20 +1613,29 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-19T23:55:15Z",
+     42,
+     0,
+     0,
+     2
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-12-19T18:17:35Z",
-   "flights": 47,
-   "cancelled": 0,
-   "foreign": 17,
+   "checked_at": "2026-12-19T23:55:15Z",
+   "flights": 51,
+   "cancelled": 1,
+   "foreign": 13,
    "foreign_cancelled": 0,
-   "delayed": 1,
+   "delayed": 2,
    "rows": 100,
    "capped": true,
-   "avg_delay": 40,
-   "cancelled_by": {},
+   "avg_delay": 54,
+   "cancelled_by": {
+    "RJ": 1
+   },
    "history": [
     [
      "2026-12-06T00:17:26Z",
@@ -2019,6 +2028,13 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-19T23:55:15Z",
+     51,
+     1,
+     0,
+     2
     ]
    ]
   },
