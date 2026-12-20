@@ -114,12 +114,28 @@ html[lang='he'] .rw-global-header .rw-site-links a.active {
   display: none;
 }
 
-/* Actions: language only. */
+/* Actions: theme switch (20.12) and language. */
 .rw-global-header .rw-site-actions {
   grid-area: actions;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.rw-global-header .rw-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--rw7-line-strong);
+  background: transparent;
+  color: var(--rw7-text-2);
+  cursor: pointer;
+}
+.rw-global-header .rw-theme-toggle:hover {
+  color: var(--rw7-text);
+  border-color: var(--rw7-mint);
 }
 .rw-global-header .rw-site-language {
   display: flex;

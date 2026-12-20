@@ -1,5 +1,5 @@
 import { assemble } from '../scripts/build.mjs';
-import { assembleStyles } from '../scripts/build-styles.mjs';
+import { buildAppCss } from '../scripts/build-styles.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { withBeacon } from '../scripts/beacon.mjs';
+import { withThemeBoot } from '../scripts/theme-boot.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'),
   dest = resolve(root, 'dist');
 const load = s => readFileSync(resolve(dest, s), 'utf8');
@@ -25,11 +26,12 @@ test('all eight locale routes retain exact document HTML', () => {
       const route = (lang === 'he' ? 'he/' : '') + (page === 'home' ? '' : page + '/') + 'index.html';
       assert.ok(existsSync(resolve(dest, route)));
       // F-06: only the asset version markers differ; each is the asset's own content hash.
-      // 20.11: plus the Web Analytics beacon before </head>, nothing else.
+      // 20.11: plus the Web Analytics beacon before </head>; 20.12: plus the
+      // theme boot script before the stylesheet. Nothing else.
       const out = load(route);
       assert.equal(
         out.replace(/\?v=[0-9a-f]{12}"/g, '?v=rw-editor-bottom-v16"'),
-        withBeacon(source),
+        withBeacon(withThemeBoot(source)),
         route + ' changed',
       );
       for (const name of ['react.js', 'react-dom.js', 'app.js', 'app.css'])
@@ -50,7 +52,7 @@ test('all eight locale routes retain exact document HTML', () => {
 });
 test('frontend CSS and JS exactly match their current modular assemblers', () => {
   assert.equal(load('assets/app.js'), assemble());
-  assert.equal(load('assets/app.css'), assembleStyles());
+  assert.equal(load('assets/app.css'), buildAppCss());
 });
 test('2077 theme: every self-hosted font URL resolves to a built file with a matching content hash; reduced motion is honoured', () => {
   const css = load('assets/app.css');

@@ -1,4 +1,4 @@
-import { assembleStyles } from './build-styles.mjs';
+import { buildAppCss } from './build-styles.mjs';
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { assemble } from './build.mjs';
 import { withBeacon } from './beacon.mjs';
+import { withThemeBoot } from './theme-boot.mjs';
 import { fontFiles, FONT_DIR } from './build-styles.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dest = resolve(root, 'dist');
@@ -27,7 +28,7 @@ const assetsOut = {
   'react.js': vendor,
   'react-dom.js': dom,
   'app.js': assemble(),
-  'app.css': assembleStyles(),
+  'app.css': buildAppCss(),
 };
 const hashes = {};
 for (const [name, body] of Object.entries(assetsOut)) {
@@ -45,7 +46,7 @@ for (const lang of ['ru', 'he'])
   for (const page of ['home', 'feed', 'events', 'data', 'analysts']) {
     const html = readFileSync(resolve(root, 'documents', lang, page + '.html'), 'utf8');
     const path = (lang === 'he' ? 'he/' : '') + (page === 'home' ? '' : page + '/') + 'index.html';
-    const out = withBeacon(versionDocument(html));
+    const out = withBeacon(versionDocument(withThemeBoot(html)));
     if (out === html || !/\?v=[0-9a-f]{12}"/.test(out)) throw Error('asset version not applied: ' + path);
     if (!out.includes('cloudflareinsights.com/beacon.min.js'))
       throw Error('analytics beacon not applied: ' + path);
@@ -62,7 +63,7 @@ for (const lang of ['ru', 'he'])
 // the SPA fallback, so a missing /assets/… file answers 404 instead of HTML.
 {
   const html = readFileSync(resolve(root, 'documents', '404.html'), 'utf8'),
-    out = versionDocument(html);
+    out = versionDocument(withThemeBoot(html));
   if (out === html) throw Error('asset version not applied: 404.html');
   write('404.html', out);
 }

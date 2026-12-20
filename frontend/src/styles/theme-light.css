@@ -1,0 +1,12 @@
+/* Light theme: hand corrections (owner agreed 20.12, readers' request).
+   Colours themselves come from scripts/theme-light.mjs: every literal colour of
+   the dark CSS gets a contrast-preserving light twin under html[data-theme="light"].
+   Here only what a custom property cannot reach. */
+html[data-theme="light"]{color-scheme:light}
+html[data-theme="light"] .rw-archive-field input[type="date"]{color-scheme:light}
+/* Hero contour field: the SVG data URI carries its stroke colour inside. */
+html[data-theme="light"] .page-intro::before{
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 400'%3E%3Cg fill='none' stroke='%230b6b43'%3E%3Cellipse cx='560' cy='200' rx='330' ry='160' stroke-opacity='.10'/%3E%3Cellipse cx='560' cy='200' rx='250' ry='122' stroke-opacity='.14'/%3E%3Cellipse cx='560' cy='200' rx='170' ry='84' stroke-opacity='.19'/%3E%3Cellipse cx='560' cy='200' rx='95' ry='47' stroke-opacity='.25'/%3E%3C/g%3E%3C/svg%3E") right center/auto 100% no-repeat,
+    radial-gradient(circle,rgba(11,107,67,.10) 1px,transparent 1.2px) 0 0/24px 24px}
+html[data-theme="light"][dir="rtl"] .page-intro::before{background-position:left center,0 0}

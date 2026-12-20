@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { withLightTheme } from './theme-light.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,6 +34,16 @@ export function assembleStyles({ includeRefinements = true } = {}) {
     css += readFileSync(resolve(frontendRoot, 'src/styles/pages.e.css'), 'utf8');
   }
   return css;
+}
+
+// 20.12 light theme: the published app.css. Every colour of the dark source
+// becomes a token with a light twin, then the hand corrections. The dark output
+// computes to the same colours as assembleStyles().
+export function buildAppCss() {
+  return withLightTheme(
+    assembleStyles(),
+    readFileSync(resolve(frontendRoot, 'src/styles/theme-light.css'), 'utf8'),
+  );
 }
 
 // Self-hosted variable fonts (OFL, frontend/vendor/fonts): each URL carries a

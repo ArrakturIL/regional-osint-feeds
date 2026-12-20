@@ -1,4 +1,4 @@
-import { D, UI_HE, h, t } from '../../app/runtime.js';
+import { D, UI_HE, h, t, useEffect, useState } from '../../app/runtime.js';
 import { UiIcon } from '../UiIcon/UiIcon.js';
 // Q6 (QA 19.11): the post id is the segment after "analysts", not the last
 // segment — "/he/analysts/" used to switch to "/analysts/analysts".
@@ -8,6 +8,37 @@ export function analystPostSuffix(pathname) {
     .filter(Boolean);
   const post = parts[parts.indexOf('analysts') + 1];
   return parts.includes('analysts') && post ? '/' + encodeURIComponent(post) : '';
+}
+// 20.12 (readers' request, owner agreed): light/dark switch. The theme itself is
+// set before the first paint by the inline boot script (scripts/theme-boot.mjs),
+// which follows the device until the reader picks the other theme; the button
+// only talks to window.rwTheme. Without it (no boot script) there is no button.
+export function themeToggleLabel(theme, he) {
+  return theme === 'light'
+    ? he
+      ? 'מעבר לערכה כהה'
+      : 'Включить тёмную тему'
+    : he
+      ? 'מעבר לערכה בהירה'
+      : 'Включить светлую тему';
+}
+export function ThemeToggle({ he }) {
+  const api = typeof window !== 'undefined' ? window.rwTheme : null;
+  const [theme, setTheme] = useState(api ? api.get() : 'dark');
+  useEffect(() => (api ? api.subscribe(setTheme) : undefined), [api]);
+  if (!api) return null;
+  const label = themeToggleLabel(theme, he);
+  return h(
+    'button',
+    {
+      type: 'button',
+      className: 'rw-theme-toggle',
+      'aria-label': label,
+      title: label,
+      onClick: () => api.set(theme === 'light' ? 'dark' : 'light'),
+    },
+    h(UiIcon, { name: theme === 'light' ? 'moon' : 'sun', size: 18 }),
+  );
 }
 // 28.11 redesign step 2 (owner 27.11: «шапка непонятная и отвлекает»): the
 // header keeps the brand and the language switch only. The source counter
@@ -103,6 +134,7 @@ export function GlobalHeader({ active, go, routeHref }) {
     h(
       'div',
       { className: 'rw-site-actions' },
+      h(ThemeToggle, { he }),
       h(
         'div',
         { className: 'rw-site-language', dir: 'ltr', 'aria-label': he ? 'בחירת שפה' : 'Выбор языка' },
