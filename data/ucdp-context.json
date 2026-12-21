@@ -1,24 +1,16 @@
 {
   "source": "ucdp_ged_candidate",
-  "version": "26.0.10",
-  "generated_at": "2026-12-21T02:41:45Z",
+  "version": "26.0.11",
+  "generated_at": "2026-12-21T09:37:44Z",
   "releases": [
+    "26.0.11",
     "26.0.10",
     "26.0.9",
-    "26.0.8",
-    "26.0.7"
+    "26.0.8"
   ],
-  "events_total": 1383,
+  "events_total": 1537,
   "regions": {
     "israel": {
-      "2026-07": {
-        "events": 99,
-        "deaths_best": 177,
-        "deaths_civilians": 31,
-        "state": 93,
-        "nonstate": 0,
-        "onesided": 6
-      },
       "2026-08": {
         "events": 60,
         "deaths_best": 101,
@@ -42,17 +34,25 @@
         "state": 107,
         "nonstate": 0,
         "onesided": 0
+      },
+      "2026-11": {
+        "events": 94,
+        "deaths_best": 162,
+        "deaths_civilians": 33,
+        "state": 89,
+        "nonstate": 2,
+        "onesided": 3
+      },
+      "2026-12": {
+        "events": 1,
+        "deaths_best": 1,
+        "deaths_civilians": 1,
+        "state": 1,
+        "nonstate": 0,
+        "onesided": 0
       }
     },
     "lebanon_syria": {
-      "2026-07": {
-        "events": 65,
-        "deaths_best": 2382,
-        "deaths_civilians": 54,
-        "state": 24,
-        "nonstate": 9,
-        "onesided": 32
-      },
       "2026-08": {
         "events": 62,
         "deaths_best": 90,
@@ -76,17 +76,17 @@
         "state": 27,
         "nonstate": 13,
         "onesided": 60
+      },
+      "2026-11": {
+        "events": 77,
+        "deaths_best": 100,
+        "deaths_civilians": 54,
+        "state": 22,
+        "nonstate": 11,
+        "onesided": 44
       }
     },
     "iran": {
-      "2026-07": {
-        "events": 39,
-        "deaths_best": 98,
-        "deaths_civilians": 19,
-        "state": 32,
-        "nonstate": 0,
-        "onesided": 7
-      },
       "2026-08": {
         "events": 12,
         "deaths_best": 15,
@@ -110,6 +110,14 @@
         "state": 16,
         "nonstate": 0,
         "onesided": 1
+      },
+      "2026-11": {
+        "events": 10,
+        "deaths_best": 11,
+        "deaths_civilians": 3,
+        "state": 9,
+        "nonstate": 0,
+        "onesided": 1
       }
     },
     "gulf": {
@@ -128,17 +136,17 @@
         "state": 11,
         "nonstate": 0,
         "onesided": 0
+      },
+      "2026-11": {
+        "events": 4,
+        "deaths_best": 64,
+        "deaths_civilians": 1,
+        "state": 4,
+        "nonstate": 0,
+        "onesided": 0
       }
     },
     "red_sea": {
-      "2026-07": {
-        "events": 43,
-        "deaths_best": 166,
-        "deaths_civilians": 17,
-        "state": 31,
-        "nonstate": 9,
-        "onesided": 3
-      },
       "2026-08": {
         "events": 115,
         "deaths_best": 697,
@@ -162,17 +170,25 @@
         "state": 252,
         "nonstate": 3,
         "onesided": 7
+      },
+      "2026-11": {
+        "events": 217,
+        "deaths_best": 865,
+        "deaths_civilians": 382,
+        "state": 213,
+        "nonstate": 1,
+        "onesided": 3
+      },
+      "2026-12": {
+        "events": 1,
+        "deaths_best": 1,
+        "deaths_civilians": 0,
+        "state": 1,
+        "nonstate": 0,
+        "onesided": 0
       }
     },
     "iraq": {
-      "2026-07": {
-        "events": 6,
-        "deaths_best": 44,
-        "deaths_civilians": 0,
-        "state": 5,
-        "nonstate": 0,
-        "onesided": 1
-      },
       "2026-08": {
         "events": 1,
         "deaths_best": 2,
@@ -196,153 +212,161 @@
         "state": 4,
         "nonstate": 0,
         "onesided": 0
+      },
+      "2026-11": {
+        "events": 2,
+        "deaths_best": 4,
+        "deaths_civilians": 0,
+        "state": 2,
+        "nonstate": 0,
+        "onesided": 0
       }
     }
   },
   "latest": [
     {
-      "id": 650492,
-      "date": "2026-10-31",
+      "id": 653368,
+      "date": "2026-12-10",
       "region": "red_sea",
       "country": "Yemen (North Yemen)",
-      "where": "Heijah Al-Abd valley and the Al-Duhay-Karbah area, towards the Al-Rubu’ market area and the Al-Muqatara area",
+      "where": "battlefronts in Al-Jawf Governorate",
       "side_a": "Government of Yemen (North Yemen)",
       "side_b": "Forces of the Presidential Leadership Council",
       "type": "state",
-      "deaths_best": 24,
+      "deaths_best": 1,
       "deaths_civilians": 0
     },
     {
-      "id": 650498,
-      "date": "2026-10-31",
-      "region": "red_sea",
-      "country": "Yemen (North Yemen)",
-      "where": "Al-Rubu’ market (area)",
-      "side_a": "Government of Yemen (North Yemen)",
-      "side_b": "Forces of the Presidential Leadership Council",
-      "type": "state",
-      "deaths_best": 5,
-      "deaths_civilians": 0
-    },
-    {
-      "id": 647725,
-      "date": "2026-10-31",
-      "region": "lebanon_syria",
-      "country": "Syria",
-      "where": "Al-Nafous neighborhood of Manbij",
-      "side_a": "XXX652",
-      "side_b": "Civilians",
-      "type": "onesided",
-      "deaths_best": 2,
-      "deaths_civilians": 2
-    },
-    {
-      "id": 647834,
-      "date": "2026-10-31",
-      "region": "red_sea",
-      "country": "Yemen (North Yemen)",
-      "where": "Al Marar in Hayfan.",
-      "side_a": "Government of Yemen (North Yemen)",
-      "side_b": "Forces of the Presidential Leadership Council",
-      "type": "state",
-      "deaths_best": 2,
-      "deaths_civilians": 2
-    },
-    {
-      "id": 648190,
-      "date": "2026-10-31",
+      "id": 652224,
+      "date": "2026-12-07",
       "region": "israel",
       "country": "Israel",
-      "where": "Al-Balakhia area in Al-Shati camp",
+      "where": "town of Abasan al-Kabira, east of Khan Younis",
       "side_a": "Government of Israel",
       "side_b": "Hamas",
       "type": "state",
-      "deaths_best": 2,
-      "deaths_civilians": 0
-    },
-    {
-      "id": 648507,
-      "date": "2026-10-31",
-      "region": "red_sea",
-      "country": "Yemen (North Yemen)",
-      "where": "Al-Jawf province",
-      "side_a": "Government of Yemen (North Yemen)",
-      "side_b": "Forces of the Presidential Leadership Council",
-      "type": "state",
-      "deaths_best": 2,
-      "deaths_civilians": 0
-    },
-    {
-      "id": 650501,
-      "date": "2026-10-31",
-      "region": "red_sea",
-      "country": "Yemen (North Yemen)",
-      "where": "\"Huwaishian\" mountains in the Khabb wa ash-Sha'af district",
-      "side_a": "Government of Yemen (North Yemen)",
-      "side_b": "Forces of the Presidential Leadership Council",
-      "type": "state",
-      "deaths_best": 2,
-      "deaths_civilians": 0
-    },
-    {
-      "id": 647727,
-      "date": "2026-10-31",
-      "region": "lebanon_syria",
-      "country": "Syria",
-      "where": "Qamishli",
-      "side_a": "XXX652",
-      "side_b": "Civilians",
-      "type": "onesided",
       "deaths_best": 1,
       "deaths_civilians": 1
     },
     {
-      "id": 647732,
-      "date": "2026-10-31",
+      "id": 651932,
+      "date": "2026-11-30",
+      "region": "gulf",
+      "country": "Saudi Arabia",
+      "where": "Al-Thuwaylah, a village in Saudi Arabia's southwestern Asir region near the border with Yemen.",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
+      "deaths_best": 60,
+      "deaths_civilians": 0
+    },
+    {
+      "id": 651905,
+      "date": "2026-11-30",
+      "region": "red_sea",
+      "country": "Yemen (North Yemen)",
+      "where": "",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
+      "deaths_best": 3,
+      "deaths_civilians": 0
+    },
+    {
+      "id": 651923,
+      "date": "2026-11-30",
+      "region": "red_sea",
+      "country": "Yemen (North Yemen)",
+      "where": "Akhwan area of Al-Safra district",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
+      "deaths_best": 3,
+      "deaths_civilians": 3
+    },
+    {
+      "id": 651924,
+      "date": "2026-11-30",
+      "region": "red_sea",
+      "country": "Yemen (North Yemen)",
+      "where": "Wadi Jurf in Ghafirah subdistrict, in the border district of Al-Dhahir",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
+      "deaths_best": 3,
+      "deaths_civilians": 3
+    },
+    {
+      "id": 652509,
+      "date": "2026-11-30",
+      "region": "red_sea",
+      "country": "Yemen (North Yemen)",
+      "where": "As Saram in As Salmi of Dimnat Khadir.",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
+      "deaths_best": 3,
+      "deaths_civilians": 3
+    },
+    {
+      "id": 651904,
+      "date": "2026-11-30",
+      "region": "red_sea",
+      "country": "Yemen (North Yemen)",
+      "where": "Jabal al-Hijra area of the al-Qawzi village in the al-Qanawis district, Hodeidah",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
+      "deaths_best": 2,
+      "deaths_civilians": 2
+    },
+    {
+      "id": 652048,
+      "date": "2026-11-30",
       "region": "lebanon_syria",
       "country": "Syria",
-      "where": "Al-Jabriyah neighborhood of Aleppo city",
+      "where": "Suwaidan Jazira in the eastern Deir ez-Zor countryside",
       "side_a": "XXX652",
-      "side_b": "Civilians",
-      "type": "onesided",
+      "side_b": "XXX652",
+      "type": "nonstate",
+      "deaths_best": 2,
+      "deaths_civilians": 0
+    },
+    {
+      "id": 652191,
+      "date": "2026-11-30",
+      "region": "israel",
+      "country": "Israel",
+      "where": "center of Khan Younis city, al-Sekkah Street",
+      "side_a": "Government of Israel",
+      "side_b": "Hamas",
+      "type": "state",
+      "deaths_best": 2,
+      "deaths_civilians": 2
+    },
+    {
+      "id": 651927,
+      "date": "2026-11-30",
+      "region": "red_sea",
+      "country": "Yemen (North Yemen)",
+      "where": "Al-Jarr in Abs district.",
+      "side_a": "Government of Yemen (North Yemen)",
+      "side_b": "Forces of the Presidential Leadership Council",
+      "type": "state",
       "deaths_best": 1,
       "deaths_civilians": 1
     },
     {
-      "id": 648186,
-      "date": "2026-10-31",
-      "region": "israel",
-      "country": "Israel",
-      "where": "near Tibah Towers, northwest of al-Mawasi in Khan Younis",
-      "side_a": "Government of Israel",
-      "side_b": "Hamas",
-      "type": "state",
-      "deaths_best": 1,
-      "deaths_civilians": 0
-    },
-    {
-      "id": 648187,
-      "date": "2026-10-31",
-      "region": "israel",
-      "country": "Israel",
-      "where": "near the Electricity Company in the northern part of al-Nusseirat refugee camp",
-      "side_a": "Government of Israel",
-      "side_b": "Hamas",
-      "type": "state",
-      "deaths_best": 1,
-      "deaths_civilians": 0
-    },
-    {
-      "id": 647830,
-      "date": "2026-10-30",
+      "id": 651930,
+      "date": "2026-11-30",
       "region": "red_sea",
       "country": "Yemen (North Yemen)",
-      "where": "Al Masahin in Ash Samayatayn",
+      "where": "Al-Shamayatayn district in Taiz Governorate",
       "side_a": "Government of Yemen (North Yemen)",
       "side_b": "Forces of the Presidential Leadership Council",
       "type": "state",
-      "deaths_best": 6,
-      "deaths_civilians": 6
+      "deaths_best": 1,
+      "deaths_civilians": 1
     }
   ],
   "citation": "UCDP Georeferenced Event Dataset (GED) Candidate, Uppsala University"
