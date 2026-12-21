@@ -7,5 +7,8 @@ export const RW_ICON_PATHS = {
   activity: 'M4 5h16M4 12h7l2-4 3 8 2-4h2M4 19h16',
   users:
     'M16 20v-2c0-2-2-4-5-4s-5 2-5 4v2M11 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM18 9a3 3 0 0 1 0 6M19 17a4 4 0 0 1 2 3',
+  // 20.12 theme switch: the icon shows the theme a press turns on.
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   newspaper: 'M4 4h12v14a4 4 0 0 0 4 4H8a4 4 0 0 1-4-4V4zm4 4h5M8 12h5M8 16h5M16 8h4v10a2 2 0 0 1-4 0',
 };

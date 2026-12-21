@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { assembleStyles } from '../scripts/build-styles.mjs';
+import { assembleStyles, buildAppCss } from '../scripts/build-styles.mjs';
 
 const depthProblem = css => {
   let d = 0;
@@ -31,4 +31,5 @@ test('every source stylesheet has balanced braces', () => {
 
 test('the emitted bundle has balanced braces', () => {
   assert.equal(depthProblem(assembleStyles()), '');
+  assert.equal(depthProblem(buildAppCss()), '', 'published app.css with the light theme');
 });
