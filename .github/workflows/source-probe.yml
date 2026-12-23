@@ -22,8 +22,14 @@ jobs:
           import urllib.error
           import urllib.request
           SOURCES = {
-              "marad_advisories": "https://www.maritime.dot.gov/msci-advisories",
-              "avioadsb_public_one_sample": "https://avioadsb.org/v1/point/26.5/56.4/60",
+              "il_feed": "https://il.usembassy.gov/feed/",
+              "il_alert_feed": "https://il.usembassy.gov/category/alert/feed/",
+              "il_wpjson": "https://il.usembassy.gov/wp-json/wp/v2/posts?per_page=5",
+              "lb_feed": "https://lb.usembassy.gov/feed/",
+              "il_robots": "https://il.usembassy.gov/robots.txt",
+              "gnews": "https://news.google.com/rss/search?q=site:usembassy.gov+%22security+alert%22+when:7d&hl=en-US&gl=US&ceid=US:en",
+              "osac": "https://www.osac.gov/",
+              "state_rss_page": "https://travel.state.gov/content/travel/en/rss.html",
           }
           for name, url in SOURCES.items():
               try:
@@ -35,11 +41,12 @@ jobs:
                       body = response.read(200_001).decode("utf-8", "replace")
                       result = {"name": name, "http": response.status,
                                 "length_preview": len(body), "content_type": response.headers.get("Content-Type")}
+                      result["head"] = body[:300]
                       if name == "marad_advisories":
                           result["active_section"] = bool(re.search("Active Advisories", body, re.I))
                           result["numbered_2026"] = len(set(re.findall(r"2026-0\\d{2}", body)))
                           result["region_keywords"] = any(word in body.lower() for word in ("hormuz", "persian gulf", "red sea"))
-                      else:
+                      elif False:
                           try:
                               data=json.loads(body)
                               result["aircraft_count"]=len(data.get("ac", []))
