@@ -1,4 +1,4 @@
-import { D, UI_HE, h, t, useEffect, useState } from '../../app/runtime.js';
+import { D, UI_HE, h, t, useEffect, useRef, useState } from '../../app/runtime.js';
 import { UiIcon } from '../UiIcon/UiIcon.js';
 // Q6 (QA 19.11): the post id is the segment after "analysts", not the last
 // segment — "/he/analysts/" used to switch to "/analysts/analysts".
@@ -9,35 +9,135 @@ export function analystPostSuffix(pathname) {
   const post = parts[parts.indexOf('analysts') + 1];
   return parts.includes('analysts') && post ? '/' + encodeURIComponent(post) : '';
 }
-// 20.12 (readers' request, owner agreed): light/dark switch. The theme itself is
-// set before the first paint by the inline boot script (scripts/theme-boot.mjs),
-// which follows the device until the reader picks the other theme; the button
-// only talks to window.rwTheme. Without it (no boot script) there is no button.
-export function themeToggleLabel(theme, he) {
-  return theme === 'light'
-    ? he
-      ? 'מעבר לערכה כהה'
-      : 'Включить тёмную тему'
-    : he
-      ? 'מעבר לערכה בהירה'
-      : 'Включить светлую тему';
+// Display settings (20.12 light theme; 23.12 owner: a choice «как на
+// устройстве» and a text size for a reader with weak sight). One «Aa» button
+// opens a small panel: theme (light / dark / device) and text size (three steps).
+// Both are applied before the first paint by the inline boot script
+// (scripts/theme-boot.mjs); the panel only talks to window.rwTheme. Without it
+// (no boot script) there is no button.
+export function viewText(he) {
+  return he ? VIEW_HE : VIEW_RU;
 }
-export function ThemeToggle({ he }) {
+const VIEW_RU = {
+    open: 'Вид: тема и размер текста',
+    theme: 'Тема',
+    light: 'Светлая',
+    dark: 'Тёмная',
+    system: 'Как на устройстве',
+    size: 'Размер текста',
+    sizes: ['Обычный', 'Крупный', 'Очень крупный'],
+};
+const VIEW_HE = {
+    open: 'תצוגה: ערכת צבעים וגודל טקסט',
+    theme: 'ערכת צבעים',
+    light: 'בהירה',
+    dark: 'כהה',
+    system: 'לפי המכשיר',
+    size: 'גודל טקסט',
+    sizes: ['רגיל', 'גדול', 'גדול מאוד'],
+};
+export function DisplaySettings({ he }) {
   const api = typeof window !== 'undefined' ? window.rwTheme : null;
-  const [theme, setTheme] = useState(api ? api.get() : 'dark');
-  useEffect(() => (api ? api.subscribe(setTheme) : undefined), [api]);
+  const [state, setState] = useState(api ? api.state() : { theme: 'dark', choice: 'system', size: '0' });
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const button = useRef(null);
+  useEffect(() => (api ? api.subscribe(setState) : undefined), [api]);
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current && button.current.focus();
+    };
+    const onDown = e => {
+      if (box.current && !box.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [open]);
   if (!api) return null;
-  const label = themeToggleLabel(theme, he);
+  const tx = viewText(he);
+  const option = (key, pressed, label, onClick, content) =>
+    h(
+      'button',
+      {
+        key,
+        type: 'button',
+        className: 'rw-view-option',
+        'aria-pressed': pressed ? 'true' : 'false',
+        onClick,
+      },
+      content || label,
+    );
   return h(
-    'button',
-    {
-      type: 'button',
-      className: 'rw-theme-toggle',
-      'aria-label': label,
-      title: label,
-      onClick: () => api.set(theme === 'light' ? 'dark' : 'light'),
-    },
-    h(UiIcon, { name: theme === 'light' ? 'moon' : 'sun', size: 18 }),
+    'div',
+    { className: 'rw-view', ref: box },
+    h(
+      'button',
+      {
+        type: 'button',
+        ref: button,
+        className: 'rw-view-toggle',
+        'aria-label': tx.open,
+        title: tx.open,
+        'aria-expanded': open ? 'true' : 'false',
+        'aria-controls': 'rw-view-panel',
+        onClick: () => setOpen(!open),
+      },
+      h('span', { 'aria-hidden': 'true' }, 'Aa'),
+    ),
+    open
+      ? h(
+          'div',
+          {
+            className: 'rw-view-panel',
+            id: 'rw-view-panel',
+            role: 'group',
+            'aria-label': tx.open,
+            dir: he ? 'rtl' : 'ltr',
+          },
+          h('p', { className: 'rw-view-label', id: 'rw-view-theme' }, tx.theme),
+          h(
+            'div',
+            { className: 'rw-view-options rw-view-themes', role: 'group', 'aria-labelledby': 'rw-view-theme' },
+            ...[
+              ['light', 'sun'],
+              ['dark', 'moon'],
+              ['system', 'device'],
+            ].map(([c, icon]) =>
+              option(c, state.choice === c, tx[c], () => api.set(c), [
+                h(UiIcon, { key: 'i', name: icon, size: 16 }),
+                h('span', { key: 't' }, tx[c]),
+              ]),
+            ),
+          ),
+          h('p', { className: 'rw-view-label', id: 'rw-view-size' }, tx.size),
+          h(
+            'div',
+            { className: 'rw-view-options rw-view-sizes', role: 'group', 'aria-labelledby': 'rw-view-size' },
+            ...tx.sizes.map((label, i) =>
+              h(
+                'button',
+                {
+                  key: i,
+                  type: 'button',
+                  className: 'rw-view-option rw-view-size-' + i,
+                  'aria-pressed': state.size === String(i) ? 'true' : 'false',
+                  'aria-label': label,
+                  title: label,
+                  onClick: () => api.setSize(String(i)),
+                },
+                h('span', { 'aria-hidden': 'true' }, he ? 'א' : 'A'),
+              ),
+            ),
+          ),
+        )
+      : null,
   );
 }
 // 28.11 redesign step 2 (owner 27.11: «шапка непонятная и отвлекает»): the
@@ -134,7 +234,7 @@ export function GlobalHeader({ active, go, routeHref }) {
     h(
       'div',
       { className: 'rw-site-actions' },
-      h(ThemeToggle, { he }),
+      h(DisplaySettings, { he }),
       h(
         'div',
         { className: 'rw-site-language', dir: 'ltr', 'aria-label': he ? 'בחירת שפה' : 'Выбор языка' },

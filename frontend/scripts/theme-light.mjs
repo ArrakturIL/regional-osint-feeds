@@ -17,8 +17,8 @@
 // glow, so dark colours in box-shadow/text-shadow/filter stay black and lighter.
 // Hand-written corrections live in src/styles/theme-light.css.
 
-// The dark page background #07110d mirrors to #f2f8f4-ish: light, not glaring.
-export const MIRROR_K = 0.0555 * 0.93;
+// The dark page mirrors to the hand-picked paper's luminance (see LIGHT_PALETTE).
+export const MIRROR_K = 0.0555 * (0.796 + 0.05); // page #e3e8e4, Y ≈ 0.80
 
 const srgbToLinear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const linearToSrgb = c => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -66,19 +66,31 @@ function fit(L, C, H) {
 }
 const toRgb = lch => oklchToLinear(lch).map(c => Math.round(255 * linearToSrgb(Math.min(1, Math.max(0, c)))));
 
-// The mirror of a bright accent is nearly black and would merge with body text.
-// The brand accents get hand-picked light values instead; the test checks each
-// one at ≥ 4.5:1 on every light surface.
-export const LIGHT_ACCENTS = Object.freeze({
-  '#9ff5c6': '#0b6b43', // mint: links, active tab, marks
-  '#83e7ad': '#0b6b43', // legacy brand green
-  '#f3a59b': '#a3281f', // urgent
-  '#efd09a': '#7a4f00', // important
+// 23.12 (owner: «сильно яркая, тексты тонкие»): the main palette is set by
+// hand. Paper is a soft grey-green, cards sit a step lighter than the page (raised,
+// as on paper), text is a deep green-black, the accents are darker than their
+// mirrors so they stay apart from body text. The test checks every text colour
+// at ≥ 4.5:1 on every surface and the strong line at ≥ 3:1. Colours not listed
+// here are mirrored around the same paper (MIRROR_K).
+export const LIGHT_PALETTE = Object.freeze({
+  '#07110d': '#e3e8e4', // --rw7-bg: page
+  '#0c1a15': '#edf1ed', // --rw7-panel: cards
+  '#10221b': '#f2f5f2', // --rw7-panel-2
+  '#15291f': '#e5ebe6', // --rw7-hover
+  '#2a5241': '#a3b6ab', // --rw7-line
+  '#3d7058': '#6c8577', // --rw7-line-strong
+  '#e9fbf1': '#16221c', // --rw7-text
+  '#c4e0d0': '#2b3c33', // --rw7-text-2
+  '#9cc5af': '#3d5246', // --rw7-text-3
+  '#9ff5c6': '#0a6640', // --rw7-mint: links, active tab, marks
+  '#83e7ad': '#0a6640', // legacy brand green
+  '#f3a59b': '#9e261d', // --rw7-urgent
+  '#efd09a': '#714800', // --rw7-important
 });
 
 // Colour of the same hue and chroma whose luminance is the mirror of the input's.
 export function mirror(rgb) {
-  const fixed = LIGHT_ACCENTS[toHex(rgb)];
+  const fixed = LIGHT_PALETTE[toHex(rgb)];
   if (fixed) return parseHex(fixed).rgb;
   const target = Math.min(1, Math.max(0, MIRROR_K / (luminance(rgb) + 0.05) - 0.05));
   const [, C0, H] = rgbToOklch(rgb);

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { withLightTheme } from './theme-light.mjs';
+import { scaleFontSizes, textScaleCss } from './text-scale.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,13 +37,18 @@ export function assembleStyles({ includeRefinements = true } = {}) {
   return css;
 }
 
-// 20.12 light theme: the published app.css. Every colour of the dark source
-// becomes a token with a light twin, then the hand corrections. The dark output
-// computes to the same colours as assembleStyles().
+// The published app.css. 23.12 text size: every font size is multiplied by
+// --rw-text (scripts/text-scale.mjs). 20.12 light theme: every colour of the dark
+// source becomes a token with a light twin, then the hand corrections. The dark
+// output at normal text size computes to the same values as assembleStyles().
 export function buildAppCss() {
-  return withLightTheme(
-    assembleStyles(),
-    readFileSync(resolve(frontendRoot, 'src/styles/theme-light.css'), 'utf8'),
+  return (
+    withLightTheme(
+      scaleFontSizes(assembleStyles()),
+      readFileSync(resolve(frontendRoot, 'src/styles/theme-light.css'), 'utf8'),
+    ) +
+    textScaleCss() +
+    readFileSync(resolve(frontendRoot, 'src/styles/text-size.css'), 'utf8')
   );
 }
 
