@@ -653,7 +653,7 @@ test('C-05 reconcile preserves measured discovery timestamp per attributed sourc
           if (sql.includes('SELECT article_id,event_id FROM news_event_members')) return { results: [] };
           if (
             sql.startsWith(
-              'SELECT event_id,representative_id,priority,signature,sources_json FROM news_event_groups',
+              'SELECT event_id,representative_id,topic,priority,signature,sources_json FROM news_event_groups',
             )
           )
             return { results: [] };
@@ -1117,7 +1117,7 @@ function reconcileDb(pool, state) {
             };
           if (
             sql.startsWith(
-              'SELECT event_id,representative_id,priority,signature,sources_json FROM news_event_groups',
+              'SELECT event_id,representative_id,topic,priority,signature,sources_json FROM news_event_groups',
             )
           )
             return { results: [...state.groups.values()] };
@@ -1134,8 +1134,8 @@ function reconcileDb(pool, state) {
       for (const w of items) {
         writes.push(w);
         if (w.sql.startsWith('INSERT INTO news_event_groups(')) {
-          const [event_id, representative_id, , priority, , , , , , , sources_json, signature] = w.args;
-          state.groups.set(event_id, { event_id, representative_id, priority, signature, sources_json });
+          const [event_id, representative_id, topic, priority, , , , , , , sources_json, signature] = w.args;
+          state.groups.set(event_id, { event_id, representative_id, topic, priority, signature, sources_json });
         } else if (w.sql.startsWith('INSERT INTO news_event_members('))
           state.members.set(w.args[0], w.args[1]);
       }

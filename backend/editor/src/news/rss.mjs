@@ -1,4 +1,4 @@
-import { analyze } from './events.mjs';
+import { analyze, publisher, POLITICS_ONLY } from './events.mjs';
 import { checkFeedSummary } from './integrity.mjs';
 
 function decode(s) {
@@ -49,6 +49,7 @@ export function entries(xml, feed, now) {
     if (!title || !link || !Number.isFinite(pub) || pub > now + 600000 || pub < now - 72 * 3600000) continue;
     const a = analyze({ id: link, source: feed[0], headline: title, summary, published_ms: pub });
     if (a.policy !== 'candidate') continue;
+    if (POLITICS_ONLY.has(publisher(feed[0])) && a.topic !== 'politics') continue;
     out.push({ source: feed[0], title, summary, link, pub, score: a.score });
   }
   return out;
