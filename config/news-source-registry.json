@@ -88,7 +88,7 @@
       "name": "Maariv",
       "publisher": "maariv",
       "language": "he",
-      "feed_url": "https://www.maariv.co.il/Rss/RssChadashot",
+      "feed_url": "https://www.maariv.co.il/rss/rsschadashot",
       "origin": "existing_production",
       "probe": true,
       "public_enabled": true,
