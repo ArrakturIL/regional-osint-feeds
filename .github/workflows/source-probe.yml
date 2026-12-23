@@ -22,16 +22,14 @@ jobs:
           import urllib.error
           import urllib.request
           SOURCES = {
-              "il_feed": "https://il.usembassy.gov/feed/",
-              "il_alert_feed": "https://il.usembassy.gov/category/alert/feed/",
-              "il_wpjson": "https://il.usembassy.gov/wp-json/wp/v2/posts?per_page=5",
-              "lb_feed": "https://lb.usembassy.gov/feed/",
-              "il_robots": "https://il.usembassy.gov/robots.txt",
-              "gnews": "https://news.google.com/rss/search?q=site:usembassy.gov+%22security+alert%22+when:7d&hl=en-US&gl=US&ceid=US:en",
-              "osac": "https://www.osac.gov/",
-              "state_rss_page": "https://travel.state.gov/content/travel/en/rss.html",
+              "gdelt_domain": "https://api.gdeltproject.org/api/v2/doc/doc?query=domain:usembassy.gov&mode=artlist&format=json&maxrecords=60&timespan=14d&sort=datedesc",
+              "govdelivery": "https://public.govdelivery.com/accounts/USSTATEBPA/subscriber/new",
+              "osac_feed": "https://www.osac.gov/Content/Browse/Report?subContentTypes=Alerts",
+              "gdelt_domain2": "https://api.gdeltproject.org/api/v2/doc/doc?query=%22security%20alert%22%20domainis:il.usembassy.gov&mode=artlist&format=json&maxrecords=60&timespan=3m&sort=datedesc",
           }
+          import time
           for name, url in SOURCES.items():
+              time.sleep(6)
               try:
                   req = urllib.request.Request(url, headers={
                       "User-Agent": "regional-osint-feeds/1.0 (public-source validation)",
@@ -41,7 +39,7 @@ jobs:
                       body = response.read(200_001).decode("utf-8", "replace")
                       result = {"name": name, "http": response.status,
                                 "length_preview": len(body), "content_type": response.headers.get("Content-Type")}
-                      result["head"] = body[:300]
+                      result["head"] = body[:6000]
                       if name == "marad_advisories":
                           result["active_section"] = bool(re.search("Active Advisories", body, re.I))
                           result["numbered_2026"] = len(set(re.findall(r"2026-0\\d{2}", body)))
