@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { VIA_GITHUB } from '../../backend/editor/src/news/github-mirror.mjs';
 import { FEEDS } from '../../backend/editor/src/news/events.mjs';
 import { scan } from '../../backend/editor/src/news/scan.mjs';
 import editor from '../../backend/editor/src/index.js';
@@ -84,10 +85,17 @@ test('successful scan writes exactly one ordered D1 digest and retains unchanged
   const { env, calls, coreCalls, aiCalls } = makeEnv();
   await withEmptyRss(async requests => {
     const out = await scan(env);
-    assert.equal(requests.length, FEEDS.length, 'each of 12 RSS sources checked once');
+    assert.equal(requests.length, FEEDS.length - VIA_GITHUB.size, 'each direct RSS source checked once');
     assert.equal(out.feeds.length, FEEDS.length);
     assert.ok(
-      out.feeds.every(x => x.state === 'empty' && x.http === 200 && x.items === 0 && x.error === null),
+      out.feeds
+        .filter(x => x.name !== 'Maariv')
+        .every(x => x.state === 'empty' && x.http === 200 && x.items === 0 && x.error === null),
+    );
+    // No GitHub snapshot in this fixture: said plainly, the scan goes on.
+    assert.deepEqual(
+      out.feeds.filter(x => x.state === 'error').map(x => x.name),
+      ['Maariv'],
     );
     assert.equal(out.found, 0);
     assert.equal(out.inserted, 0);

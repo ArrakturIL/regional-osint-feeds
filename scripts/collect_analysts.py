@@ -22,6 +22,9 @@ import urllib.parse
 import urllib.request
 from xml.etree import ElementTree as ET
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import news_feed_mirror  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config" / "analysts.json"
 OUT = ROOT / "data" / "analyst-source-items.json"
@@ -333,10 +336,15 @@ def main() -> int:
     encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     if len(encoded.encode("utf-8")) > MAX_OUTPUT:
         raise ValueError("collector JSON exceeds bounded output")
-    OUT.write_text(encoded + "\n", encoding="utf-8")
+    # Added after the analyst size limit: feeds never push out analyst texts.
+    feeds = news_feed_mirror.collect(now, news_feed_mirror.fetch)
+    OUT.write_text(json.dumps({**payload, "news_feeds": feeds}, ensure_ascii=False, separators=(",", ":")) + "\n",
+                   encoding="utf-8")
     state = "ok" if sources and all(x["state"] == "ok" for x in sources) else "partial" if any(x["state"] == "ok" for x in sources) else "error"
     STATUS.write_text(json.dumps({"checked_at": ts(now), "state": state, "sources": sources}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"state": state, "sources": sources, "items": len(unique)}, ensure_ascii=False))
+    print(json.dumps({"state": state, "sources": sources, "items": len(unique),
+                      "news_feeds": [{"name": f["name"], "state": f["state"], "error": f["error"], "items": len(f["items"])}
+                                     for f in feeds]}, ensure_ascii=False))
     return 0 if state != "error" else 1
 
 
