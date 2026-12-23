@@ -1,0 +1,12 @@
+/* Text size (23.12): fixes for the larger steps, found by the 390/1363 sweep of
+   all RU/HE routes at 140%. Only under html[data-text-size]; normal size is untouched. */
+/* The hero title is already 37–62px and in a wide display face: a long word
+   («публикаций», «и источники») would leave the screen. It keeps its size. */
+html[data-text-size] .page-title{--rw-text:1}
+/* Search field + button and the feed sort/filter row wrap instead of overflowing. */
+html[data-text-size] .rw-search,html[data-text-size] .rw-page .rw-archive-row{flex-wrap:wrap}
+html[data-text-size] .rw-search input{flex:1 1 12em}
+/* «Необычная активность» detail tables: fixed columns, long words wrap. */
+html[data-text-size] .rw-tension-table{table-layout:fixed}
+html[data-text-size] .rw-tension-table :is(th,td){overflow-wrap:anywhere}
+html[data-text-size] .rw-tension-table td.num{white-space:normal}
