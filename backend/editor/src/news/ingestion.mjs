@@ -1,6 +1,7 @@
 import { FEEDS as EVENT_FEEDS, language } from './events.mjs';
 import { canonicalNewsUrl, normalizedHeadline } from './normalization.mjs';
 import { load } from './rss.mjs';
+import { loadFromGithub, VIA_GITHUB } from './github-mirror.mjs';
 import { disabledPublishers } from './source-controls.mjs';
 
 const FEEDS = EVENT_FEEDS.map(x => [x[0], x[1], x[4], x[3], x[2]]);
@@ -87,7 +88,11 @@ async function applyRetitles(env, retitled, now) {
 
 export async function ingestNewsFeeds(env, now) {
   const off = await disabledPublishers(env.NEWS_DB, now);
-  const runs = await Promise.all(FEEDS.filter(x => !off.has(x[4])).map(x => load(x.slice(0, 4), now))),
+  const runs = await Promise.all(
+      FEEDS.filter(x => !off.has(x[4])).map(x =>
+        VIA_GITHUB.has(x[4]) ? loadFromGithub(env, x, now) : load(x.slice(0, 4), now),
+      ),
+    ),
     all = runs.flatMap(x => x.items);
   for (const r of runs)
     await env.NEWS_DB.prepare(

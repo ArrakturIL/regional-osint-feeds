@@ -6,6 +6,8 @@ on:
     paths:
       - 'scripts/collect_analysts.py'
       - 'scripts/test_analysts.py'
+      - 'scripts/news_feed_mirror.py'
+      - 'scripts/test_news_feed_mirror.py'
       - 'scripts/verify_analyst_mirror.py'
       - 'scripts/test_analyst_mirror.py'
       - 'config/analysts.json'
@@ -14,6 +16,8 @@ on:
     paths:
       - 'scripts/collect_analysts.py'
       - 'scripts/test_analysts.py'
+      - 'scripts/news_feed_mirror.py'
+      - 'scripts/test_news_feed_mirror.py'
       - 'scripts/verify_analyst_mirror.py'
       - 'scripts/test_analyst_mirror.py'
       - 'config/analysts.json'
@@ -43,6 +47,7 @@ jobs:
           python -m py_compile scripts/collect_analysts.py
           python scripts/test_analysts.py
           python scripts/test_analyst_mirror.py
+          python scripts/test_news_feed_mirror.py
       - name: Select collector snapshot store
         id: route
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')

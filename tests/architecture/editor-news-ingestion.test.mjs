@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FEEDS } from '../../backend/editor/src/news/events.mjs';
+import { VIA_GITHUB } from '../../backend/editor/src/news/github-mirror.mjs';
 import { ingestNewsFeeds } from '../../backend/editor/src/news/ingestion.mjs';
 
 const NOW = Date.parse('2026-11-16T02:00:00Z');
@@ -80,7 +81,11 @@ test('feed status writes all 12 source outcomes and keeps independent publisher 
     },
     async calls => {
       const result = await ingestNewsFeeds({ NEWS_DB }, NOW);
-      assert.equal(calls.length, FEEDS.length, 'exactly one fetch for each declared source');
+      assert.equal(
+        calls.length,
+        FEEDS.length - VIA_GITHUB.size,
+        'one fetch per source, none for GitHub feeds',
+      );
       return result;
     },
   );
@@ -186,7 +191,7 @@ test('a disabled publisher is not fetched, gets status=disabled, and other feeds
     url => new Response(rss([item('Israel Iran security talks continue', url + '/a')]), { status: 200 }),
     async calls => {
       await ingestNewsFeeds({ NEWS_DB }, NOW);
-      assert.equal(calls.length, FEEDS.length - 2);
+      assert.equal(calls.length, FEEDS.length - 2 - VIA_GITHUB.size);
       assert.ok(!calls.some(u => jpost.includes(u)));
     },
   );
@@ -323,4 +328,57 @@ test('23.11: a low-priority item outside event groups keeps its headline and RU 
 test('Maariv is requested at its canonical address, without the 308 hop', () => {
   // 23.12: /Rss/RssChadashot answers 308 → /rss/rsschadashot.
   assert.equal(byName('Maariv'), 'https://www.maariv.co.il/rss/rsschadashot');
+});
+
+test('23.12: Maariv comes from the GitHub snapshot; the Worker never calls the site', async () => {
+  const { newsDb, d1 } = await import('./editor-d1-fixture.mjs');
+  const NEWS_DB = newsDb();
+  NEWS_DB.raw.exec(
+    'CREATE TABLE feed_status(name TEXT PRIMARY KEY,checked_ms INTEGER,status TEXT,http_status INTEGER,items_count INTEGER,error TEXT)',
+  );
+  const CORE_DB = d1();
+  CORE_DB.raw.exec('CREATE TABLE regional_collector_cache(source_key TEXT PRIMARY KEY,data_json TEXT)');
+  const iso = ms => new Date(ms).toISOString();
+  const story = (n, title, link = 'https://www.maariv.co.il/news/politics/article-' + n) => ({
+    title,
+    summary: '',
+    link,
+    published_at: iso(NOW - n * 60000),
+  });
+  const run = async (snapshot, now = NOW) => {
+    CORE_DB.raw
+      .prepare("INSERT OR REPLACE INTO regional_collector_cache VALUES('analysts',?)")
+      .run(JSON.stringify(snapshot));
+    await withFeeds(
+      () => new Response(rss(), { status: 200 }),
+      async calls => {
+        await ingestNewsFeeds({ NEWS_DB, CORE_DB }, now);
+        assert.ok(!calls.some(url => url.includes('maariv')));
+      },
+    );
+    return NEWS_DB.one("SELECT status,http_status,items_count,error FROM feed_status WHERE name='Maariv'");
+  };
+  const feed = extra => ({
+    items: [],
+    news_feeds: [
+      { name: 'Maariv', state: 'ok', error: null, checked_at: iso(NOW - 600000), items: [], ...extra },
+    ],
+  });
+  const ok = await run(
+    feed({
+      items: [
+        story(1, 'הכנסת אישרה בקריאה ראשונה את תקציב המדינה'),
+        story(2, 'עניין של מזל: החברה שמגייסת עובדים לפי מפת האסטרולוגיה'),
+        story(3, 'ליכוד דורש הצבעת אי אמון בממשלת איזנקוט', 'https://example.org/copy'),
+      ],
+    }),
+  );
+  assert.deepEqual(ok, { status: 'ok', http_status: 200, items_count: 1, error: null });
+  assert.deepEqual(NEWS_DB.rows('SELECT source,headline FROM news_items'), [
+    { source: 'Maariv', headline: 'הכנסת אישרה בקריאה ראשונה את תקציב המדינה' },
+  ]);
+  const refused = await run(feed({ state: 'error', error: 'HTTP 403' }));
+  assert.deepEqual(refused, { status: 'error', http_status: 403, items_count: 0, error: 'GitHub: HTTP 403' });
+  assert.equal((await run(feed({ checked_at: iso(NOW - 4 * 3600000) }))).error, 'GitHub mirror stale');
+  assert.equal((await run({ items: [] })).error, 'GitHub mirror missing');
 });

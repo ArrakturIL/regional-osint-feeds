@@ -31,26 +31,37 @@ function safeLink(u) {
     return null;
   }
 }
+// One feed item → a news candidate, or null when the news filter refuses it.
+export function accept(raw, feed, now) {
+  const title = String(raw.title || '').slice(0, 260);
+  const summary = checkFeedSummary(title, String(raw.summary || '').slice(0, 340)).safeSummary;
+  const link = safeLink(raw.link),
+    pub = raw.pub;
+  if (!title || !link || !Number.isFinite(pub) || pub > now + 600000 || pub < now - 72 * 3600000) return null;
+  const a = analyze({ id: link, source: feed[0], headline: title, summary, published_ms: pub });
+  if (a.policy !== 'candidate') return null;
+  if (POLITICS_ONLY.has(publisher(feed[0])) && a.topic !== 'politics') return null;
+  return { source: feed[0], title, summary, link, pub, score: a.score };
+}
 export function entries(xml, feed, now) {
   const nodes = xml.match(/<(?:item|entry)(?:\s[^>]*)?>[\s\S]*?<\/(?:item|entry)>/gi) || [],
     out = [];
   for (const item of nodes.slice(0, 75)) {
-    const title = tag(item, 'title').slice(0, 260);
-    const sourceSummary = (tag(item, 'description') || tag(item, 'summary') || tag(item, 'content')).slice(
-      0,
-      340,
-    );
-    const summary = checkFeedSummary(title, sourceSummary).safeSummary;
     const atom = item.match(/<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*\/?>/i);
-    const link = safeLink(tag(item, 'link') || decode(atom?.[1] || ''));
     const pub = Date.parse(
       tag(item, 'pubDate') || tag(item, 'published') || tag(item, 'updated') || tag(item, 'date'),
     );
-    if (!title || !link || !Number.isFinite(pub) || pub > now + 600000 || pub < now - 72 * 3600000) continue;
-    const a = analyze({ id: link, source: feed[0], headline: title, summary, published_ms: pub });
-    if (a.policy !== 'candidate') continue;
-    if (POLITICS_ONLY.has(publisher(feed[0])) && a.topic !== 'politics') continue;
-    out.push({ source: feed[0], title, summary, link, pub, score: a.score });
+    const row = accept(
+      {
+        title: tag(item, 'title'),
+        summary: tag(item, 'description') || tag(item, 'summary') || tag(item, 'content'),
+        link: tag(item, 'link') || decode(atom?.[1] || ''),
+        pub,
+      },
+      feed,
+      now,
+    );
+    if (row) out.push(row);
   }
   return out;
 }
