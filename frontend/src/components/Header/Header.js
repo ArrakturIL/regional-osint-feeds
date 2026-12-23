@@ -10,7 +10,7 @@ export function analystPostSuffix(pathname) {
   return parts.includes('analysts') && post ? '/' + encodeURIComponent(post) : '';
 }
 // Display settings (20.12 light theme; 23.12 owner: a choice «как на
-// устройстве» and a text size for a reader with weak sight). One «Aa» button
+// устройстве» and a text size for a reader with weak sight). One gear button
 // opens a small panel: theme (light / dark / device) and text size (three steps).
 // Both are applied before the first paint by the inline boot script
 // (scripts/theme-boot.mjs); the panel only talks to window.rwTheme. Without it
@@ -89,7 +89,7 @@ export function DisplaySettings({ he }) {
         'aria-controls': 'rw-view-panel',
         onClick: () => setOpen(!open),
       },
-      h('span', { 'aria-hidden': 'true' }, 'Aa'),
+      h(UiIcon, { name: 'settings', size: 21 }),
     ),
     open
       ? h(

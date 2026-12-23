@@ -364,7 +364,7 @@ const all = node => {
 const textOf = n => (typeof n === 'string' ? n : (n.children || []).map(textOf).join(''));
 
 for (const he of [false, true])
-  test(`${he ? 'HE' : 'RU'}: the «Aa» panel offers three themes and three text sizes, in the page language`, () => {
+  test(`${he ? 'HE' : 'RU'}: the gear panel offers three themes and three text sizes, in the page language`, () => {
     const calls = [];
     const api = {
       state: () => ({ theme: 'dark', choice: 'system', size: '1' }),
@@ -377,6 +377,7 @@ for (const he of [false, true])
     assert.equal(toggle.type, 'button');
     assert.equal(toggle.props['aria-expanded'], 'false');
     assert.equal(toggle.props['aria-label'], toggle.props.title);
+    assert.equal(toggle.children[0].props.name, 'settings', 'a gear, not «Aa» (owner 23.12)');
     assert.equal(
       all(closed).some(n => n.props.className === 'rw-view-panel'),
       false,
