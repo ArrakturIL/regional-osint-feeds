@@ -94,7 +94,7 @@ export function rwArchiveValidatePayload(body, lang, offset, pageSize) {
 
 const RW_ARCHIVE_QUERY = {
   sort: ['priority'],
-  category: ['strike', 'military', 'negotiation', 'diplomacy', 'election', 'governance', 'sanctions', 'statement', 'other'],
+  category: ['politics', 'strike', 'military', 'negotiation', 'diplomacy', 'election', 'governance', 'sanctions', 'statement', 'other'],
   period: ['24h', '72h', '7d'],
   verification: ['multi_outlet_reporting'],
   source: null,
@@ -146,6 +146,10 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
         source: 'מקור',
         sourceHint: 'שם מדויק של מקור',
         category: 'נושא',
+        politics: 'פוליטיקה',
+        allFeed: 'כל העדכונים',
+        sectionLabel: 'מדור',
+        politicsSub: 'הממשלה, הכנסת, מפלגות ובחירות בישראל. כל אמירה מובאת בשם המקור, האתר אינו תומך באף מפלגה.',
         verification: 'סיקור',
         importance: 'חשיבות',
         period: 'תקופה',
@@ -201,6 +205,10 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
         source: 'Источник',
         sourceHint: 'Точное название источника',
         category: 'Категория',
+        politics: 'Политика',
+        allFeed: 'Вся лента',
+        sectionLabel: 'Раздел',
+        politicsSub: 'Правительство, Кнессет, партии и выборы в Израиле. Все заявления приведены по источникам, сайт не поддерживает ни одну партию.',
         verification: 'Освещение',
         importance: 'Важность',
         period: 'Период',
@@ -319,7 +327,8 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     restart();
   };
   const reset = () => {
-    const next = { ...archiveDefaults(), sort: applied.sort, fromMs: null, toMs: null };
+    const section = applied.category === 'politics' ? { category: 'politics' } : null;
+    const next = { ...archiveDefaults(), ...section, sort: applied.sort, fromMs: null, toMs: null };
     setApplied(next);
     onRouteContext?.(rwArchiveFilterParams(next));
     restart();
@@ -387,6 +396,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     };
   }, [sheet]);
   const CATEGORIES = [
+    ['politics', strings.politics],
     ['strike', strings.strike],
     ['military', strings.military],
     ['negotiation', strings.negotiation],
@@ -404,7 +414,8 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     ['7d', strings.p7],
   ];
   const active = [
-    applied.category && ['category', (CATEGORIES.find(c => c[0] === applied.category) || [])[1] || applied.category, ''],
+    // The «Политика» tab above already shows this choice.
+    applied.category && applied.category !== 'politics' && ['category', (CATEGORIES.find(c => c[0] === applied.category) || [])[1] || applied.category, ''],
     applied.period !== 'all' && ['period', (PERIODS.find(c => c[0] === applied.period) || [])[1] || applied.period, 'all'],
     applied.verification && ['verification', strings.multiple, ''],
     applied.source && ['source', applied.source, ''],
@@ -425,6 +436,27 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
   const controls = h(
     'div',
     { className: 'rw-archive-controls rw-archive-bar' },
+    h(
+      'div',
+      { className: 'rw-archive-sections', role: 'group', 'aria-label': strings.sectionLabel },
+      ...[
+        ['', strings.allFeed],
+        ['politics', strings.politics],
+      ].map(([value, text]) => {
+        const on = value === 'politics' ? applied.category === 'politics' : applied.category !== 'politics';
+        return h(
+          'button',
+          {
+            type: 'button',
+            key: value || 'all',
+            'aria-pressed': on,
+            className: on ? 'active' : '',
+            onClick: () => on || setFilter('category', value),
+          },
+          text,
+        );
+      }),
+    ),
     h(SearchBox, {
       id: 'rw-feed-search',
       value: applied.q || '',
@@ -577,7 +609,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     h(Head, {
       title: strings.heading,
       icon: 'newspaper',
-      sub: strings.sub,
+      sub: applied.category === 'politics' ? strings.politicsSub : strings.sub,
       right: t(
         'span',
         'hint',

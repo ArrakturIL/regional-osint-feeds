@@ -88,13 +88,27 @@
       "name": "Maariv",
       "publisher": "maariv",
       "language": "he",
-      "feed_url": "https://www.maariv.co.il/Rss/RssChadashot",
+      "feed_url": "https://www.maariv.co.il/rss/rsschadashot",
       "origin": "existing_production",
       "probe": true,
       "public_enabled": true,
       "license_status": "pending_terms_review",
       "license_reviewed": "2026-11-18",
       "license_note": "Terms page not located on 18.11; review open."
+    },
+    {
+      "id": "newsru-ru",
+      "name": "NEWSru.co.il",
+      "publisher": "newsru",
+      "language": "ru",
+      "feed_url": "https://www.newsru.co.il/il/www/news/hot",
+      "origin": "existing_production",
+      "probe": true,
+      "public_enabled": true,
+      "license_status": "current_use_keep",
+      "license_reviewed": "2026-12-23",
+      "license_note": "Site footer: use of materials requires a hyperlink to NEWSru.co.il; reprinting interviews, reports and exclusive articles without consent is forbidden. We show the RSS headline and annotation with a link, politics only.",
+      "license_evidence": "https://www.newsru.co.il/"
     },
     {
       "id": "arutz-sheva-en",

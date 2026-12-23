@@ -319,3 +319,8 @@ test('23.11: a low-priority item outside event groups keeps its headline and RU 
   assert.equal(lowRow.headline_ru, 'Старый');
   assert.equal(db.raw.prepare('SELECT headline_ru FROM news_items WHERE id=?').get('grp').headline_ru, null);
 });
+
+test('Maariv is requested at its canonical address, without the 308 hop', () => {
+  // 23.12: /Rss/RssChadashot answers 308 → /rss/rsschadashot.
+  assert.equal(byName('Maariv'), 'https://www.maariv.co.il/rss/rsschadashot');
+});

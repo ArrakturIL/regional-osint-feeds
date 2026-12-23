@@ -1,4 +1,5 @@
 import { relatedSeniorTarget, distinctNamedTargets, reportingClaim } from './claim-identity.mjs';
+import { isIsraeliPolitics, israeliPoliticalName, literalText } from './politics.mjs';
 // REGIONAL WATCH production event engine. No AI can certify a factual claim.
 export const FEEDS = [
   ['BBC Middle East', 'https://feeds.bbci.co.uk/news/world/middle_east/rss.xml', 'bbc', 'en', 4],
@@ -7,31 +8,35 @@ export const FEEDS = [
   ['Jerusalem Post / Iran', 'https://www.jpost.com/rss/rssfeedsiran', 'jpost', 'en', 4],
   ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 'aljazeera', 'en', 3],
   ['Israel Hayom', 'https://www.israelhayom.co.il/rss.xml', 'israelhayom', 'he', 4],
-  ['Maariv', 'https://www.maariv.co.il/Rss/RssChadashot', 'maariv', 'he', 4],
+  ['Maariv', 'https://www.maariv.co.il/rss/rsschadashot', 'maariv', 'he', 4],
   ['Arutz Sheva', 'https://www.israelnationalnews.com/Rss.aspx?act=.1', 'arutzsheva', 'en', 3],
   ['JNS', 'https://www.jns.org/feed/', 'jns', 'en', 3],
   ['Al-Monitor', 'https://www.al-monitor.com/rss', 'almonitor', 'en', 4],
   ['France 24', 'https://www.france24.com/en/middle-east/rss', 'france24', 'en', 4],
   ['The Guardian', 'https://www.theguardian.com/world/israel/rss', 'guardian', 'en', 3],
+  ['NEWSru.co.il', 'https://www.newsru.co.il/il/www/news/hot', 'newsru', 'ru', 4],
 ];
 // Owner 23.11: outlets with a clear one-sided editorial line. A report seen
 // only there is not enough for the front page («Главное сейчас») or for the
 // top tier: it needs a second, independent outlet. Keyed by publisher.
 export const NEEDS_CORROBORATION = new Set(['aljazeera']);
+// 23.12: outlets read only for the «Политика» section; their other news would
+// repeat stories the feed already has and spend translation quota.
+export const POLITICS_ONLY = new Set(['newsru']);
 const META = new Map(FEEDS.map(f => [f[0], { owner: f[2], language: f[3] }]));
 export const publisher = name => META.get(name)?.owner || String(name || 'unknown');
 export const language = name => META.get(name)?.language || 'en';
 export const hebrew = s => /[\u0590-\u05ff]/u.test(String(s || ''));
 const R = [
-  ['israel', /\bisrael(?:i|is)?\b|ישראל|إسرائيل|израил/iu],
-  ['iran', /\biran(?:ian)?\b|איראן|إيران|иран/iu],
-  ['gaza', /\bgaza\b|עזה|غزة|газ[аеуы]/iu],
-  ['lebanon', /\blebanon\b|לבנון|لبنان|ливан/iu],
-  ['syria', /\bsyria\b|סוריה|سوريا|сири/iu],
-  ['yemen', /\byemen\b|תימן|اليمن|йемен/iu],
-  ['oman', /\boman(?:i)?\b|עומאן|عمان|оман[\p{L}]*/iu],
-  ['iraq', /\biraq(?:i)?\b|עיראק|العراق|ирак[\p{L}]*/iu],
-  ['jordan', /\bjordan(?:ian)?\b|ירד(?:ן|נ[\p{L}]*)|الأردن|иордан[\p{L}]*/iu],
+  ['israel', /\bisrael(?:i|is)?\b|ישראל|إسرائيل|(?<!\p{L})израил/iu],
+  ['iran', /\biran(?:ian)?\b|איראן|إيران|(?<!\p{L})иран/iu],
+  ['gaza', /\bgaza\b|עזה|غزة|(?<!\p{L})газ(?:а|е|у|ы|ой)(?!\p{L})/iu],
+  ['lebanon', /\blebanon\b|לבנון|لبنان|(?<!\p{L})ливан/iu],
+  ['syria', /\bsyria\b|סוריה|سوريا|(?<!\p{L})сири[йяию]/iu],
+  ['yemen', /\byemen\b|תימן|اليمن|(?<!\p{L})йемен/iu],
+  ['oman', /\boman(?:i)?\b|עומאן|عمان|(?<!\p{L})оман(?:а|у|ом|е|ск\p{L}+)?(?!\p{L})/iu],
+  ['iraq', /\biraq(?:i)?\b|עיראק|العراق|(?<!\p{L})ирак\p{L}*/iu],
+  ['jordan', /\bjordan(?:ian)?\b|ירד(?:ן|נ[\p{L}]*)|الأردن|(?<!\p{L})иордан\p{L}*/iu],
   ['saudi', /\bsaudi\b|السعودية|סעודיה|саудов[\p{L}]*/iu],
   ['uae', /\b(?:UAE|Emirates)\b|האמירויות|الإمارات|оаэ|эмират[\p{L}]*/iu],
   ['qatar', /\bqatar(?:i)?\b|קטאר|قطر|катар[\p{L}]*/iu],
@@ -40,8 +45,8 @@ const R = [
   ['idf', /\bIDF\b|צה[״"']?ל|цахал/iu],
   ['hamas', /\bhamas\b|חמאס|حماس|хамас/iu],
   ['hezbollah', /\bhezbollah\b|חיזבאללה|حزب الله|хезбол/iu],
-  ['us', /\b(?:US|USA|American)\b|ארה[״"']?ב|الولايات المتحدة|сша/iu],
-  ['netanyahu', /\bnetanyahu\b|נתניהו|نتنياهو|нетаньяху/iu],
+  ['us', /\b(?:US|USA|American)\b|ארה[״"']?ב|الولايات المتحدة|(?<!\p{L})сша(?!\p{L})/iu],
+  ['netanyahu', /\bnetanyahu\b|נתניהו|نتنياهو|нетан[ьи]я[гх]у/iu],
 ];
 const D = [
   ['nasser', /\bnasser(?: hospital)?\b|בית החולים נאסר|مستشفى ناصر|нассер/iu],
@@ -49,17 +54,17 @@ const D = [
   ['fairford', /\bfairford\b|פיירפורד|فيرفورد|фэрфорд/iu],
   ['didamar', /\bdidamar\b|דידמר|ديدمار|дидамар/iu],
   ['khan_younis', /\bkhan (?:younis|yunis)\b|חאן יונס|خان يونس|хан.?юн/iu],
-  ['katz', /\bkatz\b|כץ|кац/iu],
+  ['katz', /\bkatz\b|כץ|(?<!\p{L})кац(?:а|у|ем|е)?(?!\p{L})/iu],
   ['ghalibaf', /\bghalibaf\b|קאליבאף|قاليباف|галибаф/iu],
   ['vance', /\bvance\b|ואנס|فانس|вэнс/iu],
-  ['netanyahu', /\bnetanyahu\b|נתניהו|نتنياهو|нетаньяху/iu],
+  ['netanyahu', /\bnetanyahu\b|נתניהו|نتنياهو|нетан[ьи]я[гх]у/iu],
 ];
 // 02.12 (owner): a single «talk» is not negotiation — Buffett's «straight
 // talk» made his obituary «important». Only plural «talks».
 const T = [
   [
     'strike',
-    /\b(?:strikes?|attacks?|airstrikes?|bombing|shelling|raid|explosion)\b|תקיפ|הפצצ|פגיע|قصف|هجوم|غارة|удар|атак|обстрел/iu,
+    /\b(?:strikes?|attacks?|airstrikes?|bombing|shelling|raid|explosion)\b|תקיפ|הפצצ|פגיע|قصف|هجوم|غارة|(?<!\p{L})(?:авиа|ракетн\p{L}+ )?удар|(?<!\p{L})(?:контр)?атак|обстрел/iu,
   ],
   [
     'negotiation',
@@ -75,11 +80,11 @@ const T = [
   ],
   [
     'election',
-    /\b(?:election|coalition|caretaker government|knesset)\b|בחירות|קואליצי|ממשלת מעבר|انتخابات|выбор|коалици/iu,
+    /\b(?:election|coalition|caretaker government|knesset)\b|בחירות|קואליצי|ממשלת מעבר|انتخابات|(?<!\p{L})выбор(?:ы|ов|ам|ами|ах)(?!\p{L})|коалици/iu,
   ],
   [
     'governance',
-    /\b(?:budget|funding|taxpayer|court|protest|indictment|corruption|government spending)\b|בג.?ץ|תקציב|מימון|מחאה|שחיתות|ميزانية|فساد|бюджет|финансирован|коррупци|суд/iu,
+    /\b(?:budget|funding|taxpayer|court|protest|indictment|corruption|government spending)\b|בג.?ץ|תקציב|מימון|מחאה|שחיתות|ميزانية|فساد|бюджет|финансирован|коррупци|(?<!\p{L})суд(?:а|у|ом|е|ы|ебн\p{L}+|ь[яиею]\p{L}{0,2})?(?!\p{L})/iu,
   ],
   ['sanctions', /\b(?:sanctions?|embargo|blacklist)\b|סנקציות|عقوبات|санкци/iu],
   [
@@ -94,6 +99,7 @@ const S = [
   ['deal', /\b(?:deal|agreement|MOU)\b|הסכם|اتفاق|соглашени/iu],
 ];
 const W = {
+  politics: 30,
   roundup: 24,
   strike: 8,
   military: 24,
@@ -112,6 +118,7 @@ const BASE = {
   diplomacy: 4,
   sanctions: 4,
   election: 3,
+  politics: 3,
   governance: 3,
   statement: 2,
   other: 0,
@@ -224,13 +231,19 @@ export function analyze(a) {
   const title = String(a.headline || a.title || ''),
     summary = String(a.summary || '');
   const all = title + ' ' + summary,
+    literalTitle = literalText(title),
     region = match(all, R),
     detail = match(all, D),
     sub = match(all, S);
-  let topic =
-    CIVIC_RESTRICTION.test(title) || JUDICIAL_SENTENCE.test(title)
+  const politics = isIsraeliPolitics(title, summary);
+  if (politics || israeliPoliticalName(all)) region.add('israel');
+  let topic = politics
+    ? 'politics'
+    : CIVIC_RESTRICTION.test(title) || JUDICIAL_SENTENCE.test(title)
       ? 'governance'
-      : T.find(x => x[1].test(title))?.[0] || T.find(x => x[1].test(all))?.[0] || 'other';
+      : T.find(x => x[1].test(literalTitle))?.[0] ||
+        T.find(x => x[1].test(literalTitle + ' ' + literalText(summary)))?.[0] ||
+        'other';
   const type =
     /(?:\b(?:opinion|commentary|column)\b|טור דעה|דעה|رأي)/iu.test(title) ||
     OPINION_URL.test(String(a.url || '')) ||
@@ -534,7 +547,7 @@ function matchStoredTranslation(a, b, hours) {
 export function sameEvent(a, b) {
   if (a.id === b.id) return { ok: true, why: 'same_article' };
   if (a.topic !== b.topic) return { ok: false, why: 'different_action' };
-  if (a.topic === 'election') {
+  if (a.topic === 'election' || a.topic === 'politics') {
     const pa = explicitPoliticalActor(a.title),
       pb = explicitPoliticalActor(b.title);
     if (pa && pb && pa !== pb) return { ok: false, why: 'different_political_actors' };
@@ -745,7 +758,9 @@ export async function reconcile(db, now = Date.now()) {
     (
       (
         await db
-          .prepare('SELECT event_id,representative_id,priority,signature,sources_json FROM news_event_groups')
+          .prepare(
+            'SELECT event_id,representative_id,topic,priority,signature,sources_json FROM news_event_groups',
+          )
           .all()
       ).results || []
     ).map(r => [r.event_id, r]),
@@ -811,6 +826,7 @@ export async function reconcile(db, now = Date.now()) {
     const groupUnchanged =
       stored &&
       stored.signature === signature &&
+      stored.topic === best.topic &&
       stored.priority === priority &&
       stored.representative_id === best.id &&
       stored.sources_json === sourcesJson;
@@ -818,7 +834,7 @@ export async function reconcile(db, now = Date.now()) {
       batch.push(
         db
           .prepare(
-            'INSERT INTO news_event_groups(event_id,representative_id,topic,priority,last_seen_ms,member_count,source_count,origin_count,verification_status,reason_codes,sources_json,signature,updated_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET representative_id=excluded.representative_id,topic=excluded.topic,priority=excluded.priority,last_seen_ms=excluded.last_seen_ms,member_count=excluded.member_count,source_count=excluded.source_count,origin_count=excluded.origin_count,verification_status=excluded.verification_status,reason_codes=excluded.reason_codes,sources_json=excluded.sources_json,signature=excluded.signature,updated_ms=excluded.updated_ms WHERE news_event_groups.signature!=excluded.signature OR news_event_groups.priority!=excluded.priority OR news_event_groups.representative_id!=excluded.representative_id OR news_event_groups.sources_json!=excluded.sources_json',
+            'INSERT INTO news_event_groups(event_id,representative_id,topic,priority,last_seen_ms,member_count,source_count,origin_count,verification_status,reason_codes,sources_json,signature,updated_ms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET representative_id=excluded.representative_id,topic=excluded.topic,priority=excluded.priority,last_seen_ms=excluded.last_seen_ms,member_count=excluded.member_count,source_count=excluded.source_count,origin_count=excluded.origin_count,verification_status=excluded.verification_status,reason_codes=excluded.reason_codes,sources_json=excluded.sources_json,signature=excluded.signature,updated_ms=excluded.updated_ms WHERE news_event_groups.signature!=excluded.signature OR news_event_groups.priority!=excluded.priority OR news_event_groups.representative_id!=excluded.representative_id OR news_event_groups.sources_json!=excluded.sources_json OR news_event_groups.topic!=excluded.topic',
           )
           .bind(
             eventId,

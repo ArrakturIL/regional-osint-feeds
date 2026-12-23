@@ -906,6 +906,30 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   background: none;
   margin-bottom: 14px;
 }
+.rw-page .rw-archive-sections {
+  display: flex;
+  border-bottom: 1px solid var(--rw7-line-strong);
+}
+.rw-page .rw-archive-sections button {
+  min-height: 44px;
+  padding: 0 16px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--rw7-text-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rw-page .rw-archive-sections button.active {
+  border-bottom-color: var(--rw7-mint);
+  color: var(--rw7-mint);
+}
+.rw-page .rw-archive-sections button:focus-visible {
+  outline: 2px solid var(--rw7-mint);
+  outline-offset: -2px;
+}
 .rw-page .rw-archive-row {
   display: flex;
   align-items: center;
