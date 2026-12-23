@@ -4,19 +4,20 @@
 >
 > ✅ закрыто · ◐ частично / ждёт приёмки · ○ открыто · ⏸ пауза · ❓ ждёт решения владельца. `код есть` ≠ `CI green` ≠ `merged` ≠ `production` ≠ `live QA принят`.
 
-**Обновлено:** 23.12.2026 04:22 (время Израиля, UTC+2).
+**Обновлено:** 23.12.2026 04:36 (время Израиля, UTC+2).
 
 ## Production
 
 - Релиз: merge в `main` по путям приложения → coordinated release Pages + Editor + Monitor ([docs/architecture/release.md](architecture/release.md)). `docs/` и данные сборщиков релиз не запускают.
 - Разделы: Главная · Лента · События · Аналитики · Данные (нижняя панель на телефоне; порядок — владелец 29.11). Служебный пульт `/ops` — ссылка в подвале.
-- Последний проверенный релиз до #405: `559754e` (23.12, [#404](https://github.com/ArrakturIL/regional-osint-feeds/pull/404)). [Pages + Editor + Monitor](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/51225407960) зелёные.
+- Последний проверенный релиз: `977f539` (23.12, [#405](https://github.com/ArrakturIL/regional-osint-feeds/pull/405)). [Pages + Editor + Monitor](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/51227270290) зелёные.
 - Живая проверка 16.12: RU и HE отвечают 200; лента, досье, аналитики и реплика редактора обновлялись в последние полчаса; `live production smoke` 16.12 зелёный.
 
 ### С 04.12 в production
 
 - Светлая тема и размер текста: кнопка «Aa» в шапке — светлая / тёмная / как на устройстве (по умолчанию) и текст 100/120/140 %; светлая палитра настроена вручную, карта в шапке читаемая ([#406](https://github.com/ArrakturIL/regional-osint-feeds/pull/406), 23.12; первая версия [#402](https://github.com/ArrakturIL/regional-osint-feeds/pull/402); [устройство](design/redesign-2077.md#светлая-тема-и-размер-текста-2012-ручная-настройка-2312)).
-- Раздел «Политика» в «Ленте» (правительство, Кнессет, партии, выборы в Израиле), источник NEWSru.co.il, забастовки и «strikes down» больше не «срочно» ([#405](https://github.com/ArrakturIL/regional-osint-feeds/pull/405), в production с релизом этого PR).
+- Раздел «Политика» в «Ленте» (правительство, Кнессет, партии, выборы в Израиле), источник NEWSru.co.il, забастовки и «strikes down» больше не «срочно» ([#405](https://github.com/ArrakturIL/regional-osint-feeds/pull/405)).
+- Иврит: имена Айзенкот, Баркат и Шикли больше не искажаются («אייכמן»), старые ошибочные переводы уходят в повтор.
 - Индекс: официальные предупреждения 24 ч, уровень по семействам, пороги авиации 5/4/4, борт в одном регионе ([#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385), 16.12).
 - `robots.txt` открывает роботам публичные GET-эндпоинты, `/api/ops` закрыт ([#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384), 16.12).
 - Поиск по ленте и досье на RU, HE и в оригинале ([#381](https://github.com/ArrakturIL/regional-osint-feeds/pull/381)).

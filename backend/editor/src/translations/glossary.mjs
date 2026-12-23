@@ -53,6 +53,33 @@ export const ENTITIES = [
     he: /(?:נתניהו|Netanyahu)/iu,
     ru: /Нетаньяху|Netanyahu/iu,
   },
+  // 23.12 (live): Hebrew translations called the prime minister «אייכמן»
+  // (Eichmann), Barkat «ברקע», Chikli «צקילי». `heName` also goes to the
+  // translator as the required spelling (hebrewNames).
+  {
+    id: 'eisenkot',
+    code: 'eisenkot_name_missing',
+    source: /Eisenkot|[ЭА]йзенкот|אי{1,2}זנקוט/iu,
+    he: /אי{1,2}זנקוט|Eisenkot/iu,
+    ru: /[ЭА]йзенкот|Eisenkot/iu,
+    heName: 'Eisenkot = איזנקוט',
+  },
+  {
+    id: 'barkat',
+    code: 'barkat_name_missing',
+    source: src('Barkat|Баркат\\p{L}{0,2}|ניר\\s+ברקת'),
+    he: /ברקת|Barkat/iu,
+    ru: /Баркат|Barkat/iu,
+    heName: 'Barkat = ברקת',
+  },
+  {
+    id: 'chikli',
+    code: 'chikli_name_missing',
+    source: src('Chikli|Шикли|Чикли|שיקלי'),
+    he: /שיקלי|Chikli/iu,
+    ru: /[ШЧ]икли|Chikli/iu,
+    heName: 'Chikli = שיקלי',
+  },
   {
     id: 'reuters',
     code: 'reuters_attribution_missing',
@@ -425,3 +452,6 @@ export const entityIssue = (source, translated, target = targetLanguage(translat
   firstMissing(source, translated, target, false);
 export const wikidataEntityIssue = (source, translated, target = targetLanguage(translated)) =>
   firstMissing(source, translated, target, true);
+// Required Hebrew spellings for the names present in this source text.
+export const hebrewNames = source =>
+  ENTITIES.filter(e => e.heName && e.source.test(source)).map(e => e.heName);
