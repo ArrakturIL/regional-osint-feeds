@@ -350,3 +350,10 @@ test('search query goes to the API and survives the locale handoff', () => {
   assert.equal(new URL(rwArchiveRequest({}), 'https://x').searchParams.get('q'), null);
   assert.equal(rwArchiveFiltersFromSearch('?q=%D0%9B%D0%B8%D0%B2%D0%B0%D0%BD', 1794873600000).q, 'Ливан');
 });
+
+test('23.12: the «Политика» section has its own address and reaches the API as a category', () => {
+  const { rwArchiveFiltersFromSearch, rwArchiveRequest } = helpers();
+  const options = rwArchiveFiltersFromSearch('?category=politics', 1797991200000);
+  assert.equal(options.category, 'politics');
+  assert.match(rwArchiveRequest({ language: 'he', page: 1, pageSize: 12, ...options }), /category=politics/);
+});

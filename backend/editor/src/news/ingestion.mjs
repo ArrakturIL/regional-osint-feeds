@@ -1,4 +1,4 @@
-import { FEEDS as EVENT_FEEDS } from './events.mjs';
+import { FEEDS as EVENT_FEEDS, language } from './events.mjs';
 import { canonicalNewsUrl, normalizedHeadline } from './normalization.mjs';
 import { load } from './rss.mjs';
 import { disabledPublishers } from './source-controls.mjs';
@@ -29,6 +29,11 @@ const GROUP_PRIORITY = 4;
 export const RETITLE_MAX_PER_RUN = 10;
 const RETITLE_TABLE =
   'CREATE TABLE IF NOT EXISTS news_retitles(id TEXT PRIMARY KEY,old_headline TEXT NOT NULL,new_headline TEXT NOT NULL,updated_ms INTEGER NOT NULL)';
+
+// 23.12: a Russian outlet's text is already the RU edition: stored as such, it
+// is never sent to the RU translator.
+const russianOriginal = item =>
+  language(item.source) === 'ru' ? [item.title, item.summary || null] : [null, null];
 
 function isRetitle(row, item, now) {
   const pub = Number(row.published_ms);
@@ -71,9 +76,9 @@ async function applyRetitles(env, retitled, now) {
     if (!lock.meta?.changes) continue;
     await env.NEWS_DB.prepare(
       // An empty RSS summary keeps the stored one.
-      "UPDATE news_items SET headline=?,summary=COALESCE(NULLIF(?,''),summary),headline_ru=NULL,summary_ru=NULL WHERE id=?",
+      "UPDATE news_items SET headline=?,summary=COALESCE(NULLIF(?,''),summary),headline_ru=?,summary_ru=? WHERE id=?",
     )
-      .bind(item.title, item.summary || '', row.id)
+      .bind(item.title, item.summary || '', ...russianOriginal(item), row.id)
       .run();
     updated++;
   }
@@ -135,11 +140,21 @@ export async function ingestNewsFeeds(env, now) {
     samePublisherTitles.add(titleKey);
     const id = await digest(canonical);
     const r = await env.NEWS_DB.prepare(
-      'INSERT OR IGNORE INTO news_items (id,source,headline,summary,url,published_ms,discovered_ms,priority) VALUES(?,?,?,?,?,?,?,?)',
+      'INSERT OR IGNORE INTO news_items (id,source,headline,summary,url,published_ms,discovered_ms,priority,headline_ru,summary_ru) VALUES(?,?,?,?,?,?,?,?,?,?)',
     )
       // 21.11: a publication time after we saw the item is the source's clock
       // (Jerusalem Post stamps 5–9 min ahead); the moment of discovery is the honest bound.
-      .bind(id, item.source, item.title, item.summary, item.link, Math.min(item.pub, now), now, item.score)
+      .bind(
+        id,
+        item.source,
+        item.title,
+        item.summary,
+        item.link,
+        Math.min(item.pub, now),
+        now,
+        item.score,
+        ...russianOriginal(item),
+      )
       .run();
     existingUrls.add(canonical);
     if (r.meta?.changes) inserted++;

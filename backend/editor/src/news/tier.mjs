@@ -6,6 +6,7 @@
 // Deterministic and explainable: every tier comes with a reason code. Builds
 // on the existing event analysis (topic, type, score) instead of a new model.
 import { analyze, publisher, NEEDS_CORROBORATION } from './events.mjs';
+import { literalText } from './politics.mjs';
 
 export const TIERS = Object.freeze(['urgent', 'important', 'normal']);
 export const TIER_RANK = Object.freeze({ urgent: 0, important: 1, normal: 2 });
@@ -43,7 +44,7 @@ const CORE_STRIKE_SCORE = 8; // strike topic + core region (see events.mjs BASE)
 // threats, plots). Urgent needs a kinetic event in the headline itself and no
 // analysis/forecast framing.
 const KINETIC_TITLE =
-  /\b(?:strikes?|struck|airstrikes?|attacked|shelling|shelled|bomb(?:ed|ing|ings)|(?:missile|drone|rocket)\s+(?:attacks?|fire|barrage)|intercept(?:ed|s|ion)|killed|kills|explosions?|blasts?|ramming|stabbing|shooting|terror(?:ist)?\s+attack|attacks?)\b|תקיפ|פיגוע|הפצצ|יירוט|נהרג|חוסל|פיצוץ|ירי\s+רקטות|удар|обстрел|теракт|перехват|погиб|взрыв|قصف|غارة|هجوم/iu;
+  /\b(?:strikes?|struck|airstrikes?|attacked|shelling|shelled|bomb(?:ed|ing|ings)|(?:missile|drone|rocket)\s+(?:attacks?|fire|barrage)|intercept(?:ed|s|ion)|killed|kills|explosions?|blasts?|ramming|stabbing|shooting|terror(?:ist)?\s+attack|attacks?)\b|תקיפ|פיגוע|הפצצ|יירוט|נהרג|חוסל|פיצוץ|ירי\s+רקטות|(?<!\p{L})(?:авиа)?удар|обстрел|теракт|перехват|погиб|взрыв|قصف|غارة|هجوم/iu;
 // Not an event under way (live check 20.11, 17 of 28 false urgent): analysis
 // and forecasts; advocacy and calls ("lobbied for strikes", "urges", "calls
 // for", "warns that … should"); conditionals; plots and recruitment;
@@ -94,7 +95,7 @@ function baseTier(item) {
   if (
     a.topic === 'strike' &&
     a.score >= CORE_STRIKE_SCORE &&
-    KINETIC_TITLE.test(MAIN_CLAUSE(a.title)) &&
+    KINETIC_TITLE.test(MAIN_CLAUSE(literalText(a.title))) &&
     !notEvent
   )
     return { tier: 'urgent', reason: 'strike_core_region' };
