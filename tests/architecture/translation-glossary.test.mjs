@@ -573,3 +573,35 @@ test('Arrow in Hebrew: «חץ» near a missile or defence word is accepted, a ba
   assert.equal(entityIssue(src, 'הם קיבלו תדריך על החץ, מערכת ההגנה מפני טילים'), null);
   assert.equal(entityIssue(src, 'הם ראו חץ על השלט'), 'arrow_missile_name_missing');
 });
+
+test('names 23.12: a politician is not renamed in Hebrew («Eisenkot» became «Eichmann» live)', async () => {
+  const { heTranslateInput, HE_TRANSLATE_SYSTEM } = await import(
+    '../../backend/editor/src/translations/prompts.mjs'
+  );
+  const bad = [
+    [
+      'Herzog urges Eisenkot, Netanyahu to condemn violence',
+      'הרצוג קורא לאייכמן ולנתניהו לגנות את האלימות',
+      'eisenkot',
+    ],
+    ['Eisenkot lands in Florida', 'אייכנרט נחת בפלורידה', 'eisenkot'],
+    ['Likud MKs move to oust Nir Barkat', 'חברי כנסת מהליכוד מבקשים להדיח את ניר ברקע', 'barkat'],
+    ["Likud's Chikli says", 'אומר צקילי מהליכוד', 'chikli'],
+  ];
+  for (const [source, he, id] of bad) assert.equal(entityIssue(source, he, 'he'), id + '_name_missing', he);
+  const good = [
+    ['Eisenkot’s political pledge', 'התחייבותו של איזנקוט', 'he'],
+    ['Eisenkot meets ambassadors', 'אייזנקוט נפגש עם שגרירים', 'he'],
+    ['Eisenkot meets ambassadors', 'Эйзенкот встретился с послами', 'ru'],
+    ['Eisenkot meets ambassadors', 'Встреча Айзенкота с послами', 'ru'],
+    ['Nir Barkat', 'ניר ברקת', 'he'],
+    ['Amichai Chikli', 'עמיחי שיקלי', 'he'],
+  ];
+  for (const [source, text, lang] of good) assert.equal(entityIssue(source, text, lang), null, text);
+  // The translator is told the spelling, only for the names in this text.
+  const system = text =>
+    heTranslateInput('news', { title: '', body: '', comment: '', ...text }).messages[0].content;
+  assert.match(system({ body: 'PM Gadi Eisenkot said' }), /Eisenkot = איזנקוט/u);
+  assert.doesNotMatch(system({ body: 'PM Gadi Eisenkot said' }), /Barkat/);
+  assert.equal(system({ title: 'Iran talks resume' }), HE_TRANSLATE_SYSTEM);
+});

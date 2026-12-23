@@ -4,18 +4,19 @@
 >
 > ✅ закрыто · ◐ частично / ждёт приёмки · ○ открыто · ⏸ пауза · ❓ ждёт решения владельца. `код есть` ≠ `CI green` ≠ `merged` ≠ `production` ≠ `live QA принят`.
 
-**Обновлено:** 23.12.2026 04:18 (время Израиля, UTC+2).
+**Обновлено:** 23.12.2026 04:33 (время Израиля, UTC+2).
 
 ## Production
 
 - Релиз: merge в `main` по путям приложения → coordinated release Pages + Editor + Monitor ([docs/architecture/release.md](architecture/release.md)). `docs/` и данные сборщиков релиз не запускают.
 - Разделы: Главная · Лента · События · Аналитики · Данные (нижняя панель на телефоне; порядок — владелец 29.11). Служебный пульт `/ops` — ссылка в подвале.
-- Последний проверенный релиз до #405: `559754e` (23.12, [#404](https://github.com/ArrakturIL/regional-osint-feeds/pull/404)). [Pages + Editor + Monitor](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/51225407960) зелёные.
+- Последний проверенный релиз: `977f539` (23.12, [#405](https://github.com/ArrakturIL/regional-osint-feeds/pull/405)). [Pages + Editor + Monitor](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/51227270290) зелёные.
 - Живая проверка 16.12: RU и HE отвечают 200; лента, досье, аналитики и реплика редактора обновлялись в последние полчаса; `live production smoke` 16.12 зелёный.
 
 ### С 04.12 в production
 
-- Раздел «Политика» в «Ленте» (правительство, Кнессет, партии, выборы в Израиле), источник NEWSru.co.il, забастовки и «strikes down» больше не «срочно» ([#405](https://github.com/ArrakturIL/regional-osint-feeds/pull/405), в production с релизом этого PR).
+- Раздел «Политика» в «Ленте» (правительство, Кнессет, партии, выборы в Израиле), источник NEWSru.co.il, забастовки и «strikes down» больше не «срочно» ([#405](https://github.com/ArrakturIL/regional-osint-feeds/pull/405)).
+- Иврит: имена Айзенкот, Баркат и Шикли больше не искажаются («אייכמן»), старые ошибочные переводы уходят в повтор.
 - Светлая тема: по настройке устройства, кнопка в шапке запоминает выбор; палитра выводится из тёмной с тем же контрастом ([#402](https://github.com/ArrakturIL/regional-osint-feeds/pull/402), 21.12; [устройство](design/redesign-2077.md#светлая-тема-2012-запрос-читателей-владелец-согласен)). Живая проверка RU/HE 390 px: тема по устройству, переключение и запоминание работают, ошибок нет.
 - Индекс: официальные предупреждения 24 ч, уровень по семействам, пороги авиации 5/4/4, борт в одном регионе ([#385](https://github.com/ArrakturIL/regional-osint-feeds/pull/385), 16.12).
 - `robots.txt` открывает роботам публичные GET-эндпоинты, `/api/ops` закрыт ([#384](https://github.com/ArrakturIL/regional-osint-feeds/pull/384), 16.12).
