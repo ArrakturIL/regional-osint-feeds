@@ -7,7 +7,7 @@ export const FEEDS = [
   ['Jerusalem Post / Iran', 'https://www.jpost.com/rss/rssfeedsiran', 'jpost', 'en', 4],
   ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 'aljazeera', 'en', 3],
   ['Israel Hayom', 'https://www.israelhayom.co.il/rss.xml', 'israelhayom', 'he', 4],
-  ['Maariv', 'https://www.maariv.co.il/Rss/RssChadashot', 'maariv', 'he', 4],
+  ['Maariv', 'https://www.maariv.co.il/rss/rsschadashot', 'maariv', 'he', 4],
   ['Arutz Sheva', 'https://www.israelnationalnews.com/Rss.aspx?act=.1', 'arutzsheva', 'en', 3],
   ['JNS', 'https://www.jns.org/feed/', 'jns', 'en', 3],
   ['Al-Monitor', 'https://www.al-monitor.com/rss', 'almonitor', 'en', 4],
