@@ -1,3 +1,5 @@
+import { mentionsIsraeliPolitics } from '../news/politics.mjs';
+
 export function createAnalystQueue({
   EDITOR_VERSION,
   HOUR,
@@ -161,7 +163,7 @@ export function createAnalystQueue({
         const mightUseAi =
           it.text_status === 'full_text' &&
           it.body.length >= (it.original_language === 'ru' ? 220 : 160) &&
-          (it.original_language !== 'ru' || REGION.test(it.body));
+          (it.original_language !== 'ru' || REGION.test(it.body) || mentionsIsraeliPolitics(it.body));
         if (mightUseAi) {
           const day = Math.floor(now / DAY) * DAY;
           const already = await db

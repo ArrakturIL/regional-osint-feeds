@@ -314,3 +314,104 @@ test('Hebrew posts (22.11): off-topic, paid and repeated posts skip before any A
     ai: false,
   });
 });
+
+// 23.12 (owner): analysts on Israel's domestic politics pass the filters too.
+const politicsHe =
+  'בסיעת יש עתיד ובסיעת הליכוד מעריכים שהוועדות בכנסת יוקמו רק אחרי אישור התקציב, משום שאף צד לא רוצה לוותר על ועדת הכספים. להערכתי זה יעכב את הקואליציה בכמה שבועות ויחזק דווקא את הסיעות הקטנות.';
+const run = async (
+  post,
+  translatedText = 'Автор оценивает, почему создание комиссий Кнессета задержится.',
+) => {
+  let translations = 0,
+    ai = 0;
+  const { decide } = make(async () => {
+    translations++;
+    return { text: translatedText };
+  });
+  const f = dbFixture();
+  const env = {
+    AI: {
+      run: async () => {
+        ai++;
+        return { response: JSON.stringify(valid) };
+      },
+    },
+  };
+  const state = await decide(f.db, env, { ...report, ...post }, now, []);
+  return { state, translations, ai };
+};
+
+test('analysis of Israeli politics without a security term reaches the editor, in Hebrew and in Russian', async () => {
+  assert.deepEqual(await run({ original_language: 'he', body: politicsHe }), {
+    state: 'published',
+    translations: 1,
+    ai: 1,
+  });
+  const ru =
+    'Почему Ликуд и Еш Атид не могут договориться о комиссиях: каждая фракция Кнессета ждёт, что уступит другая. ' +
+    'По моей оценке, это затянет утверждение бюджета и усилит малые партии, которым выгодно тянуть время до весны.';
+  assert.deepEqual(await run({ body: ru.padEnd(230, ' ') + ' Дальше решать им.' }), {
+    state: 'published',
+    translations: 0,
+    ai: 1,
+  });
+});
+
+test('a bare statement by any politician, party or office costs no AI, whichever side it is from', async () => {
+  const words =
+    ' הממשלה הזאת מוליכה שולל את הציבור, והתקציב שלה פוגע במעמד הביניים. נמשיך להיאבק בכנסת עד שהחוק הזה יבוטל.';
+  for (const speaker of [
+    'הליכוד:',
+    'נתניהו:',
+    'יאיר לפיד:',
+    'ראש הממשלה גדי איזנקוט:',
+    'ח״כ אחמד טיבי, רע״ם:',
+    'לשכת ראש הממשלה לשעבר:',
+    'הודעת סיעת יש עתיד:',
+  ])
+    assert.deepEqual(
+      await run({ original_language: 'he', body: (speaker + words).padEnd(170, '.') }),
+      { state: 'skip', translations: 0, ai: 0 },
+      speaker,
+    );
+  // The author's own report may also open with a name and a colon.
+  assert.equal(
+    (await run({ original_language: 'he', body: 'פרסום - חלוקת התפקידים לפורשי בנט: ' + politicsHe })).state,
+    'published',
+  );
+});
+
+test('foreign politics and synagogue news still stay out before any AI', async () => {
+  for (const body of [
+    'בחירות בצרפת: המפלגות בפריז לא מצליחות להרכיב ממשלה, והנשיא שוקל להכריז על סיבוב נוסף. להערכתי המשבר יימשך עד הקיץ ויפגע בכלכלה הצרפתית.',
+    'בבית הכנסת הגדול נערך טקס מרגש בהשתתפות מאות מתפללים, ולאחריו התקיימה סעודה חגיגית לכל תושבי השכונה והאורחים שהגיעו מרחוק לכבוד האירוע.',
+  ])
+    assert.deepEqual(await run({ original_language: 'he', body: body.padEnd(170, '.') }), {
+      state: 'skip',
+      translations: 0,
+      ai: 0,
+    });
+});
+
+test('the editor prompt treats domestic politics as an equal topic and names the speaker of a statement', async () => {
+  let messages;
+  const env = {
+    AI: {
+      run: async (_, payload) => {
+        messages = payload.messages;
+        return { response: JSON.stringify(valid) };
+      },
+    },
+  };
+  const { aiDecision } = make();
+  await aiDecision(env, report, []);
+  assert.match(messages[0].content, /внутренняя политика Израиля/);
+  assert.match(messages[0].content, /Ко всем партиям и политикам одна мерка/);
+  assert.match(messages[0].content, /приписывай этому политику, а не автору/);
+  assert.doesNotMatch(messages[1].content, /чужое заявление/);
+  // Security statements still reach the model; 23.12 they were published as the author's own view.
+  for (const speaker of ['הליכוד', 'מפלגת ישר! עם איזנקוט', 'שר הביטחון ליברמן']) {
+    await aiDecision(env, { ...report, body: speaker + ': צה״ל ימשיך לפעול בעזה.' }, []);
+    assert.match(messages[1].content, /Это НЕ мнение автора канала/, speaker);
+  }
+});

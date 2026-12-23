@@ -75,6 +75,24 @@ const VIOLENT_EVENT =
 // A leader, a party or the Knesset is about Israel even when «Israel» is not said.
 export const israeliPoliticalName = text => LEADER.test(text) || INSTITUTION.test(text);
 
+// A whole post, not a headline: is it about Israel's domestic politics at all?
+export const mentionsIsraeliPolitics = text =>
+  israeliPoliticalName(text) || (DOMESTIC.test(text) && ISRAEL.test(text));
+
+// «Ликуд: …», «ראש הממשלה איזנקוט: …», a party or office release: somebody's own
+// words, not analysis. A prefix such as «פרסום - …» marks the author's report.
+const SPEAKER = /^([^:\n]{2,140}):(?!\d)/u;
+const OFFICE =
+  /^[^\p{L}]*(?:(?:לשכת|דוברות|הודעה|הודעת|מפלגת|סיעת)(?!\p{L})|(?:Пресс-служба|Канцелярия|Заявление)(?!\p{L}))/iu;
+const OWN_REPORT =
+  /(?<!\p{L})(?:פרסום|פרסמתי|בלעדי|חשיפה|תחקיר|ניתוח|הערכה|להערכתי|פרשנות|סקר|анализ|мнение|опрос|эксклюзив|почему)(?!\p{L})/iu;
+export function isPoliticalStatement(text) {
+  const body = String(text || '').trim();
+  const speaker = SPEAKER.exec(body)?.[1] ?? '';
+  if (OWN_REPORT.test(speaker)) return false;
+  return OFFICE.test(body) || israeliPoliticalName(speaker);
+}
+
 export function isIsraeliPolitics(headline, summary = '') {
   const title = String(headline || '');
   if (VIOLENT_EVENT.test(title)) return false;

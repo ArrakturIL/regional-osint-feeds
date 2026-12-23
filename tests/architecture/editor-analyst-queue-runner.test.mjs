@@ -232,6 +232,26 @@ test('only three fresh AI-eligible pending posts are processed per invocation, w
   assert.equal(f.selects.filter(x => x.sql.includes('analyst_ai_attempts')).length, 5);
 });
 
+test('Russian posts on Israeli politics count towards the per-run AI allowance like security ones', async () => {
+  const pending = Array.from({ length: 5 }, (_, i) => ({
+    id: 'p-' + i,
+    source_id: 'source-' + i,
+    text_status: 'full_text',
+    original_language: 'ru',
+    body: 'Ликуд и Еш Атид спорят о комиссиях Кнессета. '.repeat(8),
+    state: 'pending',
+  }));
+  const visited = [];
+  const q = queue({
+    decide: async (_db, _env, it) => {
+      visited.push(it.id);
+      return 'skip';
+    },
+  });
+  await q.runEditor({ DB: fakeDb({ pending }).db }, now);
+  assert.deepEqual(visited, ['p-0', 'p-1', 'p-2']);
+});
+
 test('isolated source failure updates per-item attempts and marks partial without global run crash', async () => {
   const pending = [
     {
