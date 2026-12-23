@@ -9,6 +9,9 @@
    page direction. */
 
 .rw-global-header.rw-header {
+  /* 23.12: above the page, so the display-settings panel opens over the map. */
+  position: relative;
+  z-index: 60;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'brand nav actions';
@@ -114,14 +117,17 @@ html[lang='he'] .rw-global-header .rw-site-links a.active {
   display: none;
 }
 
-/* Actions: theme switch (20.12) and language. */
+/* Actions: display settings (20.12, 23.12) and language. */
 .rw-global-header .rw-site-actions {
   grid-area: actions;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.rw-global-header .rw-theme-toggle {
+.rw-global-header .rw-view {
+  position: relative;
+}
+.rw-global-header .rw-view-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -130,12 +136,89 @@ html[lang='he'] .rw-global-header .rw-site-links a.active {
   padding: 0;
   border: 1px solid var(--rw7-line-strong);
   background: transparent;
-  color: var(--rw7-text-2);
+  color: var(--rw7-text);
+  font: 600 16px/1 var(--rw7-body);
   cursor: pointer;
 }
-.rw-global-header .rw-theme-toggle:hover {
-  color: var(--rw7-text);
+.rw-global-header .rw-view-toggle:hover,
+.rw-global-header .rw-view-toggle[aria-expanded='true'] {
   border-color: var(--rw7-mint);
+  color: var(--rw7-mint);
+}
+/* The panel opens under the button, at the page's physical right edge
+   (the header row is LTR); its own text follows the page direction. */
+.rw-global-header .rw-view-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 300;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid var(--rw7-line-strong);
+  background: var(--rw7-panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+.rw-global-header .rw-view-label {
+  margin: 4px 0 0;
+  color: var(--rw7-text-2);
+  font: 600 12px var(--rw7-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rw-global-header .rw-view-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.rw-global-header .rw-view-option {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 6px 4px;
+  border: 1px solid var(--rw7-line-strong);
+  background: transparent;
+  color: var(--rw7-text);
+  font: 500 13px/1.2 var(--rw7-body);
+  text-align: center;
+  cursor: pointer;
+}
+.rw-global-header .rw-view-option:hover {
+  border-color: var(--rw7-mint);
+}
+.rw-global-header .rw-view-option[aria-pressed='true'] {
+  border-color: var(--rw7-mint);
+  background: var(--rw7-mint);
+  color: var(--rw7-bg);
+}
+.rw-global-header .rw-view-sizes .rw-view-option {
+  font-family: var(--rw7-display);
+  font-weight: 500;
+  line-height: 1;
+}
+/* The three size buttons show the steps themselves; they stay put whatever the
+   chosen size, so the reader can always step back. */
+.rw-global-header .rw-view-size-0 {
+  font-size: 15px;
+  --rw-text: 1;
+}
+.rw-global-header .rw-view-size-1 {
+  font-size: 19px;
+  --rw-text: 1;
+}
+.rw-global-header .rw-view-size-2 {
+  font-size: 24px;
+  --rw-text: 1;
+}
+/* Text size (23.12): the header and the tab bar grow at most 15%, so the row
+   of sections and the five tabs keep fitting; content text grows fully. */
+.rw-global-header,
+.rw-tabbar {
+  --rw-text: min(var(--rw-text-root, 1), 1.15);
 }
 .rw-global-header .rw-site-language {
   display: flex;
