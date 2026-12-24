@@ -73,3 +73,25 @@ test('editorial distinguishes waiting, unavailable, verified empty and stale con
     assert.match(stale, /H.*T/);
   }
 });
+
+test('RU/HE: the kicker is signed with the author of the note, not with a fixed name', () => {
+  for (const he of [false, true]) {
+    const title = he ? 'דבר העורך' : 'РЕПЛИКА РЕДАКТОРА';
+    const note = { ...base, content_language: he ? 'he' : 'ru' };
+    const claude = render(he, { ...note, author: 'Claude' });
+    assert.ok(claude.startsWith(title + ' · Claude'), claude);
+    assert.doesNotMatch(claude, /chatgpt/i);
+    assert.ok(render(he, { ...note, author: 'ChatGPT' }).startsWith(title + ' · ChatGPT'));
+  }
+});
+test('RU/HE: no author is claimed while loading or when the field is empty', () => {
+  for (const he of [false, true]) {
+    assert.doesNotMatch(render(he, null, { value: null }), /chatgpt|·/i);
+    assert.doesNotMatch(render(he, { ...base, author: null }), /chatgpt|·|null/i);
+  }
+});
+test('HE: a Russian author label is not shown on the Hebrew page', () => {
+  const out = render(true, { ...base, content_language: 'he', author: 'Claude (резерв)' });
+  assert.doesNotMatch(out, /[Ѐ-ӿ]/);
+  assert.match(out, /דבר העורך · Claude/);
+});
