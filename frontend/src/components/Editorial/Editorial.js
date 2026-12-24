@@ -4,8 +4,14 @@ import { External } from '../External/External.js';
 import { UiIcon } from '../UiIcon/UiIcon.js';
 import { FeedState } from '../FeedState/FeedState.js';
 import { Loading } from '../Loading/Loading.js';
+// The byline is the note's own author; a Russian remark in it stays off the Hebrew page.
+function byline(author) {
+  const name = String(author || '');
+  return (UI_HE ? name.replace(/\([^)]*[Ѐ-ӿ][^)]*\)|[Ѐ-ӿ]+/g, '') : name).trim();
+}
 export function Editorial({ notes, feed }) {
   const note = Array.isArray(notes) ? notes[0] : null;
+  const author = byline(note?.author);
   return h(
     'section',
     {
@@ -20,7 +26,7 @@ export function Editorial({ notes, feed }) {
         'div',
         { className: 'kicker rw-editorial-kicker' },
         h(UiIcon, { name: 'pen', size: 18 }),
-        t('span', null, UI_HE ? 'דבר העורך · CHATGPT' : 'РЕПЛИКА РЕДАКТОРА · CHATGPT'),
+        t('span', null, (UI_HE ? 'דבר העורך' : 'РЕПЛИКА РЕДАКТОРА') + (author ? ' · ' + author : '')),
         note?.time ? t('span', 'hint', fmtTime(note.time)) : null,
       ),
       note && note.content_language && note.content_language !== (UI_HE ? 'he' : 'ru')
