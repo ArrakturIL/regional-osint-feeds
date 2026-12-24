@@ -144,7 +144,7 @@ test('ARCH-03 Editor scheduled dispatch keeps independent source, translation, e
     'ctx.waitUntil(importTranslationMirror(env))',
     'getUTCMinutes()%15===5',
     'ctx.waitUntil(enrichNewMonitorStories(aiEnv))',
-    'getUTCMinutes() === 30',
+    '[30, 40, 50].includes(new Date(event.scheduledTime).getUTCMinutes())',
     // E-01: the analyst editor needs the full env (cache flag + CORE_DB);
     // behaviour is covered by editor-entrypoint-analyst-wiring.test.mjs.
     'ctx.waitUntil(analystService.scheduled(event, {...aiEnv, DB: env.CORE_DB}))',
