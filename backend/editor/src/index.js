@@ -92,8 +92,9 @@ export default {
       ctx.waitUntil(enrichNewMonitorStories(aiEnv));
     }
     // The analyst mirror refreshes hourly at :17 UTC. Run its editor at :30 UTC.
-    // An hourly D1 run ID provides additional duplicate-run protection.
-    if (new Date(event.scheduledTime).getUTCMinutes() === 30) {
+    // An hourly D1 run ID provides additional duplicate-run protection: :40 and
+    // :50 only pick up a run that never started or was killed (queue-runner.mjs).
+    if ([30, 40, 50].includes(new Date(event.scheduledTime).getUTCMinutes())) {
       // Keep the full env: the analysts cache reader needs CORE_DB and
       // REGIONAL_EDITOR_CACHE_SOURCES, not only the queue DB alias (E-01).
       ctx.waitUntil(analystService.scheduled(event, { ...aiEnv, DB: env.CORE_DB }));

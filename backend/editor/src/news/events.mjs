@@ -1,4 +1,4 @@
-import { relatedSeniorTarget, distinctNamedTargets, reportingClaim } from './claim-identity.mjs';
+import { relatedSeniorTarget, distinctNamedTargets, reportingClaim, perArticle } from './claim-identity.mjs';
 import { isIsraeliPolitics, israeliPoliticalName, literalText } from './politics.mjs';
 // REGIONAL WATCH production event engine. No AI can certify a factual claim.
 export const FEEDS = [
@@ -312,7 +312,7 @@ export function analyze(a) {
 
 const SEQUEL =
   /(?:\b(?:second|another|renewed|separate)\s+(?:israeli\s+)?(?:air)?strike\b|\b(?:struck|hit|bombed)\s+again\b|תקיפה\s+נוספת|втор[а-яё]*\s+удар|повторн[а-яё]*\s+удар)/iu;
-function signals(a) {
+const signals = perArticle(a => {
   const s = (a.title || '') + ' ' + (a.summary || ''),
     t = new Set();
   if (/\bsurgeon\b|хирург|מנתח/iu.test(s)) t.add('surgeon');
@@ -332,7 +332,7 @@ function signals(a) {
     sequel: SEQUEL.test(s),
     hospital: /\bhospital\b|בית\s+חולים|مستشفى|больниц|госпитал/iu.test(s),
   };
-}
+});
 function incompatible(a, b) {
   const va = overlap(a.detail, VENUES),
     vb = overlap(b.detail, VENUES);

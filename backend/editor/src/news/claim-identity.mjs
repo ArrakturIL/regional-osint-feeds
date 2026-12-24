@@ -37,6 +37,16 @@ const letters = {
   ש: 'sh',
   ת: 't',
 };
+// 24.12 (CPU limit): grouping compares every pair of articles, so a rule that
+// reads one article's text runs once per article object. The text of an analysed
+// article never changes; the cache goes away with the object.
+export function perArticle(read) {
+  const cache = new WeakMap();
+  return x => {
+    if (!cache.has(x)) cache.set(x, read(x));
+    return cache.get(x);
+  };
+}
 const sourceText = x =>
   String(x.title || x.headline || '') + ' ' + String(x.summary || '').split(/\s+\*\s+/u, 1)[0];
 const fingerprint = x =>
@@ -47,18 +57,18 @@ const fingerprint = x =>
     .replace(/[aeiouyw]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-export function namedTargets(x) {
+export const namedTargets = perArticle(x => {
   const source = sourceText(x);
   return new Set(
     [...source.matchAll(LatinName), ...source.matchAll(HebrewName)]
       .map(m => fingerprint(m[0]))
       .filter(n => n.length > 4),
   );
-}
-function isSeniorHamas(x) {
+});
+const isSeniorHamas = perArticle(x => {
   const text = sourceText(x);
   return Hamas.test(text) && Target.test(text) && Attack.test(text);
-}
+});
 export function distinctNamedTargets(a, b) {
   if (!isSeniorHamas(a) || !isSeniorHamas(b)) return false;
   const namesA = namedTargets(a),

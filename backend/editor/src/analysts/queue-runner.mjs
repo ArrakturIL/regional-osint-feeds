@@ -1,5 +1,7 @@
 import { mentionsIsraeliPolitics } from '../news/politics.mjs';
 
+const INTERRUPTED_AFTER_MS = 9 * 60_000;
+
 export function createAnalystQueue({
   EDITOR_VERSION,
   HOUR,
@@ -49,7 +51,19 @@ export function createAnalystQueue({
       )
       .bind(id, now)
       .run();
-    if (created?.meta?.changes !== 1) return;
+    if (created?.meta?.changes !== 1) {
+      // 24.12: Workers Free kills a tick that is over its CPU limit; the run then
+      // stays 'running' and its hour was lost. A later tick of the same hour takes
+      // it over. Runs finish within 3 minutes; the conditional UPDATE is the lock.
+      const resumed = await db
+        .prepare(
+          `UPDATE analyst_runs SET started_at_ms=?,error_message='resumed_after_interrupted_run'
+      WHERE id=? AND status='running' AND started_at_ms<=?`,
+        )
+        .bind(now, id, now - INTERRUPTED_AFTER_MS)
+        .run();
+      if (resumed?.meta?.changes !== 1) return;
+    }
     const stats = {
       discovered: 0,
       published: 0,
