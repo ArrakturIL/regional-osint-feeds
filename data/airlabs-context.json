@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-25T17:17:29Z",
+ "generated_at": "2026-12-25T19:17:29Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -802,7 +802,7 @@
    ]
   },
   "IKA": {
-   "checked_at": "2026-12-25T13:17:30Z",
+   "checked_at": "2026-12-25T19:17:29Z",
    "flights": 8,
    "cancelled": 0,
    "foreign": 1,
@@ -813,13 +813,6 @@
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-11T18:17:29Z",
-     9,
-     0,
-     0,
-     1
-    ],
     [
      "2026-12-12T00:17:37Z",
      12,
@@ -1204,28 +1197,28 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-25T19:17:29Z",
+     8,
+     0,
+     0,
+     0
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2026-12-25T13:17:30Z",
-   "flights": 32,
+   "checked_at": "2026-12-25T19:17:29Z",
+   "flights": 31,
    "cancelled": 0,
-   "foreign": 20,
+   "foreign": 23,
    "foreign_cancelled": 0,
-   "delayed": 2,
-   "rows": 62,
+   "delayed": 1,
+   "rows": 58,
    "capped": false,
-   "avg_delay": 107,
+   "avg_delay": 116,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-11T18:17:29Z",
-     25,
-     4,
-     4,
-     1
-    ],
     [
      "2026-12-12T00:17:37Z",
      41,
@@ -1610,28 +1603,30 @@
      0,
      0,
      2
+    ],
+    [
+     "2026-12-25T19:17:29Z",
+     31,
+     0,
+     0,
+     1
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-12-25T13:17:30Z",
+   "checked_at": "2026-12-25T19:17:29Z",
    "flights": 41,
-   "cancelled": 0,
+   "cancelled": 1,
    "foreign": 18,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 76,
+   "rows": 90,
    "capped": false,
    "avg_delay": 0,
-   "cancelled_by": {},
+   "cancelled_by": {
+    "RJ": 1
+   },
    "history": [
-    [
-     "2026-12-11T18:17:29Z",
-     41,
-     1,
-     1,
-     1
-    ],
     [
      "2026-12-12T00:17:37Z",
      56,
@@ -2014,6 +2009,13 @@
      "2026-12-25T13:17:30Z",
      41,
      0,
+     0,
+     0
+    ],
+    [
+     "2026-12-25T19:17:29Z",
+     41,
+     1,
      0,
      0
     ]
