@@ -1,18 +1,18 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-25T07:17:30Z",
+ "generated_at": "2026-12-25T08:17:31Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
-   "checked_at": "2026-12-25T05:17:32Z",
-   "flights": 51,
+   "checked_at": "2026-12-25T08:17:31Z",
+   "flights": 59,
    "cancelled": 0,
-   "foreign": 26,
+   "foreign": 42,
    "foreign_cancelled": 0,
-   "delayed": 3,
+   "delayed": 4,
    "rows": 100,
    "capped": true,
-   "avg_delay": 16,
+   "avg_delay": 42,
    "cancelled_by": {},
    "history": [
     [
@@ -798,6 +798,13 @@
      0,
      0,
      3
+    ],
+    [
+     "2026-12-25T08:17:31Z",
+     59,
+     0,
+     0,
+     4
     ]
    ]
   },
@@ -2022,24 +2029,17 @@
    ]
   },
   "THR": {
-   "checked_at": "2026-12-24T10:17:48Z",
-   "flights": 21,
+   "checked_at": "2026-12-25T08:17:31Z",
+   "flights": 33,
    "cancelled": 0,
-   "foreign": 10,
+   "foreign": 15,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 21,
+   "rows": 33,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-10T16:17:26Z",
-     10,
-     0,
-     0,
-     0
-    ],
     [
      "2026-12-11T14:17:27Z",
      18,
@@ -2141,6 +2141,13 @@
     [
      "2026-12-24T10:17:48Z",
      21,
+     0,
+     0,
+     0
+    ],
+    [
+     "2026-12-25T08:17:31Z",
+     33,
      0,
      0,
      0
@@ -2778,24 +2785,17 @@
    ]
   },
   "KWI": {
-   "checked_at": "2026-12-24T10:17:48Z",
-   "flights": 71,
+   "checked_at": "2026-12-25T08:17:31Z",
+   "flights": 61,
    "cancelled": 0,
-   "foreign": 21,
+   "foreign": 17,
    "foreign_cancelled": 0,
    "delayed": 1,
-   "rows": 93,
+   "rows": 76,
    "capped": false,
-   "avg_delay": 45,
+   "avg_delay": 73,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-10T16:17:26Z",
-     58,
-     1,
-     1,
-     5
-    ],
     [
      "2026-12-11T14:17:27Z",
      48,
@@ -2897,6 +2897,13 @@
     [
      "2026-12-24T10:17:48Z",
      71,
+     0,
+     0,
+     1
+    ],
+    [
+     "2026-12-25T08:17:31Z",
+     61,
      0,
      0,
      1
