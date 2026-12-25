@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-24T23:17:32Z",
+ "generated_at": "2026-12-25T01:17:31Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -802,24 +802,17 @@
    ]
   },
   "IKA": {
-   "checked_at": "2026-12-24T19:17:31Z",
-   "flights": 9,
+   "checked_at": "2026-12-25T01:17:31Z",
+   "flights": 14,
    "cancelled": 0,
-   "foreign": 2,
+   "foreign": 6,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 9,
+   "rows": 14,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-11T00:10:18Z",
-     14,
-     0,
-     0,
-     0
-    ],
     [
      "2026-12-11T06:17:27Z",
      15,
@@ -1204,30 +1197,30 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-25T01:17:31Z",
+     14,
+     0,
+     0,
+     0
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2026-12-24T19:17:31Z",
-   "flights": 27,
+   "checked_at": "2026-12-25T01:17:31Z",
+   "flights": 41,
    "cancelled": 1,
    "foreign": 23,
    "foreign_cancelled": 1,
    "delayed": 2,
-   "rows": 54,
+   "rows": 70,
    "capped": false,
-   "avg_delay": 103,
+   "avg_delay": 28,
    "cancelled_by": {
     "MS": 1
    },
    "history": [
-    [
-     "2026-12-11T00:10:18Z",
-     38,
-     3,
-     3,
-     1
-    ],
     [
      "2026-12-11T06:17:27Z",
      50,
@@ -1612,28 +1605,30 @@
      1,
      1,
      2
+    ],
+    [
+     "2026-12-25T01:17:31Z",
+     41,
+     1,
+     1,
+     2
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-12-24T19:17:31Z",
-   "flights": 46,
-   "cancelled": 0,
-   "foreign": 19,
+   "checked_at": "2026-12-25T01:17:31Z",
+   "flights": 49,
+   "cancelled": 1,
+   "foreign": 18,
    "foreign_cancelled": 0,
    "delayed": 1,
-   "rows": 97,
-   "capped": false,
-   "avg_delay": 64,
-   "cancelled_by": {},
+   "rows": 100,
+   "capped": true,
+   "avg_delay": 50,
+   "cancelled_by": {
+    "RJ": 1
+   },
    "history": [
-    [
-     "2026-12-11T00:10:18Z",
-     54,
-     1,
-     0,
-     6
-    ],
     [
      "2026-12-11T06:17:27Z",
      52,
@@ -2016,6 +2011,13 @@
      "2026-12-24T19:17:31Z",
      46,
      0,
+     0,
+     1
+    ],
+    [
+     "2026-12-25T01:17:31Z",
+     49,
+     1,
      0,
      1
     ]
