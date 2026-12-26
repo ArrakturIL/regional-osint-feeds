@@ -1,27 +1,20 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-26T01:17:32Z",
+ "generated_at": "2026-12-26T02:17:31Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
-   "checked_at": "2026-12-25T23:17:30Z",
-   "flights": 36,
+   "checked_at": "2026-12-26T02:17:31Z",
+   "flights": 37,
    "cancelled": 0,
-   "foreign": 36,
+   "foreign": 37,
    "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 74,
+   "delayed": 0,
+   "rows": 73,
    "capped": false,
-   "avg_delay": 68,
+   "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-12T02:17:31Z",
-     37,
-     0,
-     0,
-     0
-    ],
     [
      "2026-12-12T05:17:34Z",
      50,
@@ -798,6 +791,13 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-26T02:17:31Z",
+     37,
+     0,
+     0,
+     0
     ]
    ]
   },
@@ -2400,24 +2400,17 @@
    ]
   },
   "DAM": {
-   "checked_at": "2026-12-25T04:17:29Z",
-   "flights": 20,
+   "checked_at": "2026-12-26T02:17:31Z",
+   "flights": 23,
    "cancelled": 0,
-   "foreign": 14,
+   "foreign": 19,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 22,
+   "rows": 26,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-11T10:17:28Z",
-     22,
-     0,
-     0,
-     4
-    ],
     [
      "2026-12-12T08:17:37Z",
      27,
@@ -2522,28 +2515,28 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-26T02:17:31Z",
+     23,
+     0,
+     0,
+     0
     ]
    ]
   },
   "DOH": {
-   "checked_at": "2026-12-25T04:17:29Z",
-   "flights": 22,
+   "checked_at": "2026-12-26T02:17:31Z",
+   "flights": 21,
    "cancelled": 0,
-   "foreign": 3,
+   "foreign": 6,
    "foreign_cancelled": 0,
-   "delayed": 1,
+   "delayed": 2,
    "rows": 100,
    "capped": true,
-   "avg_delay": 18,
+   "avg_delay": 19,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-11T10:17:28Z",
-     29,
-     0,
-     0,
-     1
-    ],
     [
      "2026-12-12T08:17:37Z",
      21,
@@ -2648,6 +2641,13 @@
      0,
      0,
      1
+    ],
+    [
+     "2026-12-26T02:17:31Z",
+     21,
+     0,
+     0,
+     2
     ]
    ]
   },
