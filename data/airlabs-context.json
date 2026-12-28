@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-28T17:17:34Z",
+ "generated_at": "2026-12-28T17:47:58Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -802,13 +802,13 @@
    ]
   },
   "IKA": {
-   "checked_at": "2026-12-28T12:17:33Z",
-   "flights": 9,
+   "checked_at": "2026-12-28T17:47:58Z",
+   "flights": 8,
    "cancelled": 0,
    "foreign": 2,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 9,
+   "rows": 8,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
@@ -1204,21 +1204,27 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-28T17:47:58Z",
+     8,
+     0,
+     0,
+     0
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2026-12-28T12:17:33Z",
-   "flights": 33,
-   "cancelled": 2,
-   "foreign": 23,
-   "foreign_cancelled": 2,
-   "delayed": 2,
-   "rows": 64,
+   "checked_at": "2026-12-28T17:47:58Z",
+   "flights": 23,
+   "cancelled": 1,
+   "foreign": 22,
+   "foreign_cancelled": 1,
+   "delayed": 4,
+   "rows": 49,
    "capped": false,
-   "avg_delay": 115,
+   "avg_delay": 36,
    "cancelled_by": {
-    "FZ": 1,
     "EK": 1
    },
    "history": [
@@ -1613,19 +1619,26 @@
      2,
      2,
      2
+    ],
+    [
+     "2026-12-28T17:47:58Z",
+     23,
+     1,
+     1,
+     4
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2026-12-28T12:17:33Z",
-   "flights": 39,
+   "checked_at": "2026-12-28T17:47:58Z",
+   "flights": 43,
    "cancelled": 0,
-   "foreign": 21,
+   "foreign": 20,
    "foreign_cancelled": 0,
-   "delayed": 0,
-   "rows": 82,
+   "delayed": 1,
+   "rows": 96,
    "capped": false,
-   "avg_delay": 0,
+   "avg_delay": 30,
    "cancelled_by": {},
    "history": [
     [
@@ -2019,6 +2032,13 @@
      0,
      0,
      0
+    ],
+    [
+     "2026-12-28T17:47:58Z",
+     43,
+     0,
+     0,
+     1
     ]
    ]
   },
