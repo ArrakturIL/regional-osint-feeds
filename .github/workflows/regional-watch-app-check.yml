@@ -196,7 +196,7 @@ jobs:
         with:
           node-version: '22'
       - name: Preserve RU/HE HTML skeletons and script dependencies
-        run: node --test frontend/tests/documents.test.mjs
+        run: node --test frontend/tests/documents.test.mjs frontend/tests/site-head.test.mjs
 
   pages-static:
     runs-on: ubuntu-latest

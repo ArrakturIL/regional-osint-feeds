@@ -298,3 +298,42 @@ test('public aviation boundary forwards only bounded sampled fields, never raw M
   assert.deepEqual(satellite.measurements, []);
   assert.equal(satellite.display_policy, 'hide');
 });
+
+// 29.12: pages went out without protection headers. API and assets stay as they were.
+test('documents and the 404 page carry the protection headers, APIs and assets do not', async () => {
+  const { env } = mockEnv();
+  const ctx = { waitUntil() {} };
+  for (const path of ['/', '/he/feed', '/analysts/post-1', '/ops', '/no-such-page']) {
+    const { headers } = await pages.fetch(request(path), env, ctx);
+    const csp = headers.get('Content-Security-Policy') || '';
+    assert.match(csp, /default-src 'self'/, path);
+    assert.match(csp, /frame-ancestors 'none'/, path);
+    assert.match(csp, /object-src 'none'/, path);
+    assert.match(csp, /base-uri 'none'/, path);
+    assert.match(csp, /form-action 'self'/, path);
+    assert.match(csp, /script-src[^;]*https:\/\/static\.cloudflareinsights\.com/, path);
+    assert.match(csp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/, path);
+    assert.match(headers.get('Strict-Transport-Security') || '', /max-age=31536000/, path);
+    assert.match(headers.get('Permissions-Policy') || '', /camera=\(\)/, path);
+    assert.equal(headers.get('X-Content-Type-Options'), 'nosniff', path);
+  }
+  for (const path of ['/assets/app.js', '/api/news'])
+    assert.equal((await pages.fetch(request(path), env, ctx)).headers.get('Content-Security-Policy'), null);
+});
+
+test('a redirect or «not modified» answer of Pages keeps its status and body rules', async () => {
+  const { env } = mockEnv();
+  for (const status of [304, 308]) {
+    env.ASSETS.fetch = async () => new Response(null, { status, headers: { Location: '/feed/', ETag: 'x' } });
+    const r = await pages.fetch(request('/feed'), env, { waitUntil() {} });
+    assert.equal(r.status, status);
+    assert.equal(r.headers.get('Location'), '/feed/');
+    assert.equal(r.headers.get('ETag'), 'x');
+  }
+});
+
+test('/favicon.ico is served', async () => {
+  const { env, seen } = mockEnv();
+  assert.equal((await pages.fetch(request('/favicon.ico'), env, {})).status, 200);
+  assert.deepEqual(seen.assets, ['/favicon.ico']);
+});
