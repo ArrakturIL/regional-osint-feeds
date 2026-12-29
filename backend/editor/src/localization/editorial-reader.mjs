@@ -1,4 +1,5 @@
 import { sourceText } from './shared.mjs';
+import { allowedOnPage, scriptLanguage } from './display-policy.mjs';
 import { respond, localized, fieldLocale } from './read-core.mjs';
 
 export async function readLocalizedEditorialNotes(env, lang, lim) {
@@ -12,7 +13,7 @@ export async function readLocalizedEditorialNotes(env, lang, lim) {
       ? cols + ext + joined + ' ORDER BY n.published_ms DESC LIMIT ?'
       : cols + ' FROM editorial_notes n ORDER BY n.published_ms DESC LIMIT ?';
   const rows = await env.NEWS_DB.prepare(sql).bind(lim).all();
-  const notes = await Promise.all(
+  const read = await Promise.all(
     (rows.results || []).map(async n => {
       const cache =
         lang === 'he'
@@ -25,6 +26,8 @@ export async function readLocalizedEditorialNotes(env, lang, lim) {
             }
           : null;
       const t = await localized(env.NEWS_DB, 'editorial', n.id, sourceText('editorial', n), lang, cache);
+      // B4: no Russian note on the Hebrew page; it appears once translated.
+      if (!allowedOnPage(lang, scriptLanguage(t.title) || t.content_language)) return null;
       const note = {
         id: n.id,
         headline: t.title,
@@ -59,9 +62,11 @@ export async function readLocalizedEditorialNotes(env, lang, lim) {
       };
     }),
   );
+  const notes = read.filter(Boolean);
   return respond({
     requested_language: lang,
     notes,
+    withheld_count: read.length - notes.length,
     localized_count: notes.filter(x => x.localization_complete).length,
   });
 }

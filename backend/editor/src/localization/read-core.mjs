@@ -1,4 +1,5 @@
 import { factualTranslationIssue } from '../translations/fact-guard.mjs';
+import { hebrewFields } from '../translations/script-guard.mjs';
 import { fingerprint } from './shared.mjs';
 
 export const HEADERS = {
@@ -80,16 +81,10 @@ export async function localized(db, kind, id, original, lang, prefilled = null) 
     /[\u0590-\u05ff]/u.test(t.title || '') &&
     (!original.body || /[\u0590-\u05ff]/u.test(t.body || ''))
   ) {
-    const mismatch = factualTranslationIssue(original, {
-      title: t.title,
-      body: t.body,
-      comment: t.commentary || '',
-    });
-    if (!mismatch)
+    const shown = hebrewFields(t);
+    if (!factualTranslationIssue(original, shown))
       return {
-        title: t.title,
-        body: t.body,
-        comment: t.commentary || '',
+        ...shown,
         content_language: 'he',
         translation_status: 'available',
       };

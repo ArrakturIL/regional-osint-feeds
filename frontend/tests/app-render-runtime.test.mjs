@@ -126,12 +126,13 @@ test('analyst labels use a Hebrew singular and describe the original publication
   assert.match(render(false, [row]), /Опубликовано у автора: 03.12, 17:33/);
 });
 
-function mountAnalystList(he, first, next) {
+function mountAnalystList(he, first, next, { search = '', error = '' } = {}) {
   const source = readFileSync(new URL('../src/pages/Analysts/Analysts.js', import.meta.url), 'utf8')
     .replace(/^import[^\n]+\n/gm, '')
     .replace(/^export /gm, '');
   const state = [],
-    offsets = [];
+    offsets = [],
+    asked = [];
   let slot = 0;
   const h = (type, props, ...children) => ({ type, props: props || {}, children: children.flat() });
   const AnalystShared = vm.runInNewContext(source + '\nAnalystShared;', {
@@ -144,14 +145,18 @@ function mountAnalystList(he, first, next) {
     HE_ITEMS: () => [],
     URLSearchParams,
     URL,
-    location: { pathname: he ? '/he/analysts' : '/analysts', search: '' },
+    location: { pathname: he ? '/he/analysts' : '/analysts', search },
     useState(init) {
       const i = slot++;
       if (!(i in state)) state[i] = typeof init === 'function' ? init() : init;
       return [state[i], value => (state[i] = typeof value === 'function' ? value(state[i]) : value)];
     },
     useEffect() {},
-    useFeed: url => ({ value: url.startsWith('/api/analyst-posts?') ? first : null }),
+    useFeed: url => {
+      if (!url.startsWith('/api/analyst-posts?')) return { value: null };
+      asked.push(new URL(url, 'https://reader.test').searchParams.get('q'));
+      return { value: first, error };
+    },
     fetch: async url => {
       offsets.push(new URL(url, 'https://reader.test').searchParams.get('offset'));
       return next.shift();
@@ -161,6 +166,7 @@ function mountAnalystList(he, first, next) {
   const textOf = node => (typeof node === 'string' ? node : (node?.children || []).map(textOf).join(' '));
   return {
     offsets,
+    asked,
     view() {
       slot = 0;
       const view = AnalystShared({ onRouteContext() {} });
@@ -168,6 +174,7 @@ function mountAnalystList(he, first, next) {
       return {
         search: nodes.find(node => node.type === 'input'),
         more: nodes.find(node => node.props.className === 'rw-analyst-more'),
+        empty: textOf(nodes.find(node => node.props.className === 'rw-analyst-empty')),
         alert: textOf(nodes.find(node => node.props.role === 'alert')),
         articles: nodes.filter(node => node.type === 'article').map(textOf),
       };
@@ -208,19 +215,35 @@ for (const he of [false, true]) {
   });
 }
 
-test('HE client search can reach matches after empty and withheld pages', async () => {
-  const app = mountAnalystList(true, analystPage([analystPost('p1', 'דוגמה ראשונה', 'he')], true, 2), [
-    analystReply(analystPage([], true, 3)),
-    analystReply(analystPage([analystPost('p7', 'התאמה אחרת', 'he')], false)),
-  ]);
-  app.view().search.props.onChange({ target: { value: 'התאמה' } });
-  assert.equal(app.view().articles.length, 0);
-  assert.ok(app.view().more, 'nothing on the loaded page is not the end of search');
-  await app.view().more.props.onClick();
-  assert.equal(app.view().articles.length, 0);
-  assert.ok(app.view().more, 'a fully withheld page can still have a next raw offset');
-  await app.view().more.props.onClick();
-  assert.ok(app.view().articles[0].includes('התאמה אחרת'));
-  assert.equal(app.view().more, undefined);
-  assert.deepEqual(app.offsets, ['3', '6']);
-});
+// 29.12: Hebrew search looked only at the loaded page; the server now searches
+// the translations and the Hebrew originals of the whole archive.
+for (const he of [false, true]) {
+  test('analyst search asks the server and shows its answer as is in ' + (he ? 'HE' : 'RU'), async () => {
+    const q = he ? 'לבנון' : 'Ливану';
+    const lang = he ? 'he' : 'ru';
+    const app = mountAnalystList(
+      he,
+      analystPage([analystPost('p1', he ? 'בלבנון' : 'В Ливане', lang)], true, 2),
+      [
+        analystReply(analystPage([], true, 3)),
+        analystReply(analystPage([analystPost('p7', he ? 'התאמה אחרת' : 'Другая', lang)], false)),
+      ],
+      { search: '?q=' + encodeURIComponent(q) },
+    );
+    assert.equal(app.view().articles.length, 1, 'no second filter in the browser');
+    assert.equal(app.asked.at(-1), q);
+    await app.view().more.props.onClick();
+    assert.ok(app.view().more, 'a fully withheld page can still have a next raw offset');
+    await app.view().more.props.onClick();
+    assert.equal(app.view().articles.length, 2);
+    assert.equal(app.view().more, undefined);
+    assert.deepEqual(app.offsets, ['3', '6']);
+  });
+
+  test('a failed analyst list does not also say it is loading in ' + (he ? 'HE' : 'RU'), () => {
+    const v = mountAnalystList(he, null, [], { error: 'HTTP 500' }).view();
+    assert.match(v.alert, he ? /אינו זמין/ : /недоступна/);
+    assert.equal(v.empty, '');
+    assert.match(mountAnalystList(he, null, []).view().empty, he ? /נטענים/ : /Загружаем/);
+  });
+}
