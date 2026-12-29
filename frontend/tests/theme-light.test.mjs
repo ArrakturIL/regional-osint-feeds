@@ -317,7 +317,7 @@ test('documents: the boot script sits before the stylesheet on all RU/HE routes 
   // /ops is the owner's own page with its own inline dark styles: unchanged.
   assert.match(
     read('scripts/build-site.mjs'),
-    /'documents', 'ops\.html'\), 'utf8'\),\s*out = versionDocument\(html\);/,
+    /'documents', 'ops\.html'\), 'utf8'\),\s*out = withIcons\(versionDocument\(html\)\);/,
   );
 });
 

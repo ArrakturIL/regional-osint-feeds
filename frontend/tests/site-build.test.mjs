@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { withBeacon } from '../scripts/beacon.mjs';
+import { withHead } from '../scripts/site-head.mjs';
 import { withThemeBoot } from '../scripts/theme-boot.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'),
   dest = resolve(root, 'dist');
@@ -27,11 +28,15 @@ test('all eight locale routes retain exact document HTML', () => {
       assert.ok(existsSync(resolve(dest, route)));
       // F-06: only the asset version markers differ; each is the asset's own content hash.
       // 20.11: plus the Web Analytics beacon before </head>; 20.12: plus the
-      // theme boot script before the stylesheet. Nothing else.
+      // theme boot script before the stylesheet; 29.12: plus the link preview
+      // and the icons. Nothing else.
       const out = load(route);
       assert.equal(
         out.replace(/\?v=[0-9a-f]{12}"/g, '?v=rw-editor-bottom-v16"'),
-        withBeacon(withThemeBoot(source)),
+        withBeacon(withHead(withThemeBoot(source), lang)).replace(
+          /\?v=[0-9a-f]{12}"/g,
+          '?v=rw-editor-bottom-v16"',
+        ),
         route + ' changed',
       );
       for (const name of ['react.js', 'react-dom.js', 'app.js', 'app.css'])
