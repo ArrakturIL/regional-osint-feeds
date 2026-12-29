@@ -909,6 +909,7 @@ test('C-06 filters whole event pool before sort, pagination, i18n and includes a
       ...events[0],
       event_id: 'older',
       id: 'older',
+      source: 'BBC Middle East',
       topic: 'strike',
       event_priority: 10,
       last_seen_ms: when - 4 * 86400000,
@@ -920,6 +921,7 @@ test('C-06 filters whole event pool before sort, pagination, i18n and includes a
       ...events[1],
       event_id: 'matching',
       id: 'matching',
+      source: 'Times of Israel',
       topic: 'military',
       event_priority: 8,
       verification_status: 'multi_outlet_reporting',
@@ -933,6 +935,7 @@ test('C-06 filters whole event pool before sort, pagination, i18n and includes a
       ...events[2],
       event_id: 'other',
       id: 'other',
+      source: 'Jerusalem Post / Israel',
       topic: 'military',
       event_priority: 9,
       verification_status: 'single_origin_reporting',
@@ -991,6 +994,11 @@ test('C-06 filters whole event pool before sort, pagination, i18n and includes a
     });
   }
   assert.equal(results[0].feed_order_hash, results[1].feed_order_hash);
+  // 29.12: the outlet filter offered only outlets of the newest 40 items, so a
+  // rare one could not be chosen. The answer names every outlet of the feed.
+  const everyOutlet = [...new Set(sourceEvents.map(x => x.source))].sort((a, b) => a.localeCompare(b));
+  assert.ok(everyOutlet.length > 1);
+  for (const body of results) assert.deepEqual(body.outlets, everyOutlet);
 });
 
 test('C-06 multiselect filtering returns deterministic page ranks and 409 on changed filter continuation', async () => {
