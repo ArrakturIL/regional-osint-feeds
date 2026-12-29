@@ -9,6 +9,33 @@ const json = s => {
   }
 };
 const str = x => (typeof x === 'string' ? x.trim() : '');
+// 29.12: official feeds keep HTML entities («Egypt &nbsp;due to»). They are
+// decoded here, not in the collector: a changed stored payload would look like
+// a new official warning to the tension index.
+const NAMED = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  ndash: '–',
+  mdash: '—',
+  rsquo: '’',
+  lsquo: '‘',
+  ldquo: '“',
+  rdquo: '”',
+  hellip: '…',
+};
+const prose = x =>
+  str(x)
+    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,8}));/gi, (all, dec, hex, name) => {
+      if (name) return NAMED[name.toLowerCase()] ?? all;
+      const code = dec ? Number(dec) : parseInt(hex, 16);
+      return code > 31 && code < 0x110000 ? String.fromCodePoint(code) : ' ';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
 const numeric = x => (Number.isFinite(Number(x)) ? Number(x) : 0);
 const yesPrice = x => {
   // Gamma outcome order is not the YES/NO order; null is not zero.
@@ -98,10 +125,10 @@ function officialGroups(rows) {
     const maritime = source === 'marad_official',
       military = source === 'idf_official';
     const item = {
-      title: str(raw.title),
+      title: prose(raw.title),
       id: maritime ? str(raw.advisory_id) : '',
       active: maritime && raw.status === 'active',
-      description: military ? str(raw.excerpt) : str(raw.caveat),
+      description: prose(military ? raw.excerpt : raw.caveat),
       url,
       published: str(raw.published_at) || null,
       observed: ISO(row.observed_at),
@@ -140,7 +167,7 @@ function advisoryGroups(rows) {
     seen.add(url);
     const published = str(raw.updated_at) || str(raw.published) || null;
     const item = {
-      title: str(raw.title),
+      title: prose(raw.title),
       url,
       published:
         published && Number.isFinite(Date.parse(published))
@@ -148,9 +175,9 @@ function advisoryGroups(rows) {
           : null,
       description:
         row.source === 'fcdo'
-          ? str(raw.change_description)
+          ? prose(raw.change_description)
           : row.source === 'state_dept'
-            ? str(raw.description).slice(0, 300)
+            ? prose(raw.description).slice(0, 300)
             : '',
       observed: ISO(row.observed_at),
       // FCDO and the State Department date a standing page by its last update.
