@@ -357,3 +357,11 @@ test('23.12: the «Политика» section has its own address and reaches th
   assert.equal(options.category, 'politics');
   assert.match(rwArchiveRequest({ language: 'he', page: 1, pageSize: 12, ...options }), /category=politics/);
 });
+
+test('the outlet list holds every outlet of the feed and the chosen one', () => {
+  const { rwArchiveOutlets } = vm.runInNewContext(src + '\n({ rwArchiveOutlets })', { URLSearchParams });
+  const body = { outlets: ['BBC Middle East', 'Maariv', '', 7] };
+  assert.deepEqual([...rwArchiveOutlets(body, '')], ['BBC Middle East', 'Maariv']);
+  assert.deepEqual([...rwArchiveOutlets(body, 'Maariv')], ['BBC Middle East', 'Maariv']);
+  assert.deepEqual([...rwArchiveOutlets(null, 'NEWSru.co.il')], ['NEWSru.co.il'], 'before the first answer');
+});

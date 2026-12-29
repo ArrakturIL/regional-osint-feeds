@@ -145,6 +145,10 @@ export async function readNewsEvents(request, env) {
     }
     return true;
   });
+  // For the outlet filter: every outlet of the 7-day feed, whatever is filtered now.
+  const outlets = [
+    ...new Set(rows.filter(r => r.source && !off.has(publisher(r.source))).map(r => r.source)),
+  ].sort((a, b) => a.localeCompare(b));
   let visible = matching
     .map(row => ({
       row,
@@ -391,6 +395,7 @@ export async function readNewsEvents(request, env) {
     offset,
     total_events: visible.length,
     applied_filters,
+    outlets,
     feed_order_hash,
     next_offset: visible.length > offset + limit ? offset + limit : null,
     ready_only: readyOnly,
