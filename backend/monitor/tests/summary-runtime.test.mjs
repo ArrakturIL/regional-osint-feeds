@@ -279,3 +279,21 @@ test('EASA collector: validity index rows carry status, validity, revision and a
     globalThis.fetch = realFetch;
   }
 });
+
+test('29.12: ?lang=he keeps the EASA country codes, the page itself writes them in Hebrew', async () => {
+  const { localizedAnalyticsResponse } = await import('../src/api/localization.js');
+  const signal = {
+    id: 'easa:1',
+    category: 'official_aviation_advisory',
+    title: 'EASA: Airspace of Iran',
+    region: 'Iran',
+  };
+  const response = await localizedAnalyticsResponse(
+    Response.json({ signals: [signal], measurements: [], sources: [] }),
+    new Request('https://monitor.example/api/aviation?lang=he'),
+    'aviation',
+  );
+  const [he] = (await response.json()).signals;
+  assert.equal(he.region, 'Iran');
+  assert.match(he.title, /עלון בטיחות/);
+});

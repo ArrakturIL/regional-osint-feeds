@@ -92,11 +92,18 @@ function hostOf(url) {
     return '';
   }
 }
+// 29.12: the monitor writes publishers in Russian; the Hebrew page keeps the
+// name, cuts a Russian annotation and falls back to the site when none is left.
+const withoutRussian = name => {
+  const cut = name.replace(/\s*\([^()]*\p{Script=Cyrillic}[^()]*\)/gu, '').trim();
+  return /\p{Script=Cyrillic}/u.test(cut) ? null : cut || null;
+};
 export function sourceIdentity(source, he) {
   const s = typeof source === 'string' ? { url: source } : source || {};
   const host = hostOf(s.url || s.source_url || s.link);
   const official = OFFICIAL_SOURCES.find(([re]) => re.test(host));
-  const named = typeof s.publisher === 'string' && s.publisher.trim() ? s.publisher.trim() : null;
+  const publisher = typeof s.publisher === 'string' && s.publisher.trim() ? s.publisher.trim() : null;
+  const named = publisher && he ? withoutRussian(publisher) : publisher;
   const kind = ['official', 'party_claim', 'media'].includes(s.kind)
     ? s.kind
     : official
