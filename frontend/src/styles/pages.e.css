@@ -615,7 +615,8 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   align-items: center;
   gap: 8px;
   min-height: 40px;
-  padding: 4px 12px 4px 4px;
+  padding-block: 4px;
+  padding-inline: 4px 12px;
   border: 1px solid var(--rw7-line);
   border-radius: 999px;
   background: var(--rw7-panel);
@@ -937,6 +938,7 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   gap: 10px;
 }
 .rw-page .rw-archive-bar .rw-archive-sort {
+  margin: 0;
   display: flex;
   gap: 8px;
 }
@@ -966,7 +968,8 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   border: 1px solid var(--rw7-mint);
   background: transparent;
   color: var(--rw7-mint);
-  font: 13px inherit;
+  font-family: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
 .rw-sheet-backdrop {
@@ -1026,7 +1029,8 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   border: 1px solid var(--rw7-line-strong);
   background: transparent;
   color: var(--rw7-text);
-  font: 14px inherit;
+  font-family: inherit;
+  font-size: 14px;
   cursor: pointer;
 }
 .rw-sheet-chips button.active {
@@ -1054,7 +1058,8 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   border: 1px solid var(--rw7-line-strong);
   background: var(--rw7-bg);
   color: var(--rw7-text);
-  font: 15px inherit;
+  font-family: inherit;
+  font-size: 15px;
 }
 
 /* 29.11 (owner): «Безопасность» by region — one scrollable row of small chips. */
@@ -1088,6 +1093,11 @@ html[lang='he'] .rw-page .rw-analyst-links a {
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
 }
+/* Cards of one row start level: the stacked-panel margin does not apply here. */
+.rw-warn-grid > .panel + .panel {
+  margin-top: 0;
+}
+.rw-warnings,
 .rw-warn {
   scroll-margin-top: 72px;
 }

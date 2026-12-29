@@ -237,3 +237,28 @@ test('dossier source links keep a clean publisher name in Hebrew when the annota
     'Associated Press (דיווח עצמאי)',
   );
 });
+
+test('29.12: a dossier names its rubric on both pages (the Russian home card had none)', () => {
+  assert.equal(meta.storyRubric({ group: 'maritime', category: 'x_y' }, false), 'Море');
+  assert.equal(meta.storyRubric({ group: 'security' }, true), 'ביטחון');
+  assert.equal(meta.storyRubric({}, false), 'Событие');
+  assert.equal(meta.storyRubric({ group: 'nonsense' }, true), 'אירוע');
+});
+
+test('29.12: HE source names carry no Russian: the annotation is cut, a Russian name falls back to the site', () => {
+  const he = sources => meta.sourceAttribution(sources, true).text;
+  assert.equal(
+    he([{ url: 'https://apnews.com/a', publisher: 'AP (через Naharnet)', kind: 'media' }]),
+    'דיווח: AP',
+  );
+  assert.equal(
+    he([{ url: 'https://www.naharnet.com/x', publisher: 'Армия Ливана (заявление, по Naharnet; AP)', kind: 'party_claim' }]),
+    'טענת צד: naharnet.com',
+  );
+  assert.equal(he([{ url: 'https://www.idf.il/x', publisher: 'ЦАХАЛ' }]), 'הודעה רשמית: צה״ל');
+  assert.equal(
+    meta.sourceAttribution([{ url: 'https://www.naharnet.com/x', publisher: 'Армия Ливана (AP)' }], false).text,
+    'Сообщение: Армия Ливана (AP)',
+    'the Russian page keeps the full name',
+  );
+});

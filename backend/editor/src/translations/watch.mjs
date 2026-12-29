@@ -14,6 +14,7 @@ import { enqueueJobs, ensureJobs } from './jobs.mjs';
 import { translationIssue } from './verify.mjs';
 import { semanticMeaningIssue } from './semantic-meaning.mjs';
 import { factualTranslationIssue } from './fact-guard.mjs';
+import { hebrewFields } from './script-guard.mjs';
 import { sourceText, fingerprint, newsHebrewSource, val } from '../localization/shared.mjs';
 
 const MIN = 60000,
@@ -191,10 +192,7 @@ async function heChunk(db, cursor, now) {
     }
     if (!text.title) continue;
     const sha = await fingerprint(text);
-    const issue =
-      sha !== r.source_hash
-        ? 'source_changed'
-        : factualTranslationIssue(text, { title: r.title, body: r.body, comment: r.commentary || '' });
+    const issue = sha !== r.source_hash ? 'source_changed' : factualTranslationIssue(text, hebrewFields(r));
     if (!issue) continue;
     jobs.push({
       kind: r.kind,
@@ -301,7 +299,7 @@ async function goodTranslation(env, job) {
   if (!row || row.source_hash !== job.source_hash || WEAK_HE.test(String(row.model || ''))) return false;
   const text = json(job.payload_json);
   if (!text?.title) return false;
-  return !factualTranslationIssue(text, { title: row.title, body: row.body, comment: row.commentary || '' });
+  return !factualTranslationIssue(text, hebrewFields(row));
 }
 export async function settleManualJobs(env, now = Date.now()) {
   const db = env.NEWS_DB;

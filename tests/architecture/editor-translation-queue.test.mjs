@@ -622,6 +622,29 @@ test('HE: analyst publications (CORE_DB) are queued on their turn and written to
   assert.equal(db.one("SELECT state FROM translation_jobs WHERE kind='analyst'").state, 'done');
 });
 
+test('29.12 HE: a Russian acronym in brackets is stored without it, in one paid attempt', async () => {
+  const db = newsDb(),
+    core = coreDb();
+  const t = atKind('analyst');
+  core.raw
+    .prepare(
+      "INSERT INTO analyst_publications(id,headline,summary,short_quote,status,published_at_ms) VALUES('a2',?,?,'', 'published',?)",
+    )
+    .run('КСИР сообщил о 7 учениях', 'КСИР проводит учения на границе', t - HOUR);
+  const AI = heAnswer({
+    title: 'משמרות המהפכה (КСИР) דיווחו על 7 תרגילים',
+    body: 'משמרות המהפכה (КСИР) עורכים תרגילים בגבול',
+    comment: '',
+    confidence: 95,
+  });
+  await translateScheduled(heEnv(db, AI, core), t);
+  assert.deepEqual(core.one("SELECT title,body FROM regional_i18n WHERE item_id='a2'"), {
+    title: 'משמרות המהפכה דיווחו על 7 תרגילים',
+    body: 'משמרות המהפכה עורכים תרגילים בגבול',
+  });
+  assert.equal(AI.calls.length, 1);
+});
+
 // 30.11 (owner, «б»): posts written in Hebrew get no Hebrew translation job —
 // the HE page shows the original (analyst-api.mjs).
 test('HE: an analyst post whose original is Hebrew is not queued for translation', async () => {

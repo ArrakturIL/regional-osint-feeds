@@ -47,7 +47,7 @@ export async function localizedAnalyticsResponse(response, request, kind) {
         title: 'EASA: פורסם עלון בטיחות למרחב האווירי',
         description:
           'פורסם עלון רשמי של הסוכנות האירופית לבטיחות תעופה. יש לבדוק את ההגבלות והעדכונים במקור הרשמי.',
-        region: null,
+        // region (country codes) stays: the page writes the names in Hebrew.
         caveat: 'פרסום עלון אינו מעיד כשלעצמו על סגירת מרחב אווירי או על תחילת מבצע צבאי.',
         content_language: 'he',
         translation_status: 'localized_template',
