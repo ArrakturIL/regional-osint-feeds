@@ -337,3 +337,26 @@ test('advisories: date kind per body; EASA enriched from its validity index', ()
   assert.equal(e.active, true);
   assert.equal(d.advisories.fcdo[0].date_kind, 'updated');
 });
+
+test('29.12: HTML entities of an official source are shown as text, and only once', () => {
+  const advisory = (source, extra) => ({
+    source,
+    observed_at: at,
+    payload: JSON.stringify({ url: 'https://travel.state.gov/' + source, title: 'Egypt &amp; Sinai', ...extra }),
+  });
+  const d = assembleData({
+    nowMs: now,
+    advisoryRows: [
+      advisory('state_dept', {
+        description: 'Exercise increased caution in Egypt &nbsp;due to terrorism, crime,&nbsp;landmines &#8211; read more',
+      }),
+      advisory('fcdo', { change_description: 'Israel&#39;s &quot;Yellow Line&quot; &amp;lt;' }),
+    ],
+  });
+  assert.equal(d.advisories.state[0].title, 'Egypt & Sinai');
+  assert.equal(
+    d.advisories.state[0].description,
+    'Exercise increased caution in Egypt due to terrorism, crime, landmines – read more',
+  );
+  assert.equal(d.advisories.fcdo[0].description, 'Israel\'s "Yellow Line" &lt;');
+});

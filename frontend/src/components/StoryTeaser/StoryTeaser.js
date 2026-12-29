@@ -1,9 +1,7 @@
 import { UI_HE, fmtTime, h, t } from '../../app/runtime.js';
-import { HE_CATEGORY } from '../../i18n/meta.js';
 import { rwEditorialPending } from '../../utils/editorialPending.js';
-import { eventDateLabel, originalLanguageNote, sourceAttribution, storyUpdate } from '../../utils/dossierMeta.js';
+import { eventDateLabel, originalLanguageNote, sourceAttribution, storyRubric, storyUpdate } from '../../utils/dossierMeta.js';
 export function StoryTeaser({ story, go }) {
-  const type = UI_HE ? HE_CATEGORY[story.category] || 'אירוע' : story.type;
   const summary = story.summary || story.excerpt || story.body || '';
   const eventPath = (UI_HE ? '/he' : '') + '/events?story=' + encodeURIComponent(story.id);
   return h(
@@ -12,7 +10,7 @@ export function StoryTeaser({ story, go }) {
     h(
       'div',
       { className: 'rw-story-meta' },
-      t('span', null, type),
+      t('span', null, storyRubric(story, UI_HE)),
       // 28.11: the event date leads, as on the story card; the record time is
       // not «Обновлено».
       t(

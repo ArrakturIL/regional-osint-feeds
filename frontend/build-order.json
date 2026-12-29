@@ -22,6 +22,7 @@
     "components/Editorial/Editorial.js",
     "utils/ruPlural.js",
     "utils/dossierMeta.js",
+    "utils/sourceHealth.js",
     "components/NewsCard/NewsCard.js",
     "legacy/Events.js",
     "legacy/SourceList.js",

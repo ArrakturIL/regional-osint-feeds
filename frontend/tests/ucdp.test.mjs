@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { eventDateLabel } from '../src/utils/dossierMeta.js';
 import { githubJson, ucdpView } from '../../backend/pages/src/api/data.js';
 
 const raw = {
@@ -74,6 +75,7 @@ const render = (he, ucdp) => {
     ruPlural: (n, f) => f[2],
     useState: x => [x, () => {}],
     fmtTime: () => '',
+    eventDateLabel,
   };
   ctx.__u = ucdp;
   vm.runInNewContext(src + '\nthis.out = UcdpSection({ ucdp: this.__u }); this.ucdpTable = ucdpTable;', ctx);
@@ -137,5 +139,7 @@ test('unidentified UCDP actors are named in words', () => {
     latest: [{ date: '2026-10-31', where: 'Manbij', sides: 'XXX652 — Civilians', deaths: 2 }],
   };
   assert.match(text(render(false, data)), /неустановленная сторона — Civilians/);
+  assert.match(text(render(false, data)), /31 окт/);
+  assert.doesNotMatch(text(render(false, data)), /2026-10-31/, 'no raw ISO date');
   assert.doesNotMatch(text(render(true, data)), /XXX652/);
 });

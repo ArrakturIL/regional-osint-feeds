@@ -5,14 +5,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { ruPlural } from '../src/utils/ruPlural.js';
 
 const src = readFileSync(new URL('../src/components/TopNow/TopNow.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\n/gm, '')
   .replace(/^export /gm, '');
-const ctx = { UI_HE: false, h: () => null, t: () => null, GoLink: () => null, fmtTime: () => '' };
+const ctx = { UI_HE: false, h: () => null, t: () => null, GoLink: () => null, fmtTime: () => '', ruPlural };
 vm.runInNewContext(
   src +
-    '\nthis.topEvents = topEvents; this.topAge = topAge; this.leadExcerpt = leadExcerpt; this.trimExcerpt = trimExcerpt; this.isCommentary = isCommentary;',
+    '\nthis.topEvents = topEvents; this.topAge = topAge; this.outletCount = outletCount; this.leadExcerpt = leadExcerpt; this.trimExcerpt = trimExcerpt; this.isCommentary = isCommentary;',
   ctx,
 );
 const now = Date.parse('2026-11-28T15:00:00Z');
@@ -109,7 +110,7 @@ test('top cards say how old the news is, in both languages', () => {
   assert.equal(ctx.topAge(at(0.5), now, false), 'только что');
   assert.equal(ctx.topAge(at(42), now, false), '42 мин назад');
   assert.equal(ctx.topAge(at(185), now, false), '3 ч назад');
-  assert.equal(ctx.topAge(at(60 * 50), now, false), '2 дн назад');
+  assert.equal(ctx.topAge(at(60 * 50), now, false), '2 дня назад');
   assert.equal(ctx.topAge(at(42), now, true), 'לפני 42 דק׳');
   assert.equal(ctx.topAge(at(-5), now, false), '');
   assert.equal(ctx.topAge('bad', now, false), '');
@@ -199,4 +200,15 @@ test('a live blog loses its «Live:» label and does not lead when a regular art
   });
   const [e] = ctx.topEvents([live, plain], 'ru', now);
   assert.equal(e.lead.source, 'Times of Israel');
+});
+
+test('29.12: days and outlets agree with the number, RU and HE', () => {
+  const at = h => new Date(now - h * 3600e3).toISOString();
+  assert.equal(ctx.topAge(at(26), now, false), '1 день назад');
+  assert.equal(ctx.topAge(at(24 * 5), now, false), '5 дней назад');
+  assert.equal(ctx.topAge(at(26), now, true), 'לפני יום');
+  assert.equal(ctx.topAge(at(50), now, true), 'לפני יומיים');
+  assert.equal(ctx.topAge(at(24 * 3), now, true), 'לפני 3 ימים');
+  assert.equal(ctx.outletCount(2), '2 издания');
+  assert.equal(ctx.outletCount(5), '5 изданий');
 });
