@@ -29,6 +29,10 @@ const SOURCES = Object.freeze({
 const OFFICIAL_SQL =
   "SELECT source,min(observed_at) t FROM observations WHERE source IN ('easa','marad_official','fcdo','state_dept') GROUP BY source";
 
+// Each FIRMS row holds its own UTC day only; the last row of a day has all of it.
+const FIRMS_DAYS_SQL =
+  "SELECT observed_at,payload FROM observations WHERE source='firms' AND observed_at IN (SELECT max(observed_at) FROM observations WHERE source='firms' AND observed_at>=? AND observed_at<? GROUP BY observed_at/86400000)";
+
 export const ensureTension = db =>
   db
     .prepare(
@@ -68,11 +72,13 @@ export async function tensionTick(env, now = Date.now()) {
             .bind(source, from - SOURCES[source], to),
     ),
     db.prepare(OFFICIAL_SQL),
+    db.prepare(FIRMS_DAYS_SQL).bind(from - 2 * DAY, from - SOURCES.firms),
     db
       .prepare('SELECT hour_ms,values_json FROM tension_hours WHERE hour_ms>=? AND hour_ms<?')
       .bind(from - TENSION.baselineDays * DAY, from),
   ]);
   const obs = Object.fromEntries(names.map((s, i) => [s, results[i]?.results || []]));
+  obs.firms = [...(results[names.length + 1]?.results || []), ...obs.firms];
   const firstSeen = Object.fromEntries((results[names.length]?.results || []).map(r => [r.source, r.t]));
   // history: key → [{h, v}] of hours with data.
   const history = new Map();
@@ -83,7 +89,7 @@ export async function tensionTick(env, now = Date.now()) {
       history.get(k).push({ h, v: x.value });
     }
   };
-  for (const r of results[names.length + 1]?.results || []) {
+  for (const r of results[names.length + 2]?.results || []) {
     try {
       remember(r.hour_ms, JSON.parse(r.values_json));
     } catch {

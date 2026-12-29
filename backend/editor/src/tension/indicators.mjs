@@ -182,36 +182,54 @@ export function hourValues(h, data, tierOf) {
     );
   }
   // Sea: SAR detections without AIS vs the previous week (GFW computes both).
-  const latest = s =>
+  // 29.12: Sentinel-1 passes every 3 days and the two windows are 8 days apart,
+  // so a single day's ratio swung 0.7 → 1.5 with the pass, not with the ships.
+  // Three consecutive days on each side cover one full cycle.
+  const cycle = s =>
     obs(s)
-      .filter(r => r.observed_at < h)
-      .sort((a, b) => b.observed_at - a.observed_at)[0];
-  const sar = latest('gfw_sar'),
-    base = latest('gfw_sar_baseline');
-  const now = Number(json(sar?.payload).unmatched_ais_detections),
-    before = Number(json(base?.payload).unmatched_ais_detections);
-  const fresh = sar && h - sar.observed_at < 3 * DAY;
-  put(
-    'gulf',
-    'sar_dark_vessels',
-    fresh && before > 0 ? +(now / before).toFixed(3) : 0,
-    Boolean(fresh && before > 0),
-  );
-  // Ground: FIRMS hotspots on the hour's UTC day and the day before.
-  const firms = latest('firms');
-  const counts = json(firms?.payload).counts_by_day_and_degree || {};
-  const days = new Set([
-    new Date(h - 1).toISOString().slice(0, 10),
-    new Date(h - 1 - DAY).toISOString().slice(0, 10),
-  ]);
-  const fire = { iran: 0, gulf: 0, iraq: 0 };
-  for (const [key, n] of Object.entries(counts)) {
+      .filter(r => r.observed_at < h && r.observed_at >= h - 4 * DAY)
+      .sort((a, b) => b.observed_at - a.observed_at)
+      .slice(0, 3)
+      .map(r => Number(json(r.payload).unmatched_ais_detections))
+      .filter(Number.isFinite);
+  const total = list => list.reduce((a, b) => a + b, 0);
+  const sar = cycle('gfw_sar'),
+    base = cycle('gfw_sar_baseline');
+  const fullCycle = sar.length === 3 && base.length === 3 && total(base) > 0;
+  put('gulf', 'sar_dark_vessels', fullCycle ? +(total(sar) / total(base)).toFixed(3) : 0, fullCycle);
+  // Ground: FIRMS hotspots, the stronger of the hour's UTC day and the day before.
+  // 29.12: a FIRMS reply holds only the current UTC day and is empty until the
+  // daytime pass, so the value fell to zero every night and half of the norm
+  // was zeros. Yesterday comes from yesterday's last stored row.
+  const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+  const today = dayOf(h - 1),
+    yesterday = dayOf(h - 1 - DAY);
+  const firmsRows = obs('firms')
+    .filter(r => r.observed_at < h)
+    .sort((a, b) => a.observed_at - b.observed_at);
+  const cells = new Map(); // «day/lat/lon» → count; a later row of the same day wins
+  for (const r of firmsRows)
+    for (const [key, n] of Object.entries(json(r.payload).counts_by_day_and_degree || {}))
+      cells.set(key, Number(n) || 0);
+  const fire = { [today]: {}, [yesterday]: {} };
+  for (const [key, n] of cells) {
     const [day, lat, lon] = key.split('/');
-    const region = days.has(day) ? firmsRegion(Number(lat), Number(lon)) : null;
-    if (region) fire[region] += Number(n) || 0;
+    const region = fire[day] ? firmsRegion(Number(lat), Number(lon)) : null;
+    if (region) fire[day][region] = (fire[day][region] || 0) + n;
   }
-  const firmsFresh = firms && h - firms.observed_at < 6 * HOUR;
-  for (const region of Object.keys(fire)) put(region, 'firms_hotspots', fire[region], Boolean(firmsFresh));
+  const latestFirms = firmsRows[firmsRows.length - 1];
+  const firmsFresh =
+    latestFirms &&
+    h - latestFirms.observed_at < 6 * HOUR &&
+    ([...cells.keys()].some(k => k.startsWith(today)) ||
+      firmsRows.some(r => dayOf(r.observed_at) === yesterday));
+  for (const region of ['iran', 'gulf', 'iraq'])
+    put(
+      region,
+      'firms_hotspots',
+      Math.max(fire[today][region] || 0, fire[yesterday][region] || 0),
+      Boolean(firmsFresh),
+    );
   // Ground: a Copernicus EMS activation that started in the last 72 h.
   const cems = obs('copernicus_ems').map(r => json(r.payload));
   for (const region of REGIONS) {
@@ -368,7 +386,9 @@ export function hourIndex(h, values, history, baselineDays) {
         flagged.push({ indicator: d.id, family: d.family, value: v.value, p95, median });
     }
     const families = [...new Set(flagged.map(f => f.family))];
-    const n = families.length;
+    // 29.12: news measure press attention, not activity. Alone they lit a region
+    // for days; they stay in `flagged` and raise the level only next to another family.
+    const n = families.every(f => f === 'news') ? 0 : families.length;
     // 16.12 (owner): one step per family; an official notice no longer jumps
     // three families straight to 5 (level 4 never appeared in 14 days).
     const level = Math.min(5, n + 1);
