@@ -16,7 +16,7 @@
 ### Аудит 29.12 (владелец: «Да, все восемь»)
 
 - Поиск: запрос длиннее 24 букв больше не даёт 503, слова в любом порядке и форме; у аналитиков на HE ищет по всему архиву ([#419](https://github.com/ArrakturIL/regional-osint-feeds/pull/419)).
-- Посты ЦАХАЛ: неудачный перевод повторяется, повторы и `&nbsp;` убраны ([#416](https://github.com/ArrakturIL/regional-osint-feeds/pull/416)).
+- Посты ЦАХАЛ: неудачный перевод повторяется, повторы и `&nbsp;` убраны ([#416](https://github.com/ArrakturIL/regional-osint-feeds/pull/416)). Модель часто называет поля перевода как в запросе (`title`, `excerpt`): такие ответы тоже принимаются.
 - Иврит: ни одного русского текста, страны в карточке EASA ([#415](https://github.com/ArrakturIL/regional-osint-feeds/pull/415)).
 - Рынки Polymarket: названия на RU и HE, похожие собраны, верный год ([#417](https://github.com/ArrakturIL/regional-osint-feeds/pull/417)).
 - Интерфейс: одинаковые счётчики источников, рубрики, даты, выравнивание ([#418](https://github.com/ArrakturIL/regional-osint-feeds/pull/418)). «Лента»: в фильтре все издания недели ([#422](https://github.com/ArrakturIL/regional-osint-feeds/pull/422)).

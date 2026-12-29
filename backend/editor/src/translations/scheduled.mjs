@@ -364,7 +364,7 @@ export async function translateIDF(env, now) {
     // 29.12 (live): the whole batch was blamed for one bad answer, so 34 posts
     // were given up. A post that failed once is retried alone, IDF_TRIES in
     // all; the tally lives in editor_state.
-    const failKey = 'idf_translation_failures';
+    const failKey = 'idf_translation_tries'; // a new key: the old tally blamed posts for field names
     let failures = {};
     try {
       const row = await env.NEWS_DB.prepare('SELECT value FROM editor_state WHERE key=?')
@@ -433,8 +433,11 @@ export async function translateIDF(env, now) {
     for (const item of candidates) {
       // The model may miscopy the link; a single answer to a single post is its own.
       const x = map.get(item.url) || (candidates.length === 1 && parsed.length === 1 ? parsed[0] : null);
-      if (x && !x.excerpt_ru && item.excerpt === item.title) x.excerpt_ru = x.title_ru;
-      const problem = !x ? 'missing' : !valid(x.title_ru) ? 'title' : !valid(x.excerpt_ru) ? 'excerpt' : null;
+      // Often it keeps the field names of the request; an echoed original has no Russian.
+      const title = [x?.title_ru, x?.title].find(valid);
+      const excerpt =
+        [x?.excerpt_ru, x?.excerpt].find(valid) || (item.excerpt === item.title ? title : undefined);
+      const problem = !x ? 'missing' : !title ? 'title' : !excerpt ? 'excerpt' : null;
       if (problem) {
         failed.push(item.url);
         reasons.push(item.url + ': ' + problem);
@@ -446,8 +449,8 @@ export async function translateIDF(env, now) {
         .bind(
           item.url,
           'idf_official',
-          x.title_ru.trim().slice(0, 350),
-          x.excerpt_ru.trim().slice(0, 800),
+          title.trim().slice(0, 350),
+          excerpt.trim().slice(0, 800),
           item.published,
           Date.now(),
           'Llama 3.3 70B',
