@@ -1,18 +1,18 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2026-12-29T17:59:29Z",
+ "generated_at": "2026-12-29T20:17:31Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
-   "checked_at": "2026-12-29T17:17:31Z",
-   "flights": 45,
+   "checked_at": "2026-12-29T20:17:31Z",
+   "flights": 47,
    "cancelled": 0,
-   "foreign": 27,
+   "foreign": 28,
    "foreign_cancelled": 0,
-   "delayed": 9,
-   "rows": 80,
-   "capped": false,
-   "avg_delay": 51,
+   "delayed": 8,
+   "rows": 100,
+   "capped": true,
+   "avg_delay": 60,
    "cancelled_by": {},
    "history": [
     [
@@ -798,6 +798,13 @@
      0,
      0,
      9
+    ],
+    [
+     "2026-12-29T20:17:31Z",
+     47,
+     0,
+     0,
+     8
     ]
    ]
   },
@@ -2293,24 +2300,17 @@
    ]
   },
   "EBL": {
-   "checked_at": "2026-12-28T22:17:29Z",
-   "flights": 10,
+   "checked_at": "2026-12-29T20:17:31Z",
+   "flights": 13,
    "cancelled": 0,
-   "foreign": 10,
+   "foreign": 13,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 14,
+   "rows": 22,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-15T04:17:27Z",
-     12,
-     0,
-     0,
-     5
-    ],
     [
      "2026-12-16T02:17:26Z",
      12,
@@ -2412,6 +2412,13 @@
     [
      "2026-12-28T22:17:29Z",
      10,
+     0,
+     0,
+     0
+    ],
+    [
+     "2026-12-29T20:17:31Z",
+     13,
      0,
      0,
      0
@@ -2671,24 +2678,17 @@
    ]
   },
   "DXB": {
-   "checked_at": "2026-12-28T22:17:29Z",
-   "flights": 50,
+   "checked_at": "2026-12-29T20:17:31Z",
+   "flights": 54,
    "cancelled": 0,
-   "foreign": 8,
+   "foreign": 22,
    "foreign_cancelled": 0,
-   "delayed": 7,
+   "delayed": 23,
    "rows": 100,
    "capped": true,
-   "avg_delay": 78,
+   "avg_delay": 57,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-15T04:17:27Z",
-     47,
-     0,
-     0,
-     14
-    ],
     [
      "2026-12-16T02:17:26Z",
      53,
@@ -2793,6 +2793,13 @@
      0,
      0,
      7
+    ],
+    [
+     "2026-12-29T20:17:31Z",
+     54,
+     0,
+     0,
+     23
     ]
    ]
   },
