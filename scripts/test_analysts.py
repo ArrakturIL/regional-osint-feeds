@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import importlib.util
 from pathlib import Path
 import json
+import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
@@ -69,6 +70,28 @@ class Tests(unittest.TestCase):
  def test_disallowed_private_url(self):
   for url in ["http://t.me/s/voinasordoy","https://evil.example/path","https://t.me/private?secret=true"]:
    with self.assertRaises(ValueError):m.fetch_public(url)
+ def test_quiet_channel_is_not_a_failure(self):
+  # 29.12: a channel with no posts for 6 days was shown as a broken source.
+  old='<div class="tgme_widget_message" data-post="voinasordoy/90"><div class="tgme_widget_message_text">Старый пост</div><time datetime="2026-10-01T10:00:00+00:00"></time></div>'
+  self.assertEqual(m.telegram_posts(old,TELE,"a",NOW),[])
+  xml='<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><id>yt:channel:UCygnHvXjsEa_gLMH-WmzeXQ</id><entry><yt:videoId>abcdefghijk</yt:videoId><published>2026-10-01T20:00:00Z</published><title>Старое видео</title></entry></feed>'
+  self.assertEqual(m.youtube_posts(xml,YT,"a",NOW),[])
+  self.assertEqual(self.states({"https://t.me/s/voinasordoy":old}),("ok",[("ok",0)]))
+ def test_page_without_dated_posts_is_a_failure(self):
+  # The markup is there but no post can be read: the format changed.
+  raw='<div class="tgme_widget_message" data-post="voinasordoy/90"><div class="tgme_widget_message_text">Без даты</div></div>'
+  with self.assertRaises(ValueError):m.telegram_posts(raw,TELE,"a",NOW)
+  self.assertEqual(self.states({"https://t.me/s/voinasordoy":raw}),("error",[("error",0)]))
+  empty='<feed xmlns="http://www.w3.org/2005/Atom"><id>yt:channel:UCygnHvXjsEa_gLMH-WmzeXQ</id></feed>'
+  with self.assertRaises(ValueError):m.youtube_posts(empty,YT,"a",NOW)
+ def states(self,pages):
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);config=root/"analysts.json"
+   config.write_text(json.dumps({"schema_version":1,"analysts":[{"id":"a","sources":[{**TELE,"enabled":True,"feed":"https://t.me/s/voinasordoy"}]}]}))
+   with patch.multiple(m,CONFIG=config,OUT=root/"o.json",STATUS=root/"s.json",now_utc=lambda:NOW,fetch_public=lambda url:(pages[url],200)):
+    with patch.object(m.news_feed_mirror,"collect",return_value=[]),patch("builtins.print"):m.main()
+   got=json.loads((root/"s.json").read_text())
+  return got["state"],[(x["state"],x["count"]) for x in got["sources"]]
  def test_unknown_markup_is_failure(self):
   with self.assertRaises(ValueError):m.telegram_posts("<html>no posts</html>",TELE,"a",NOW)
 
