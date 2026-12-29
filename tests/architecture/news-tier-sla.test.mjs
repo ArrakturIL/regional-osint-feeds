@@ -257,6 +257,8 @@ test('owner 23.11: an outlet that needs corroboration gets the top tier only wit
   assert.equal(alone.tier, 'important');
   assert.match(alone.reason, /^uncorroborated_/);
   assert.equal(newsTier(strike, { origins: 2 }).tier, 'urgent');
+  // 29.12: the same rule for Iran International, an Iranian opposition channel.
+  assert.equal(newsTier({ ...strike, source: 'Iran International' }).tier, 'important');
   // Other outlets are not affected.
   assert.equal(newsTier({ ...strike, source: 'Times of Israel' }).tier, 'urgent');
 });
