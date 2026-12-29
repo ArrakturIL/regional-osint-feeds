@@ -161,6 +161,9 @@ def telegram_posts(markup: str, source: dict, analyst_id: str, now: datetime) ->
     parser.feed(markup)
     if "tgme_widget_message" not in markup:
         raise ValueError("Telegram public preview markup changed or unavailable")
+    # A channel may be quiet for days; a page where no post has a date is broken.
+    if not any(utc_parse(row["published_at"] or "") for row in parser.posts):
+        raise ValueError("no dated posts in the Telegram preview")
     result = []
     for row in parser.posts:
         published = utc_parse(row["published_at"] or "")
@@ -197,6 +200,8 @@ def youtube_posts(xml: str, source: dict, analyst_id: str, now: datetime) -> lis
     entry_channels = {el.findtext(yt + "channelId", "") for el in root.findall(atom + "entry")}
     if channel_id and channel_id not in feed_id + links and channel_id not in entry_channels:
         raise ValueError("YouTube channel mismatch: feed_id=" + feed_id[:85] + ", root=" + root.tag[:55])
+    if not root.findall(atom + "entry"):
+        raise ValueError("YouTube feed has no entries")
     for e in root.findall(atom + "entry"):
         video_id = e.findtext(yt + "videoId", "")
         if not re.fullmatch(r"[\w-]{11}", video_id):
@@ -305,8 +310,6 @@ def main() -> int:
                     got = rss_author_posts(body, source, aid, now)
                 else:
                     raise ValueError("unknown source type")
-                if not got and source["type"] != "rss_author":
-                    raise ValueError("no parsable recent public entries")
                 status.update(state="ok", count=len(got))
                 items.extend(got)
             except (urllib.error.URLError, TimeoutError, ValueError, ET.ParseError) as exc:
