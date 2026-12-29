@@ -159,3 +159,47 @@ test('actual Editor fetch entrypoint still routes official posts without changin
   assert.equal(json.items.length, 1);
   assert.equal(json.items[0].translation_status, 'available');
 });
+
+// 29.12 (live): the channel posts one text twice a minute apart (19675 and 19676).
+test('a repeated post is shown once, the fuller copy; the same words hours later are a new event', async () => {
+  const title = 'IDF: Sirens sounded in northern Israel; the details are under review';
+  const post = (n, iso, extra = '') => ({
+    id: 'p' + n,
+    observed_at: observed,
+    payload: JSON.stringify({
+      url: 'https://t.me/idfofficial/' + n,
+      title,
+      excerpt: title + extra,
+      published_at: iso,
+    }),
+  });
+  const { env } = fixture({
+    posts: [
+      post(3, '2026-11-15T18:07:00Z'),
+      post(2, '2026-11-15T18:06:00Z', ' in several communities'),
+      post(1, '2026-11-15T12:00:00Z'),
+    ],
+    translations: [],
+  });
+  const { json } = await body(await readOfficialPosts(request('?lang=he'), env));
+  assert.deepEqual(
+    json.items.map(x => x.url.split('/').pop()),
+    ['2', '1'],
+  );
+});
+
+test('digits inside links do not reject a translation; entities are decoded', async () => {
+  const src = {
+    ...raw,
+    title: 'IDF:&nbsp;announcement on 2 forces: https://idfanc.example/ANC122926134',
+    excerpt: 'IDF:&nbsp;announcement on 2 forces: https://idfanc.example/ANC122926134',
+  };
+  const tr = { ...translated, title_ru: 'ЦАХАЛ: объявление о 2 силах', excerpt_ru: 'ЦАХАЛ: объявление о 2 силах' };
+  const { env } = fixture({
+    posts: [{ id: 'x', observed_at: observed, payload: JSON.stringify(src) }],
+    translations: [tr],
+  });
+  const { json } = await body(await readOfficialPosts(request('?lang=ru'), env));
+  assert.equal(json.items[0].translation_status, 'available');
+  assert.match(json.items[0].original_title, /^IDF: announcement/);
+});

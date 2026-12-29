@@ -32,12 +32,29 @@ function rwOfficialTextParts(heading, body) {
 }
 function rwOfficialDecode(s) {
   return String(s || '')
+    .replace(/&nbsp;|&#160;|&#xa0;/gi, ' ')
     .replace(/&#39;|&#x27;/gi, "'")
     .replace(/&quot;/gi, '"')
-    .replace(/&amp;/gi, '&');
+    .replace(/&amp;/gi, '&')
+    .replace(/ {2,}/g, ' ');
+}
+// 29.12 (live): the channel sometimes posts one text twice within minutes.
+// The same words hours later («Sirens sounded…») are another event.
+const REPEAT_MS = 15 * 60000;
+function rwOfficialRepeat(posts, src) {
+  const at = Date.parse(src.published_at),
+    title = rwOfficialDecode(src.title);
+  return posts.find(
+    x =>
+      rwOfficialDecode(x.source.title) === title &&
+      Math.abs(Date.parse(x.source.published_at) - at) <= REPEAT_MS,
+  );
 }
 function rwOfficialNumbersPreserved(source, translated) {
-  const from = rwOfficialDecode(source).match(/\d+/g) || [],
+  const from =
+      rwOfficialDecode(source)
+        .replace(/https?:\/\/\S+/g, '')
+        .match(/\d+/g) || [],
     to = String(translated).match(/\d+/g) || [];
   for (const v of from) {
     const i = to.indexOf(v);
@@ -77,6 +94,12 @@ export async function readOfficialPosts(request, env) {
     }
     if (!/^https:\/\/t\.me\/idfofficial\/\d+$/.test(String(src.url || '')) || seen.has(row.id)) continue;
     seen.add(row.id);
+    const same = rwOfficialRepeat(posts, src);
+    if (same) {
+      if (String(src.excerpt || '').length > String(same.source.excerpt || '').length)
+        Object.assign(same, { id: row.id, observed_at: row.observed_at, source: src });
+      continue;
+    }
     posts.push({ id: row.id, observed_at: row.observed_at, source: src });
     if (posts.length >= limit) break;
   }
