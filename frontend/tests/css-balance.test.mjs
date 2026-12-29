@@ -33,3 +33,13 @@ test('the emitted bundle has balanced braces', () => {
   assert.equal(depthProblem(assembleStyles()), '');
   assert.equal(depthProblem(buildAppCss()), '', 'published app.css with the light theme');
 });
+
+// 29.12: a literal «\\n» left by a script swallowed the rule after it, and
+// «font: 13px inherit» is invalid, so three controls fell back to the system font.
+test('no stylesheet has a literal backslash-n or an invalid font shorthand with inherit', () => {
+  for (const f of walk(new URL('../src', import.meta.url).pathname)) {
+    const css = readFileSync(f, 'utf8');
+    assert.doesNotMatch(css, /[};]\s*\\n|^\\n/m, f);
+    assert.doesNotMatch(css, /font:\s*[^;}]+\sinherit/, f);
+  }
+});

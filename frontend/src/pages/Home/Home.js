@@ -3,18 +3,22 @@ import { Editorial } from '../../components/Editorial/Editorial.js';
 import { Loading } from '../../components/Loading/Loading.js';
 import { GoLink } from '../../components/Navigation/GoLink.js';
 import { HomeTop } from '../../components/HomeTop/HomeTop.js';
-import { TopNow, outletOf, topAge, topEvents } from '../../components/TopNow/TopNow.js';
+import { TopNow, corroborated, outletOf, topAge, topEvents } from '../../components/TopNow/TopNow.js';
 import { Tension } from '../../components/Tension/Tension.js';
 import { CivilDefense } from '../../components/CivilDefense/CivilDefense.js';
 import { FeedState } from '../../components/FeedState/FeedState.js';
 import { Head } from '../../components/SectionHead/Head.js';
 import { StoryTeaser } from '../../components/StoryTeaser/StoryTeaser.js';
 import { UiIcon } from '../../components/UiIcon/UiIcon.js';
+import { sourceIssues } from '../../utils/sourceHealth.js';
 export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
   // 28.11: «Главное» is computed once; its items do not repeat in «Свежих публикациях».
   const events = topEvents(news?.stories, UI_HE ? 'he' : 'ru');
   const inTop = new Set(events.flatMap(e => e.items.map(x => x.id)));
-  const stories = (Array.isArray(news?.stories) ? news.stories : []).filter(x => !inTop.has(x.id)).slice(0, 5);
+  // Owner 23.11: a one-sided outlet needs a second one to be on the front page.
+  const stories = (Array.isArray(news?.stories) ? news.stories : [])
+    .filter(x => !inTop.has(x.id) && corroborated(x))
+    .slice(0, 5);
   const featured = Array.isArray(cases?.stories) ? cases.stories.slice(0, 3) : [];
   const toEvents = (UI_HE ? '/he' : '') + '/events',
     toFeed = (UI_HE ? '/he' : '') + '/feed',
@@ -34,7 +38,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         how: 'כיצד פועל המעקב',
         howText: 'תמונת המצב מבוססת על מקורות גלויים. אפשר לבדוק את מגבלות הנתונים ואת שיטת העבודה.',
         method: 'נתונים ומתודולוגיה ←',
-        sources: (a, n) => 'מקורות: ' + a + ' מתוך ' + n + ' פועלים',
+        sources: (a, n) => 'מקורות: ' + a + ' מתוך ' + n + ' פועלים ללא תקלות',
       }
     : {
         featured: 'Главные события',
@@ -51,7 +55,7 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         howText:
           'Текущая картина строится по открытым источникам. Полноту данных, методологию и технические ограничения можно проверить отдельно.',
         method: 'Данные и методология →',
-        sources: (a, n) => 'Источники: работают ' + a + ' из ' + n,
+        sources: (a, n) => 'Источники: без перебоев ' + a + ' из ' + n,
       };
   return h(
     'div',
@@ -142,11 +146,11 @@ export function HomeV2({ visible, overview, news, cases, go, errors, feeds }) {
         ),
         t('p', null, labels.howText),
         // 28.11: moved here from the header (owner: the header distracted).
-        Number.isFinite(overview?.available) && Number.isFinite(overview?.total)
+        overview?.sources?.length
           ? h(
               'p',
               { className: 'rw-home-sources' },
-              h('bdi', null, labels.sources(overview.available, overview.total)),
+              h('bdi', null, labels.sources(overview.sources.length - sourceIssues(overview.sources).length, overview.sources.length)),
             )
           : null,
       ),
