@@ -305,9 +305,8 @@ test('index: GDELT counts only above its usual maximum by more than 15 %', () =>
     hourIndex(H, new Map([['israel:gdelt_conflict', { value, has_data: 1 }]]), hist, 20).regions.find(
       r => r.id === 'israel',
     );
-  assert.equal(at(1143).level, 1, '+4 % is not an anomaly');
-  assert.equal(at(1250).level, 1, '+14 % is not either');
-  assert.equal(at(1300).level, 2, '+20 % is');
+  assert.deepEqual(at(1143).flagged, [], '+4 % is not an anomaly');
+  assert.deepEqual(at(1250).flagged, [], '+14 % is not either');
   assert.deepEqual(
     at(1300).flagged.map(f => f.indicator),
     ['gdelt_conflict'],
@@ -357,4 +356,86 @@ test('index: 3 military aircraft over a norm of 2 is not an anomaly any more (16
     ).level;
   assert.equal(at(3), 1);
   assert.equal(at(5), 2);
+});
+
+// 29.12: D1 16–29.12 showed the block lit 70 % of the time. Two causes were
+// artefacts of the satellites' own rhythm, the third was press attention.
+const sarRows = (days, count) =>
+  Array.from({ length: days }, (_, i) =>
+    row(H - (days - i) * DAY + HOUR, { unmatched_ais_detections: count(i) }),
+  );
+
+test('sea: the 3-day Sentinel-1 cycle is not a rise in dark vessels (29.12)', () => {
+  // Same traffic; the two windows only meet the pass at different phases.
+  const wave = [1500, 1050, 1200];
+  const obs = {
+    gfw_sar: sarRows(6, i => wave[i % 3]),
+    gfw_sar_baseline: sarRows(6, i => wave[(i + 1) % 3]),
+  };
+  for (const h of [H, H + DAY, H + 2 * DAY].map(x => x - 3 * DAY)) {
+    const v = hourValues(h, { obs, news: [] }, none).get('gulf:sar_dark_vessels');
+    assert.deepEqual(v, { value: 1, has_data: 1 });
+  }
+  const doubled = { ...obs, gfw_sar: sarRows(6, i => 2 * wave[i % 3]) };
+  assert.equal(hourValues(H, { obs: doubled, news: [] }, none).get('gulf:sar_dark_vessels').value, 2);
+});
+
+test('sea: an incomplete cycle has no ratio rather than a wrong one (29.12)', () => {
+  const obs = { gfw_sar: sarRows(2, () => 1500), gfw_sar_baseline: sarRows(6, () => 1000) };
+  assert.equal(hourValues(H, { obs, news: [] }, none).get('gulf:sar_dark_vessels').has_data, 0);
+});
+
+test('ground: before the daytime pass the hotspots are yesterday’s, not zero (29.12)', () => {
+  // The FIRMS reply holds only the current UTC day: it is empty until noon.
+  const day = t => new Date(t).toISOString().slice(0, 10);
+  const morning = Date.parse('2026-11-21T06:00:00Z');
+  const yesterday = morning - 7 * HOUR;
+  const firms = [
+    row(yesterday, { counts_by_day_and_degree: { [day(yesterday) + '/35/51']: 90 } }),
+    row(morning - HOUR, { counts_by_day_and_degree: {} }),
+  ];
+  const at = (h, rows) => hourValues(h, { obs: { firms: rows }, news: [] }, none).get('iran:firms_hotspots');
+  assert.deepEqual(at(morning, firms), { value: 90, has_data: 1 });
+  const noon = morning + 8 * HOUR;
+  const pass = n => [...firms, row(noon - HOUR, { counts_by_day_and_degree: { [day(noon) + '/35/51']: n } })];
+  assert.equal(at(noon, pass(140)).value, 140, 'a stronger day shows at once');
+  assert.equal(at(noon, pass(20)).value, 90, 'the two days are compared, not added');
+  assert.equal(at(morning, firms.slice(1)).has_data, 0, 'an empty morning without yesterday is no reading');
+});
+
+test('index: news alone does not raise the level, with another family it does (29.12)', () => {
+  const calm = Array.from({ length: 100 }, () => 0);
+  const hist = new Map(['mil_aircraft', 'urgent_news', 'gdelt_conflict'].map(i => ['iran:' + i, calm]));
+  const at = ids =>
+    hourIndex(H, new Map(ids.map(i => ['iran:' + i, { value: 20, has_data: 1 }])), hist, 20).regions.find(
+      r => r.id === 'iran',
+    );
+  const news = at(['urgent_news', 'gdelt_conflict']);
+  assert.equal(news.level, 1);
+  assert.equal(news.flagged.length, 2, 'the signals stay visible');
+  assert.equal(at(['mil_aircraft']).level, 2);
+  assert.equal(at(['mil_aircraft', 'urgent_news']).level, 3);
+});
+
+test('tick: the last FIRMS row of the previous UTC day reaches the morning hours (29.12)', async () => {
+  const core = coreDb();
+  core.raw.exec(
+    'CREATE TABLE observations(source TEXT NOT NULL,id TEXT NOT NULL,revision TEXT NOT NULL,observed_at INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(source,id,revision))',
+  );
+  const news = newsDb();
+  const midnight = Date.parse('2026-11-21T00:00:00Z');
+  const put = (t, counts) =>
+    core.raw
+      .prepare('INSERT INTO observations VALUES(?,?,?,?,?)')
+      .run('firms', 'x', String(t), t, JSON.stringify({ counts_by_day_and_degree: counts }));
+  for (let t = midnight - 30 * HOUR; t < midnight + 11 * HOUR; t += HOUR)
+    put(t + 3 * 60000, t < midnight ? { [new Date(t).toISOString().slice(0, 10) + '/35/51']: 90 } : {});
+  const env = { CORE_DB: core, NEWS_DB: news };
+  // One hour per tick, as in production.
+  for (let t = midnight - 6 * HOUR; t <= midnight + 11 * HOUR; t += HOUR)
+    await tensionTick(env, t + 5 * 60000);
+  const values = JSON.parse(
+    core.one('SELECT values_json j FROM tension_hours WHERE hour_ms=?', midnight + 11 * HOUR).j,
+  );
+  assert.deepEqual(values['iran:firms_hotspots'], { value: 90, has_data: 1 });
 });
