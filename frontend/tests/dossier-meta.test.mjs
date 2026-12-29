@@ -237,3 +237,10 @@ test('dossier source links keep a clean publisher name in Hebrew when the annota
     'Associated Press (דיווח עצמאי)',
   );
 });
+
+test('29.12: a dossier names its rubric on both pages (the Russian home card had none)', () => {
+  assert.equal(meta.storyRubric({ group: 'maritime', category: 'x_y' }, false), 'Море');
+  assert.equal(meta.storyRubric({ group: 'security' }, true), 'ביטחון');
+  assert.equal(meta.storyRubric({}, false), 'Событие');
+  assert.equal(meta.storyRubric({ group: 'nonsense' }, true), 'אירוע');
+});

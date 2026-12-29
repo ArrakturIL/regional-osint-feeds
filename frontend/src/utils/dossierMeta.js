@@ -53,6 +53,16 @@ export function storyUpdate(story, he) {
   return { label: (he ? 'עודכן ' : 'Обновлено ') + when, text };
 }
 
+// The rubric of a dossier in reader words; the server names the group.
+const RUBRICS = {
+  security: ['Безопасность', 'ביטחון'],
+  aviation: ['Авиация', 'תעופה'],
+  maritime: ['Море', 'ים'],
+  other: ['Прочее', 'אחר'],
+};
+export const storyRubric = (story, he) =>
+  Object.hasOwn(RUBRICS, story?.group || '') ? RUBRICS[story.group][he ? 1 : 0] : he ? 'אירוע' : 'Событие';
+
 const DOSSIER_LANG = {
   ru: { en: 'английском', he: 'иврите', ar: 'арабском', fr: 'французском', fa: 'персидском' },
   he: { en: 'באנגלית', ru: 'ברוסית', ar: 'בערבית', fr: 'בצרפתית', fa: 'בפרסית' },

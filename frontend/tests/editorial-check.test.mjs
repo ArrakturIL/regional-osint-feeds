@@ -95,3 +95,20 @@ test('HE: a Russian author label is not shown on the Hebrew page', () => {
   assert.doesNotMatch(out, /[Ѐ-ӿ]/);
   assert.match(out, /דבר העורך · Claude/);
 });
+
+// 29.12 (live): service notes of the scheduled run reached the front page.
+test('«Что проверено» shows sources only: no run ids, dossier ids or remarks to self', () => {
+  const shown = verifiedNote => render(false, { ...base, verifiedNote, verifiedLanguage: 'ru' }).split('Что проверено: ')[1];
+  for (const [note, want] of [
+    [
+      'Tabnak. Заявление КСИР 29.12 о трёх танкерах: проверено в прогоне duet-2026-12-29T10:22 (досье hormuz-qatar-lng-al-kharsaah-20261214).',
+      'Tabnak. Заявление КСИР 29.12 о трёх танкерах.',
+    ],
+    ['Анализ AFP (Gulf News). Сверено с досье hormuz-qatar-lng-al-kharsaah-20261214.', 'Анализ AFP (Gulf News).'],
+    ['16.12 (Xinhua) и 21.12 (The National) — по досье yemen-sanaa-coalition-strikes-20261205.', '16.12 (Xinhua) и 21.12 (The National).'],
+    ['Проверено: слова Бессента по Gulf News (досье hormuz-qatar-lng-al-kharsaah-20261214).', 'Слова Бессента по Gulf News.'],
+    ['Ордер Кахваджи: Reuters. Сарказм только в подаче.', 'Ордер Кахваджи: Reuters.'],
+    ['Reuters, The National. Проверено 26.12 20:30.', 'Reuters, The National. Проверено 26.12 20:30.'],
+  ])
+    assert.equal(shown(note), want);
+});
