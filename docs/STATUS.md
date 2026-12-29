@@ -4,29 +4,24 @@
 >
 > ✅ закрыто · ◐ частично / ждёт приёмки · ○ открыто · ⏸ пауза · ❓ ждёт решения владельца. `код есть` ≠ `CI green` ≠ `merged` ≠ `production` ≠ `live QA принят`.
 
-**Обновлено:** 29.12.2026 17:00 (время Израиля, UTC+2).
+**Обновлено:** 29.12.2026 18:00 (время Израиля, UTC+2).
 
 ## Production
 
 - Релиз: merge в `main` по путям приложения → coordinated release Pages + Editor + Monitor ([docs/architecture/release.md](architecture/release.md)). `docs/` и данные сборщиков релиз не запускают.
 - Разделы: Главная · Лента · События · Аналитики · Данные (нижняя панель на телефоне; порядок — владелец 29.11). Служебный пульт `/ops` — ссылка в подвале.
-- Последний релиз: `6e425e36` (29.12, [#414](https://github.com/ArrakturIL/regional-osint-feeds/pull/414)), [прогон](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/52544187145) зелёный.
-- Живая проверка 29.12 (до #414): все страницы RU и HE отвечают 200, на 412 и 1363 px без ошибок JS и горизонтальной прокрутки.
+- Последний релиз: `1751dd34` (29.12, [#420](https://github.com/ArrakturIL/regional-osint-feeds/pull/420)), [прогон](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/52557545624) зелёный.
+- Живая проверка 29.12 после релиза: все страницы RU и HE отвечают 200, на 412 и 1363 px без ошибок JS и горизонтальной прокрутки, на HE-страницах нет русского текста.
 
-### Аудит 29.12: готовые PR, ждут «да» владельца
+### Аудит 29.12 (владелец: «Да, все восемь»)
 
-Каждый можно вливать отдельно, по одному. В `tests/architecture/arch07-integration-acceptance.test.mjs` счётчик импортов меняют #415 и #419: вливаемый вторым ставит 287.
-
-| PR                                                                  | Что меняет                                                  |
-| ------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [#415](https://github.com/ArrakturIL/regional-osint-feeds/pull/415) | иврит: ни одного русского текста, карточка EASA             |
-| [#416](https://github.com/ArrakturIL/regional-osint-feeds/pull/416) | посты ЦАХАЛ: перевод, повторы, `&nbsp;`                     |
-| [#417](https://github.com/ArrakturIL/regional-osint-feeds/pull/417) | названия рынков Polymarket на RU и HE                       |
-| [#418](https://github.com/ArrakturIL/regional-osint-feeds/pull/418) | счётчики источников, рубрики, даты, выравнивание            |
-| [#419](https://github.com/ArrakturIL/regional-osint-feeds/pull/419) | поиск: запрос длиннее 24 букв давал 503; иврит у аналитиков |
-| [#420](https://github.com/ArrakturIL/regional-osint-feeds/pull/420) | картинка в превью ссылок, иконка, заголовки защиты          |
-| [#421](https://github.com/ArrakturIL/regional-osint-feeds/pull/421) | сборщик аналитиков, лишние проверки, этот документ          |
-| [#422](https://github.com/ArrakturIL/regional-osint-feeds/pull/422) | «Лента»: в фильтре все издания недели                       |
+- Поиск: запрос длиннее 24 букв больше не даёт 503, слова в любом порядке и форме; у аналитиков на HE ищет по всему архиву ([#419](https://github.com/ArrakturIL/regional-osint-feeds/pull/419)).
+- Посты ЦАХАЛ: неудачный перевод повторяется, повторы и `&nbsp;` убраны ([#416](https://github.com/ArrakturIL/regional-osint-feeds/pull/416)).
+- Иврит: ни одного русского текста, страны в карточке EASA ([#415](https://github.com/ArrakturIL/regional-osint-feeds/pull/415)).
+- Рынки Polymarket: названия на RU и HE, похожие собраны, верный год ([#417](https://github.com/ArrakturIL/regional-osint-feeds/pull/417)).
+- Интерфейс: одинаковые счётчики источников, рубрики, даты, выравнивание ([#418](https://github.com/ArrakturIL/regional-osint-feeds/pull/418)). «Лента»: в фильтре все издания недели ([#422](https://github.com/ArrakturIL/regional-osint-feeds/pull/422)).
+- Картинка в превью ссылок, иконка сайта, CSP и другие заголовки защиты ([#420](https://github.com/ArrakturIL/regional-osint-feeds/pull/420)). Новый внешний скрипт, шрифт или адрес запросов нужно добавить в CSP, иначе браузер его заблокирует.
+- Тихий канал аналитика не считается поломкой; удалены неиспользуемые проверки, в том числе `news-shadow-audit.yml` ([#421](https://github.com/ArrakturIL/regional-osint-feeds/pull/421)).
 
 ### С 04.12 в production
 
