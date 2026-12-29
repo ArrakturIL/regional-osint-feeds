@@ -115,7 +115,7 @@ test('HE ready_only filters pending translations and retains joined cached SQL/r
   assert.equal(f.queries[0].args[2], 0);
 });
 
-test('editorial HE cache missing keeps field-level statuses, metadata and source URL', async () => {
+test('editorial HE: a note without a Hebrew translation is withheld, never shown in Russian', async () => {
   const notes = [
     {
       id: 'ed-1',
@@ -128,22 +128,34 @@ test('editorial HE cache missing keeps field-level statuses, metadata and source
     },
   ];
   const f = makeEnv({ notes });
-  const r = await readLocalizedEditorialNotes(f.env, 'he', 20);
-  const x = await r.json();
-  assert.equal(r.status, 200);
-  assert.equal(x.notes.length, 1);
-  assert.equal(x.notes[0].source_url, notes[0].source_url);
-  assert.equal(x.notes[0].content_language, 'ru');
-  assert.equal(x.notes[0].translation_status, 'pending');
-  assert.equal(x.notes[0].localization_complete, false);
-  assert.equal(
-    x.notes[0].field_translation_status.verified_note,
-    undefined,
-    'Russian-only note is not in ?lang=he',
-  );
-  assert.equal(x.notes[0].verified_note, null);
-  assert.equal(x.localized_count, 0);
+  const he = await (await readLocalizedEditorialNotes(f.env, 'he', 20)).json();
+  assert.deepEqual(he.notes, []);
+  assert.equal(he.withheld_count, 1);
+  assert.equal(he.localized_count, 0);
   assert.match(f.queries[0].sql, /LEFT JOIN regional_i18n/);
+  const ru = await (await readLocalizedEditorialNotes(f.env, 'ru', 20)).json();
+  assert.equal(ru.notes[0].headline, 'Заголовок');
+  assert.equal(ru.notes[0].source_url, notes[0].source_url);
+});
+
+test('a stored Hebrew text with a Russian acronym in brackets is shown without it', async () => {
+  const n = {
+    id: 'ed-aside',
+    headline: 'Ситуация в регионе',
+    text: 'КСИР сделал заявление о системе.',
+    author: 'Editor',
+    published_ms: 1730000000000,
+    source_url: 'https://example.org/aside',
+  };
+  n.he_hash = await fingerprint(sourceText('editorial', n));
+  n.he_title = 'המצב באזור';
+  n.he_body = 'משמרות המהפכה (КСИР) פרסמו הודעה על המערכת.';
+  n.he_comment = '';
+  n.he_quality = 95;
+  const f = makeEnv({ notes: [n] });
+  const x = await (await readLocalizedEditorialNotes(f.env, 'he', 20)).json();
+  assert.equal(x.notes[0].text, 'משמרות המהפכה פרסמו הודעה על המערכת.');
+  assert.equal(x.notes[0].content_language, 'he');
 });
 
 test('story API preserves provenance, deduped HTTPS sources, partial event date and skip corrupt JSON', async () => {
