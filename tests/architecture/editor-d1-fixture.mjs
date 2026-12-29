@@ -8,6 +8,10 @@ export function d1() {
   const db = new DatabaseSync(':memory:');
   const plain = r => (r ? { ...r } : null);
   const exec = (sql, args, mode) => {
+    // D1 refuses LIKE patterns over 50 bytes (25 Cyrillic letters); SQLite does
+    // not. 29.12: every longer search answered 503 on the site and passed here.
+    if (/\bLIKE\s+\?/i.test(sql) && args.some(x => typeof x === 'string' && Buffer.byteLength(x) > 50))
+      throw Error('D1_ERROR: LIKE or GLOB pattern too complex');
     const st = db.prepare(sql);
     if (mode === 'first') return plain(st.get(...args));
     if (mode === 'all') return { results: st.all(...args).map(plain), meta: {} };
