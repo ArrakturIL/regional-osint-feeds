@@ -60,7 +60,7 @@ async function withFeeds(respond, check) {
 }
 const byName = source => FEEDS.find(f => f[0] === source)?.[1];
 
-test('feed status writes all 12 source outcomes and keeps independent publisher articles', async () => {
+test('feed status writes all source outcomes and keeps independent publisher articles', async () => {
   const { NEWS_DB, queries, writes } = db();
   const title = 'Israel and Iran hold regional security talks';
   const result = await withFeeds(
@@ -75,7 +75,7 @@ test('feed status writes all 12 source outcomes and keeps independent publisher 
           ]),
           { status: 200 },
         );
-      if (url === byName('Times of Israel'))
+      if (url === byName('France 24'))
         return new Response(rss([item(title, 'https://example.net/report/3')]), { status: 200 });
       return new Response(rss(), { status: 200 });
     },
@@ -90,7 +90,7 @@ test('feed status writes all 12 source outcomes and keeps independent publisher 
     },
   );
   assert.equal(result.runs.length, FEEDS.length);
-  assert.equal(result.inserted, 2, 'one BBC and one independent ToI story');
+  assert.equal(result.inserted, 2, 'one BBC and one independent France 24 story');
   assert.equal(result.all.length, 4, 'raw candidate items remain available for scan summary');
   const statuses = writes.filter(w => w.sql.includes('INSERT INTO feed_status'));
   assert.equal(statuses.length, FEEDS.length);
@@ -99,7 +99,7 @@ test('feed status writes all 12 source outcomes and keeps independent publisher 
   assert.equal(statuses.find(w => w.args[0] === 'JNS').args[2], 'empty');
   const inserted = writes.filter(w => w.sql.includes('INSERT OR IGNORE INTO news_items'));
   assert.equal(inserted.length, 2);
-  assert.deepEqual(new Set(inserted.map(w => w.args[1])), new Set(['BBC Middle East', 'Times of Israel']));
+  assert.deepEqual(new Set(inserted.map(w => w.args[1])), new Set(['BBC Middle East', 'France 24']));
   assert.match(
     inserted.find(w => w.args[1] === 'BBC Middle East').args[4],
     /utm_source=rss/,
@@ -186,12 +186,12 @@ test('failed source-status persistence stops ingestion before article writes', a
 test('a disabled publisher is not fetched, gets status=disabled, and other feeds still ingest', async () => {
   const { NEWS_DB, writes } = db([], ['jpost']);
   const jpost = FEEDS.filter(f => f[2] === 'jpost').map(f => f[1]);
-  assert.equal(jpost.length, 2, 'jpost has two feeds; one control covers both');
+  assert.ok(jpost.length > 1, 'jpost has several feeds; one control covers all');
   await withFeeds(
     url => new Response(rss([item('Israel Iran security talks continue', url + '/a')]), { status: 200 }),
     async calls => {
       await ingestNewsFeeds({ NEWS_DB }, NOW);
-      assert.equal(calls.length, FEEDS.length - 2 - VIA_GITHUB.size);
+      assert.equal(calls.length, FEEDS.length - jpost.length - VIA_GITHUB.size);
       assert.ok(!calls.some(u => jpost.includes(u)));
     },
   );
@@ -212,7 +212,7 @@ test('21.11: a publication time in the future is clamped to the moment of discov
   const ahead = new Date(NOW + 9 * 60000).toUTCString();
   await withFeeds(
     url =>
-      url === byName('Times of Israel')
+      url === byName('France 24')
         ? new Response(
             rss([item('Israel and Iran regional talks resume', 'https://example.net/future', ahead)]),
             {
@@ -259,7 +259,7 @@ test('a rewritten headline on a known URL is retranslated once; old items and A/
     ]);
   const run = titles =>
     withFeeds(
-      u => new Response(u === byName('Times of Israel') ? feed(titles) : rss(), { status: 200 }),
+      u => new Response(u === byName('France 24') ? feed(titles) : rss(), { status: 200 }),
       () => ingestNewsFeeds({ NEWS_DB: db }, NOW),
     );
   const first = await run(['Israel on the way to a deal with Greece', 'Old headline rewritten']);
@@ -311,7 +311,7 @@ test('23.11: a low-priority item outside event groups keeps its headline and RU 
   const out = await withFeeds(
     u =>
       new Response(
-        u === byName('Times of Israel')
+        u === byName('France 24')
           ? rss([item('New low title', low), item('New grouped title', grouped)])
           : rss(),
         { status: 200 },
@@ -381,4 +381,24 @@ test('23.12: Maariv comes from the GitHub snapshot; the Worker never calls the s
   assert.deepEqual(refused, { status: 'error', http_status: 403, items_count: 0, error: 'GitHub: HTTP 403' });
   assert.equal((await run(feed({ checked_at: iso(NOW - 4 * 3600000) }))).error, 'GitHub mirror stale');
   assert.equal((await run({ items: [] })).error, 'GitHub mirror missing');
+});
+
+test('29.12: one article in several Jerusalem Post sections is stored once; Times of Israel is not called', async () => {
+  const { NEWS_DB, writes } = db();
+  const link = 'https://www.jpost.com/israel-news/politics-and-diplomacy/article-1';
+  const sections = FEEDS.filter(f => f[2] === 'jpost').map(f => f[1]);
+  await withFeeds(
+    url =>
+      new Response(sections.includes(url) ? rss([item('Knesset passes the state budget', link)]) : rss(), {
+        status: 200,
+      }),
+    async calls => {
+      const result = await ingestNewsFeeds({ NEWS_DB }, NOW);
+      assert.equal(sections.length, 4);
+      assert.equal(result.all.length, 4);
+      assert.equal(result.inserted, 1);
+      assert.ok(!calls.some(u => String(u).includes('timesofisrael')));
+    },
+  );
+  assert.equal(writes.filter(w => w.sql.includes('INSERT OR IGNORE INTO news_items')).length, 1);
 });
