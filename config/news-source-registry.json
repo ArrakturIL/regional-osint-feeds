@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "description": "Read-only shadow feed audit. The production-origin flag records actual Editor use and is not a license or terms-of-service approval. No new candidate is published before source/rights and QA acceptance.",
-  "updated_date": "2026-11-18",
+  "updated_date": "2026-12-29",
   "sources": [
     {
       "id": "bbc-middle-east",
@@ -20,10 +20,11 @@
       "publisher": "timesofisrael",
       "language": "en",
       "feed_url": "https://www.timesofisrael.com/feed/",
-      "origin": "existing_production",
+      "origin": "retired",
       "probe": true,
       "license_status": "current_use_keep",
-      "public_enabled": true
+      "public_enabled": false,
+      "license_note": "Removed from the Editor 29.12.2026: Cloudflare check refuses every automated client (403) since 18.12. The probe stays to notice a reopening."
     },
     {
       "id": "jpost-israel",
@@ -34,7 +35,10 @@
       "origin": "existing_production",
       "probe": true,
       "license_status": "current_use_keep",
-      "public_enabled": true
+      "public_enabled": true,
+      "license_reviewed": "2026-12-29",
+      "license_note": "Terms of Service, \"RSS Feed\": the feed may be used to create any application, service or website, as long as only content present in the feed is shown.",
+      "license_evidence": "https://www.jpost.com/landedpages/termsofservice.aspx"
     },
     {
       "id": "jpost-iran",
@@ -45,7 +49,38 @@
       "origin": "existing_production",
       "probe": true,
       "license_status": "current_use_keep",
-      "public_enabled": true
+      "public_enabled": true,
+      "license_reviewed": "2026-12-29",
+      "license_note": "Terms of Service, \"RSS Feed\": the feed may be used to create any application, service or website, as long as only content present in the feed is shown.",
+      "license_evidence": "https://www.jpost.com/landedpages/termsofservice.aspx"
+    },
+    {
+      "id": "jpost-politics",
+      "name": "Jerusalem Post / Politics",
+      "publisher": "jpost",
+      "language": "en",
+      "feed_url": "https://www.jpost.com/rss/rssfeedspoliticsdiplomacy.aspx",
+      "origin": "existing_production",
+      "probe": false,
+      "public_enabled": true,
+      "license_status": "current_use_keep",
+      "license_reviewed": "2026-12-29",
+      "license_note": "Terms of Service, \"RSS Feed\": the feed may be used to create any application, service or website, as long as only content present in the feed is shown.",
+      "license_evidence": "https://www.jpost.com/landedpages/termsofservice.aspx"
+    },
+    {
+      "id": "jpost-middle-east",
+      "name": "Jerusalem Post / Middle East",
+      "publisher": "jpost",
+      "language": "en",
+      "feed_url": "https://www.jpost.com/rss/rssfeedsmiddleeastnews.aspx",
+      "origin": "existing_production",
+      "probe": false,
+      "public_enabled": true,
+      "license_status": "current_use_keep",
+      "license_reviewed": "2026-12-29",
+      "license_note": "Terms of Service, \"RSS Feed\": the feed may be used to create any application, service or website, as long as only content present in the feed is shown.",
+      "license_evidence": "https://www.jpost.com/landedpages/termsofservice.aspx"
     },
     {
       "id": "aljazeera",
@@ -65,9 +100,12 @@
       "language": "he",
       "feed_url": "https://rss.walla.co.il/feed/1",
       "origin": "candidate_unverified",
-      "probe": true,
+      "probe": false,
       "public_enabled": false,
-      "license_status": "pending_terms_review"
+      "license_status": "pending_terms_review",
+      "license_reviewed": "2026-12-29",
+      "license_note": "RSS page: the service is for private use only, subject to the site terms.",
+      "license_evidence": "https://www.walla.co.il/rss"
     },
     {
       "id": "israel-hayom-he",
@@ -131,9 +169,12 @@
       "language": "en",
       "feed_url": "https://www.i24news.tv/en/rss",
       "origin": "candidate_unverified",
-      "probe": true,
+      "probe": false,
       "public_enabled": false,
-      "license_status": "pending_terms_review"
+      "license_status": "pending_terms_review",
+      "license_reviewed": "2026-12-29",
+      "license_note": "Terms (Hebrew site): no copying, publishing or derivative works, no news collections or digests without prior written consent.",
+      "license_evidence": "https://www.i24news.co.il/terms-of-service"
     },
     {
       "id": "dw-mid",
@@ -232,7 +273,10 @@
       "origin": "candidate_unverified",
       "probe": false,
       "public_enabled": false,
-      "license_status": "pending_terms_review"
+      "license_status": "pending_terms_review",
+      "license_reviewed": "2026-12-29",
+      "license_note": "Terms: no automated collection for any purpose, no publication without prior written consent.",
+      "license_evidence": "https://www.haaretz.com/misc/terms-and-conditions"
     },
     {
       "id": "ynet-he",
@@ -282,12 +326,14 @@
       "id": "iran-international",
       "name": "Iran International",
       "publisher": "iranintl",
-      "language": "fa",
-      "feed_url": null,
-      "origin": "candidate_unverified",
-      "probe": false,
-      "public_enabled": false,
-      "license_status": "pending_terms_review"
+      "language": "en",
+      "feed_url": "https://www.iranintl.com/en/feed",
+      "origin": "existing_production",
+      "probe": true,
+      "public_enabled": true,
+      "license_status": "pending_terms_review",
+      "license_reviewed": "2026-12-29",
+      "license_note": "No terms of use or RSS clause found on the site (footer: all rights reserved, Volant Media UK). robots.txt allows all. Headline, annotation and link only."
     },
     {
       "id": "al-arabiya",

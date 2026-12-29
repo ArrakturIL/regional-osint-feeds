@@ -10,8 +10,8 @@
 
 - Релиз: merge в `main` по путям приложения → coordinated release Pages + Editor + Monitor ([docs/architecture/release.md](architecture/release.md)). `docs/` и данные сборщиков релиз не запускают.
 - Разделы: Главная · Лента · События · Аналитики · Данные (нижняя панель на телефоне; порядок — владелец 29.11). Служебный пульт `/ops` — ссылка в подвале.
-- Последний релиз: `6ede7f55` (24.12, [#412](https://github.com/ArrakturIL/regional-osint-feeds/pull/412)), [прогон](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/51667866650) зелёный.
-- Живая проверка 29.12: все страницы RU и HE отвечают 200, на 412 и 1363 px без ошибок JS и горизонтальной прокрутки.
+- Последний релиз: `6e425e36` (29.12, [#414](https://github.com/ArrakturIL/regional-osint-feeds/pull/414)), [прогон](https://github.com/ArrakturIL/regional-osint-feeds/actions/runs/52544187145) зелёный.
+- Живая проверка 29.12 (до #414): все страницы RU и HE отвечают 200, на 412 и 1363 px без ошибок JS и горизонтальной прокрутки.
 
 ### Аудит 29.12: готовые PR, ждут «да» владельца
 
@@ -44,7 +44,7 @@
 
 ## 1. Открыто — по порядку
 
-◐ **Times of Israel: 403 с 18.12.** Издатель включил проверку Cloudflare для автоматических клиентов, она закрыта и для GitHub. Защиту не обходим. Варианты: просьба издателю, замена источника. Maariv с 23.12 берём через GitHub ([docs/architecture/collectors.md](architecture/collectors.md)).
+✅ **Замена Times of Israel** (владелец 29.12: искать другие источники, издателю не писать). [#414](https://github.com/ArrakturIL/regional-osint-feeds/pull/414), в production с 29.12 16:45, в 16:55 все три ленты отвечают серверу 200. Лента закрыта с 18.12 проверкой Cloudflare и отключена. Вместо неё — две ленты Jerusalem Post (политика, Ближний Восток; условия разрешают строить сайт на их RSS) и Iran International (условий на сайте нет; оппозиционный канал, высший уровень только с подтверждением). Второго независимого израильского издания с открытыми условиями не нашлось: Haaretz, i24NEWS, Globes, Srugim, mako и Walla запрещают такое использование, Kan, Zman, «Давар» отвечают 403. Maariv идёт через GitHub ([docs/architecture/collectors.md](architecture/collectors.md)), часть запросов отказывает и там.
 
 Пункты 4, 5, 7 отложены владельцем 20.12.
 
