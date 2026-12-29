@@ -3,9 +3,11 @@ import { isIsraeliPolitics, israeliPoliticalName, literalText } from './politics
 // REGIONAL WATCH production event engine. No AI can certify a factual claim.
 export const FEEDS = [
   ['BBC Middle East', 'https://feeds.bbci.co.uk/news/world/middle_east/rss.xml', 'bbc', 'en', 4],
-  ['Times of Israel', 'https://www.timesofisrael.com/feed/', 'toi', 'en', 4],
   ['Jerusalem Post / Israel', 'https://www.jpost.com/rss/rssfeedsisraelnews.aspx', 'jpost', 'en', 4],
   ['Jerusalem Post / Iran', 'https://www.jpost.com/rss/rssfeedsiran', 'jpost', 'en', 4],
+  ['Jerusalem Post / Politics', 'https://www.jpost.com/rss/rssfeedspoliticsdiplomacy.aspx', 'jpost', 'en', 4],
+  ['Jerusalem Post / Middle East', 'https://www.jpost.com/rss/rssfeedsmiddleeastnews.aspx', 'jpost', 'en', 4],
+  ['Iran International', 'https://www.iranintl.com/en/feed', 'iranintl', 'en', 4],
   ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml', 'aljazeera', 'en', 3],
   ['Israel Hayom', 'https://www.israelhayom.co.il/rss.xml', 'israelhayom', 'he', 4],
   ['Maariv', 'https://www.maariv.co.il/rss/rsschadashot', 'maariv', 'he', 4],
@@ -16,14 +18,18 @@ export const FEEDS = [
   ['The Guardian', 'https://www.theguardian.com/world/israel/rss', 'guardian', 'en', 3],
   ['NEWSru.co.il', 'https://www.newsru.co.il/il/www/news/hot', 'newsru', 'ru', 4],
 ];
+// No longer fetched, still named in stored events and dossiers. Times of Israel:
+// Cloudflare check for every automated client since 18.12; owner 29.12 — other sources instead.
+const RETIRED = [['Times of Israel', null, 'toi', 'en', 4]];
 // Owner 23.11: outlets with a clear one-sided editorial line. A report seen
 // only there is not enough for the front page («Главное сейчас») or for the
 // top tier: it needs a second, independent outlet. Keyed by publisher.
-export const NEEDS_CORROBORATION = new Set(['aljazeera']);
+// Iran International (29.12) is an Iranian opposition channel: same rule.
+export const NEEDS_CORROBORATION = new Set(['aljazeera', 'iranintl']);
 // 23.12: outlets read only for the «Политика» section; their other news would
 // repeat stories the feed already has and spend translation quota.
 export const POLITICS_ONLY = new Set(['newsru']);
-const META = new Map(FEEDS.map(f => [f[0], { owner: f[2], language: f[3] }]));
+const META = new Map([...FEEDS, ...RETIRED].map(f => [f[0], { owner: f[2], language: f[3] }]));
 export const publisher = name => META.get(name)?.owner || String(name || 'unknown');
 export const language = name => META.get(name)?.language || 'en';
 export const hebrew = s => /[\u0590-\u05ff]/u.test(String(s || ''));

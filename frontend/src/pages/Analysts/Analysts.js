@@ -17,8 +17,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
     slug = idx < 0 ? null : parts[idx + 1] || null,
     he = UI_HE;
   // 22.11: the list is asked from the server with the author filter and the
-  // search, so both reach every publication, not only the first page. Hebrew
-  // search stays in the browser (the stored text is Russian).
+  // search, so both reach every publication, not only the first page.
   useEffect(() => {
     const id = setTimeout(() => setQuery(rwAnalystSearch(search)), 350);
     return () => clearTimeout(id);
@@ -27,7 +26,7 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
     '/api/analyst-posts?lang=' +
     (he ? 'he' : 'ru') +
     (author ? '&author=' + encodeURIComponent(author) : '') +
-    (!he && query ? '&' + new URLSearchParams({ q: query }).toString() : '');
+    (query ? '&' + new URLSearchParams({ q: query }).toString() : '');
   const posts = useFeed(listUrl + '&refresh=' + refresh, 120000, !slug);
   const pickAuthor = id => {
     const next = author === id ? '' : id;
@@ -186,11 +185,8 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
       content_language: x.content_language,
       translation_status: x.translation_status,
     }))
-    .filter(
-      x => slug
-        ? slug === x.id
-        : !he || (x.title + ' ' + x.summary + ' ' + x.author).toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-    );
+    .filter(x => !slug || slug === x.id);
+  const failed = slug ? detail.error && !/HTTP 404/.test(detail.error) : posts.error && !posts.value;
   const base = he ? '/he/analysts' : '/analysts';
   const readerContext = new URLSearchParams();
   if (author) readerContext.set('author', author);
@@ -319,17 +315,15 @@ export function AnalystShared({ heProfiles, onRouteContext }) {
         : null,
       normalized.length
         ? h('div', { className: 'rw-analyst-grid' }, ...normalized.map(entry))
-        : h(
+        : failed
+          ? null // the alert above already says it
+          : h(
             'div',
             { className: 'rw-analyst-empty', role: 'status' },
             slug
-              ? detail.error
-                ? /HTTP 404/.test(detail.error)
-                  ? L.notFound
-                  : L.error
-                : detail.value
-                  ? L.notFound
-                  : L.loading
+              ? detail.error || detail.value
+                ? L.notFound
+                : L.loading
               : posts.value
                 ? hasMore
                   ? L.noLoadedMatches

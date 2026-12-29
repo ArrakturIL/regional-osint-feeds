@@ -118,9 +118,9 @@ test('IDF schedules only canonical Telegram source and writes accepted translati
   assert.ok(writes.some(w => w.sql.includes('estimated_neurons=MAX(0,estimated_neurons+?)')));
 });
 
-// 30.11 (live): a post the model never returns valid stayed first in line and
-// burned the whole daily budget. After two failures it is skipped.
-test('IDF: a post that failed twice no longer takes a batch; the next posts get through', async () => {
+// 30.11 and 29.12 (live): a post the model never returns valid used to take
+// every batch, then its neighbours in the batch were given up together with it.
+function idfFixture(count, answer) {
   const iso = new Date(NOW - 3600_000).toISOString();
   const post = n => ({
     payload: JSON.stringify({
@@ -130,45 +130,79 @@ test('IDF: a post that failed twice no longer takes a batch; the next posts get 
       published_at: iso,
     }),
   });
-  const CORE_DB = makeDb(() => ({ results: [post(1), post(2)] }));
-  let state = '{}';
-  const asked = [];
+  const done = new Set(),
+    state = {},
+    asked = [];
   const NEWS_DB = makeDb((method, sql, args) => {
     if (method === 'first' && sql.includes('FROM official_translation_budget'))
       return { batches: 0, estimated_neurons: 0 };
-    if (method === 'first' && sql.includes('FROM editor_state')) return { value: state };
-    if (method === 'all' && sql.includes('FROM official_translations')) return { results: [] };
-    if (method === 'run' && sql.includes('INSERT INTO editor_state')) {
-      if (args[0] === 'idf_translation_failures') state = args[1];
-      return { meta: { changes: 1 } };
-    }
+    if (method === 'first' && sql.includes('FROM editor_state'))
+      return state[args[0]] ? { value: state[args[0]] } : null;
+    if (method === 'all' && sql.includes('FROM official_translations'))
+      return { results: [...done].map(url => ({ url })) };
+    if (sql.includes('INTO official_translations')) done.add(args[0]);
+    const key = /VALUES\('(\w+)'/.exec(sql)?.[1];
+    if (sql.includes('INSERT INTO editor_state')) state[key || args[0]] = key ? args[0] : args[1];
     return { meta: { changes: 1 } };
   });
-  const AI = {
-    run: async (_model, { messages }) => {
-      const items = JSON.parse(messages[1].content);
-      asked.push(items.map(x => x.url.split('/').pop()).join(','));
-      // Post 1 always comes back invalid, post 2 is translated.
-      return {
-        response: JSON.stringify(
-          items.map(x => ({
-            url: x.url,
-            title_ru: x.url.endsWith('/1') ? '' : 'Обновление ЦАХАЛ номер два',
-            excerpt_ru: x.url.endsWith('/1')
-              ? ''
-              : 'Военные сообщили об обновлении номер два с подробностями.',
-          })),
-        ),
-      };
+  const env = {
+    CORE_DB: makeDb(() => ({ results: Array.from({ length: count }, (_, i) => post(i + 1)) })),
+    NEWS_DB,
+    AI: {
+      run: async (_model, { messages }) => {
+        const items = JSON.parse(messages[1].content);
+        asked.push(items.map(x => x.url.split('/').pop()).join(','));
+        return { response: answer(items) };
+      },
     },
   };
-  const env = { CORE_DB, NEWS_DB, AI };
-  // Post 2 "written" each time (the mock does not remember it); post 1 fails.
-  await translateIDF(env, NOW);
-  await translateIDF(env, NOW);
-  assert.equal(JSON.parse(state)['https://t.me/idfofficial/1'], 2);
-  await translateIDF(env, NOW);
-  assert.deepEqual(asked, ['1,2', '1,2', '2'], 'third run skips the post that failed twice');
+  return { env, done, state, asked };
+}
+const ru = x => ({
+  url: x.url,
+  title_ru: 'Обновление ЦАХАЛ ' + x.url.split('/').pop(),
+  excerpt_ru: 'Военные сообщили об обновлении с подробностями для общественности.',
+});
+
+test('IDF: a post that always fails is retried alone, three times at most; the others get through', async () => {
+  const f = idfFixture(4, items =>
+    JSON.stringify(items.map(x => (x.url.endsWith('/1') ? { ...ru(x), title_ru: '', excerpt_ru: '' } : ru(x)))),
+  );
+  for (let i = 0; i < 5; i++) await translateIDF(f.env, NOW);
+  assert.deepEqual(f.asked, ['1,2,3', '4', '1', '1']);
+  assert.equal(f.done.size, 3);
+  assert.match(f.state.last_idf_translation_error, /idfofficial\/1: title/, 'the reason is kept for diagnosis');
+});
+
+test('IDF: one unreadable answer to a batch does not give up its posts', async () => {
+  const f = idfFixture(3, items =>
+    items.some(x => x.url.endsWith('/2')) ? 'Извините, не могу помочь' : JSON.stringify(items.map(ru)),
+  );
+  for (let i = 0; i < 6; i++) await translateIDF(f.env, NOW);
+  assert.deepEqual([...f.done].map(u => u.split('/').pop()).sort(), ['1', '3']);
+});
+
+test('IDF: a provider error is not a failure of the posts', async () => {
+  const f = idfFixture(1, () => {
+    throw Error('AiError: 3040 capacity exceeded');
+  });
+  for (let i = 0; i < 4; i++) await translateIDF(f.env, NOW);
+  assert.equal(f.asked.length, 4);
+  assert.match(f.state.last_idf_translation_error, /capacity/);
+});
+
+test('IDF: a single post is accepted as a bare object, an already parsed answer or with a miscopied link', async () => {
+  for (const answer of [
+    ([x]) => JSON.stringify(ru(x)),
+    items => items.map(ru),
+    ([x]) => JSON.stringify([{ ...ru(x), url: 'оригинальный URL' }]),
+    ([x]) => JSON.stringify({ items: [ru(x)] }),
+  ]) {
+    const f = idfFixture(1, answer);
+    assert.deepEqual(await translateIDF(f.env, NOW), { translated: 1 });
+  }
+  const two = idfFixture(2, items => JSON.stringify(items.map(x => ({ ...ru(x), url: 'оригинальный URL' }))));
+  assert.deepEqual(await translateIDF(two.env, NOW), { translated: 0 }, 'two posts are never matched by guess');
 });
 
 // 01.12 (from GPT #339): the 14-day window replaces the 24 newest rows.

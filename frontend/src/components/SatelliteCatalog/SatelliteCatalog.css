@@ -46,4 +46,4 @@
 .rw-sat-layer a{color:#9ee3b6;text-decoration:none;white-space:nowrap}
 @media(max-width:880px){.rw-sat-lead{grid-template-columns:1fr}.rw-sat-cards{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.rw-sat-lead{padding:17px;gap:14px}.rw-sat-intro h3{font-size:21px}.rw-sat-cards{grid-template-columns:1fr}.rw-sat-small{padding:16px}.rw-sat-detail-grid{grid-template-columns:1fr}.rw-sat-row{grid-template-columns:122px minmax(0,1fr) 30px;gap:7px}.rw-sat-coord{font-size:10px}.rw-sat-facts b{font-size:13px}}
-\n
+

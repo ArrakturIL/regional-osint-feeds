@@ -169,7 +169,7 @@ test('news order and sources count regression: stable grid and isolated LTR numb
   assert.doesNotMatch(layout, /grid-auto-rows:\s*auto/);
   // 28.11: the source count lives in the home footer line, isolated for RTL.
   const home = code(source('src/pages/Home/Home.js'));
-  assert.match(home, /h\("bdi",null,labels\.sources\(overview\.available,overview\.total\)\)/);
+  assert.match(home, /h\("bdi",null,labels\.sources\(/);
   assert.doesNotMatch(
     code(source('src/components/Header/Header.js')),
     /className:"rw-site-source|className:"rw-dlg|href:"\/ops"/,

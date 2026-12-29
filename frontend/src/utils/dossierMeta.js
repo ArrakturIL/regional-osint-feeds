@@ -53,6 +53,16 @@ export function storyUpdate(story, he) {
   return { label: (he ? 'עודכן ' : 'Обновлено ') + when, text };
 }
 
+// The rubric of a dossier in reader words; the server names the group.
+const RUBRICS = {
+  security: ['Безопасность', 'ביטחון'],
+  aviation: ['Авиация', 'תעופה'],
+  maritime: ['Море', 'ים'],
+  other: ['Прочее', 'אחר'],
+};
+export const storyRubric = (story, he) =>
+  Object.hasOwn(RUBRICS, story?.group || '') ? RUBRICS[story.group][he ? 1 : 0] : he ? 'אירוע' : 'Событие';
+
 const DOSSIER_LANG = {
   ru: { en: 'английском', he: 'иврите', ar: 'арабском', fr: 'французском', fa: 'персидском' },
   he: { en: 'באנגלית', ru: 'ברוסית', ar: 'בערבית', fr: 'בצרפתית', fa: 'בפרסית' },
@@ -92,11 +102,18 @@ function hostOf(url) {
     return '';
   }
 }
+// 29.12: the monitor writes publishers in Russian; the Hebrew page keeps the
+// name, cuts a Russian annotation and falls back to the site when none is left.
+const withoutRussian = name => {
+  const cut = name.replace(/\s*\([^()]*\p{Script=Cyrillic}[^()]*\)/gu, '').trim();
+  return /\p{Script=Cyrillic}/u.test(cut) ? null : cut || null;
+};
 export function sourceIdentity(source, he) {
   const s = typeof source === 'string' ? { url: source } : source || {};
   const host = hostOf(s.url || s.source_url || s.link);
   const official = OFFICIAL_SOURCES.find(([re]) => re.test(host));
-  const named = typeof s.publisher === 'string' && s.publisher.trim() ? s.publisher.trim() : null;
+  const publisher = typeof s.publisher === 'string' && s.publisher.trim() ? s.publisher.trim() : null;
+  const named = publisher && he ? withoutRussian(publisher) : publisher;
   const kind = ['official', 'party_claim', 'media'].includes(s.kind)
     ? s.kind
     : official

@@ -1,6 +1,7 @@
 import { chat } from '../ai/router.mjs';
 import { heTranslateInput } from '../translations/prompts.mjs'; // B2: Gemini Flash-Lite first, Cloudflare fallback
 import { factualTranslationIssue } from '../translations/fact-guard.mjs';
+import { hebrewFields, withoutRussianAsides } from '../translations/script-guard.mjs';
 import { DAY, sourceText, fingerprint, newsHebrewSource } from './shared.mjs';
 import { isTransientFailure } from './retry-policy.mjs';
 import { newsTier, TIER_RANK } from '../news/tier.mjs';
@@ -216,11 +217,14 @@ export const WEAK_HE_MODEL = /^Helsinki-NLP\//i;
 const trusted = (text, cached) =>
   cached?.title != null &&
   !WEAK_HE_MODEL.test(String(cached.model || '')) &&
-  !factualTranslationIssue(text, {
-    title: cached.title,
-    body: cached.body,
-    comment: cached.commentary || '',
-  });
+  !factualTranslationIssue(text, hebrewFields(cached));
+// The model's answer, with Russian glosses in brackets removed before any check.
+function parseHebrew(text) {
+  const value = JSON.parse(text);
+  for (const field of ['title', 'body', 'comment'])
+    if (typeof value?.[field] === 'string') value[field] = withoutRussianAsides(value[field]);
+  return value;
+}
 
 // B10: queue the items of one kind that need Hebrew. An accepted translation
 // of the same source that still passes the checks needs nothing; one that no
@@ -313,7 +317,7 @@ async function translateLocaleItem(env, item, day, now) {
       if (typeof body !== 'string' || body.length > 9500) return 'model_invalid_response';
       let parsed;
       try {
-        parsed = JSON.parse(body);
+        parsed = parseHebrew(body);
       } catch (e) {
         return String(e?.message || e);
       }
@@ -339,7 +343,7 @@ async function translateLocaleItem(env, item, day, now) {
       throw Error('model_incomplete');
     const raw = answer?.choices?.[0]?.message?.content ?? answer?.response;
     if (typeof raw !== 'string' || raw.length > 9500) throw Error('model_invalid_response');
-    const value = JSON.parse(raw);
+    const value = parseHebrew(raw);
     if (!checkHebrew(text, value)) throw Error(hebrewQualityIssue(text, value));
     model = answer.model || HE_MODEL;
     await db

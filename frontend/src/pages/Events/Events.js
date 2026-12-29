@@ -97,7 +97,7 @@ export function CasesPageV2({ visible, cases, error, feed, onRouteContext }) {
         shown: (n, m) => 'Показаны последние ' + n + ' из ' + m + ' за 45 дней.',
         more: 'Показать ещё',
         moreLoading: 'Загружаем…',
-        moreError: 'Не удалось загрузить. Попробуй ещё раз.',
+        moreError: 'Не удалось загрузить. Попробуйте ещё раз.',
         load: 'Загружаем досье…',
         search: 'Поиск по досье',
         searchHint: 'Слово или имя — по-русски, на иврите или в оригинале',

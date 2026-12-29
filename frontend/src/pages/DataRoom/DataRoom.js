@@ -11,6 +11,8 @@ import { classifyMarket } from '../../utils/classifyMarket.js';
 import { MarketSeriesCard } from '../../components/MarketCard/MarketSeriesCard.js';
 import { rwMarketSeries } from '../../utils/marketSeries.js';
 import { ruPlural } from '../../utils/ruPlural.js';
+import { eventDateLabel } from '../../utils/dossierMeta.js';
+import { sourceIssues } from '../../utils/sourceHealth.js';
 // UCDP (Uppsala Conflict Data Program): organised-violence events and deaths
 // by region and month. Weeks behind real time — background, not the current
 // picture. Collapsed by default with a warning: the content is casualty counts.
@@ -172,7 +174,7 @@ export function UcdpSection({ ucdp }) {
                     h(
                       'span',
                       { className: 'rw-ucdp-event' },
-                      t('small', null, e.date + (e.region ? ' · ' + (L.regions[e.region] || '') : '')),
+                      t('small', null, eventDateLabel(e.date, UI_HE) + (e.region ? ' · ' + (L.regions[e.region] || '') : '')),
                       h('span', { className: 'rw-ucdp-where', dir: 'auto' }, e.where),
                       e.sides ? h('small', { className: 'rw-ucdp-sides', dir: 'auto' }, ucdpSides(e.sides, L.unknown)) : null,
                     ),
@@ -297,7 +299,7 @@ export function DataRoomV2({
     marketCards = rwMarketSeries(markets),
     selected = showAll ? marketCards : marketCards.slice(0, 3);
   const allSources = Array.isArray(data?.sources) ? data.sources : [],
-    issues = allSources.filter(x => x.state === 'error' || x.state === 'partial');
+    issues = sourceIssues(allSources);
   const heReady = v => {
     const rows = Array.isArray(v?.items) ? v.items : Array.isArray(v?.signals) ? v.signals : [];
     if (v?.display_policy !== 'show' || v?.has_publishable_content === false) return [];
