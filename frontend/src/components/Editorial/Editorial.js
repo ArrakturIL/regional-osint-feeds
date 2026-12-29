@@ -9,6 +9,19 @@ function byline(author) {
   const name = String(author || '');
   return (UI_HE ? name.replace(/\([^)]*[Ѐ-ӿ][^)]*\)|[Ѐ-ӿ]+/g, '') : name).trim();
 }
+// 29.12: the note is written by a scheduled run, which also leaves itself run
+// ids, dossier ids and reminders. The reader gets the sources only.
+function checkedText(note) {
+  const text = String(note || '')
+    .replace(/\s*\(досье [a-z0-9-]+\)/gi, '')
+    .replace(/[:,]?\s*проверено в прогоне [\w:-]+/gi, '')
+    .replace(/\s*Сверено с досье [a-z0-9-]+\.?/gi, '')
+    .replace(/\s*[—–-]?\s*по досье [a-z0-9-]+/gi, '')
+    .replace(/\s*Сарказм только в подаче\.?/gi, '')
+    .replace(/^\s*Проверено:\s*/i, '')
+    .trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 export function Editorial({ notes, feed }) {
   const note = Array.isArray(notes) ? notes[0] : null;
   const author = byline(note?.author);
@@ -50,12 +63,12 @@ export function Editorial({ notes, feed }) {
             : h(Loading, { label: UI_HE ? 'טוענים את דבר העורך…' : 'Загружаем реплику редактора…' })
           : t('p', null, UI_HE ? 'אין כרגע טור מערכת מאושר בעברית.' : 'Пока нет опубликованной редакционной реплики.'),
       // #14: what the editor checked, only when it exists in the page language.
-      note?.verifiedNote && note.verifiedLanguage === (UI_HE ? 'he' : 'ru')
+      checkedText(note?.verifiedNote) && note.verifiedLanguage === (UI_HE ? 'he' : 'ru')
         ? h(
             'p',
             { className: 'rw-editorial-check', dir: 'auto' },
             t('strong', null, UI_HE ? 'מה נבדק: ' : 'Что проверено: '),
-            note.verifiedNote,
+            checkedText(note.verifiedNote),
           )
         : null,
       note?.sourceUrl || note?.url

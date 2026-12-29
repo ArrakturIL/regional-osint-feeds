@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { translationIssue } from '../../backend/editor/src/translations/verify.mjs';
 import { factualTranslationIssue } from '../../backend/editor/src/translations/fact-guard.mjs';
-import { scriptIssue } from '../../backend/editor/src/translations/script-guard.mjs';
+import { scriptIssue, withoutRussianAsides } from '../../backend/editor/src/translations/script-guard.mjs';
 
 // [source, translation, lang, expected]
 const CASES = [
@@ -32,6 +32,8 @@ const CASES = [
   // Allowed: a token copied verbatim from the source (channel name, quote).
   ['أبو علي اكسبرس: Iran lied', 'أبو علي اكسبرس: איראן שיקרה', 'he', null],
   ['Канал «כאן 11» сообщил', 'הערוץ «כאן 11» דיווח', 'he', null],
+  // 29.12 (live): Russian is never exempt on the Hebrew page, even verbatim from a Russian source.
+  ['КСИР пригрозил ответом', 'КСИР איים בתגובה', 'he', 'foreign_script'],
   // Latin next to Hebrew is normal (ה-IDF, F-35, JNS).
   ['The IDF used F-35 jets', 'ה-IDF השתמש במטוסי F-35', 'he', null],
   ['Clean Hebrew', 'צה״ל תקף בלבנון', 'he', null],
@@ -86,4 +88,15 @@ test('script guard is part of the single verify, every language and path', () =>
     ),
     'body:mixed_script_word',
   );
+});
+
+test('a Russian aside kept in brackets is dropped from Hebrew text; other brackets stay', () => {
+  // Live 29.12, analyst post: the model explained the Hebrew name with the Russian acronym.
+  assert.equal(
+    withoutRussianAsides('משמרות המהפכה (КСИР) והמועצה לביטחון לאומי (ВСНБ) הודיעו'),
+    'משמרות המהפכה והמועצה לביטחון לאומי הודיעו',
+  );
+  assert.equal(withoutRussianAsides('טיל (Fateh-110) שוגר (לפי צה״ל)'), 'טיל (Fateh-110) שוגר (לפי צה״ל)');
+  assert.equal(withoutRussianAsides('КСИР איים'), 'КСИР איים', 'not an aside: left for the script check');
+  assert.equal(withoutRussianAsides(null), '');
 });

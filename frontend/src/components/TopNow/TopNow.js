@@ -1,5 +1,6 @@
 import { UI_HE, fmtTime, h, t } from '../../app/runtime.js';
 import { GoLink } from '../Navigation/GoLink.js';
+import { ruPlural } from '../../utils/ruPlural.js';
 // «Главное сейчас» (owner 21.11; rebuilt 28.11): up to three events of equal
 // weight, chosen by the rules above topEvents. The reading protocol, the lead
 // card and the source network strip are gone (the source count lives in the
@@ -103,6 +104,7 @@ export function topEvents(stories, lang, now = Date.now()) {
     )
     .slice(0, TOP_MAX);
 }
+export const outletCount = n => n + ' ' + ruPlural(n, ['издание', 'издания', 'изданий']);
 // Owner 21.11: a top card must say when the news is from. Age is relative to
 // render time; the absolute stamp (Israel time) sits beside it.
 export function topAge(time, now, he) {
@@ -114,7 +116,8 @@ export function topAge(time, now, he) {
   const hr = Math.floor(m / 60);
   if (hr < 24) return he ? 'לפני ' + hr + ' שע׳' : hr + ' ч назад';
   const d = Math.floor(hr / 24);
-  return he ? 'לפני ' + d + ' ימים' : d + ' дн назад';
+  if (he) return d === 1 ? 'לפני יום' : d === 2 ? 'לפני יומיים' : 'לפני ' + d + ' ימים';
+  return d + ' ' + ruPlural(d, ['день', 'дня', 'дней']) + ' назад';
 }
 // Owner 22.11: many feeds send the headline again as the summary. A summary
 // that only repeats the title (or is part of it) adds nothing; skip it.
@@ -161,7 +164,7 @@ export function TopNow({ events, go }) {
     : {
         head: 'Главное сейчас',
         tier: { urgent: 'Срочно', important: 'Важно' },
-        many: names => 'Сообщили ' + names.length + ' издания: ' + names.join(', '),
+        many: names => 'Сообщили ' + outletCount(names.length) + ': ' + names.join(', '),
         official: name => 'Официальное заявление · сообщил ' + name,
         none: 'За последние 12 часов крупных событий, о которых сообщили несколько изданий, не было.',
         all: 'Вся лента →',

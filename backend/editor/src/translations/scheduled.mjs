@@ -272,9 +272,36 @@ export async function translateTitles(env, now) {
   }
 }
 
+const IDF_TRIES = 3;
+const idfError = (env, reason) =>
+  env.NEWS_DB.prepare(
+    "INSERT INTO editor_state(key,value,updated_ms) VALUES('last_idf_translation_error',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_ms=excluded.updated_ms",
+  )
+    .bind(String(reason).slice(0, 400), Date.now())
+    .run();
+// The model's answer as a list: a JSON array, one bare object, a wrapped list
+// or an answer that Workers AI has already parsed.
+function idfAnswer(resp) {
+  let value = resp?.choices?.[0]?.message?.content || resp?.response;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value.trim());
+    } catch {
+      const match = value.match(/\[[\s\S]*\]/) || value.match(/\{[\s\S]*\}/);
+      if (!match) throw Error('No JSON in answer: ' + value.slice(0, 200));
+      value = JSON.parse(match[0]);
+    }
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value))
+    value = Object.values(value).find(Array.isArray) || [value];
+  if (!Array.isArray(value)) throw Error('Response not array');
+  return value.flat().filter(x => x && typeof x === 'object');
+}
+
 export async function translateIDF(env, now) {
   const day = new Date(now).toISOString().slice(0, 10);
-  let runFailures = null;
+  let runFailures = null,
+    refund = null;
   try {
     if (!env.CORE_DB) return { translated: 0, error: 'core database binding missing' };
     await env.NEWS_DB.prepare(
@@ -334,7 +361,9 @@ export async function translateIDF(env, now) {
     // 30.11 (live): one post the model never returns valid (idfofficial/19539)
     // stayed first in line; every 5-minute run spent a batch on it, the 24
     // daily batches were gone by ~02:00 UTC and the day's posts waited a day.
-    // A post that failed twice is skipped; the tally lives in editor_state.
+    // 29.12 (live): the whole batch was blamed for one bad answer, so 34 posts
+    // were given up. A post that failed once is retried alone, IDF_TRIES in
+    // all; the tally lives in editor_state.
     const failKey = 'idf_translation_failures';
     let failures = {};
     try {
@@ -348,7 +377,7 @@ export async function translateIDF(env, now) {
     // One lookup for the whole window (it can hold a hundred posts).
     const eligible = new Map();
     for (const item of possible)
-      if (!eligible.has(item.url) && (failures[item.url] || 0) < 2) eligible.set(item.url, item);
+      if (!eligible.has(item.url) && (failures[item.url] || 0) < IDF_TRIES) eligible.set(item.url, item);
     if (eligible.size) {
       const done = await env.NEWS_DB.prepare(
         'SELECT url FROM official_translations WHERE url IN (SELECT value FROM json_each(?))',
@@ -357,7 +386,8 @@ export async function translateIDF(env, now) {
         .all();
       for (const row of done.results || []) eligible.delete(row.url);
     }
-    const candidates = [...eligible.values()].slice(0, 3);
+    const fresh = [...eligible.values()].filter(x => !failures[x.url]);
+    const candidates = fresh.length ? fresh.slice(0, 3) : [...eligible.values()].slice(0, 1);
     const recordFailures = async urls => {
       const live = new Set(possible.map(x => x.url));
       const next = Object.fromEntries(Object.entries(failures).filter(([u]) => live.has(u)));
@@ -378,6 +408,12 @@ export async function translateIDF(env, now) {
     if (claimed.meta?.changes !== 1) return { translated: 0, budget: 'limit' };
     const instruction =
       'Ты редактор-переводчик официальных сообщений ЦАХАЛ. Переведи на грамотный русский ровно предоставленные заголовки и выдержки. Не добавляй фактов и не завершай оборванные фразы. Сохраняй числа, даты, географические имена, оговорки и атрибуцию («по сообщению ЦАХАЛ»). Для сообщений о тревогах обязательно сохраняй различие между предварительным сообщением и последующим признанием ложного срабатывания. Верни ТОЛЬКО валидный JSON-массив объектов [{"url":"оригинальный URL","title_ru":"русский заголовок","excerpt_ru":"русский перевод выдержки"}]. Не переводить ссылки; ЦАХАЛ вместо IDF, КСИР вместо IRGC, Служба тыла вместо Home Front Command.';
+    refund = () =>
+      env.NEWS_DB.prepare(
+        'UPDATE official_translation_budget SET batches=MAX(0,batches-1),estimated_neurons=MAX(0,estimated_neurons-125),updated_ms=? WHERE day_utc=?',
+      )
+        .bind(Date.now(), day)
+        .run();
     const resp = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
       messages: [
         { role: 'system', content: instruction },
@@ -386,27 +422,22 @@ export async function translateIDF(env, now) {
       temperature: 0.1,
       max_tokens: 1900,
     });
-    const output = String(
-      resp?.choices?.[0]?.message?.content || (typeof resp?.response === 'string' ? resp.response : ''),
-    ).trim();
-    let parsed;
-    try {
-      parsed = JSON.parse(output);
-    } catch {
-      const match = output.match(/\[[\s\S]*\]/);
-      if (!match) throw Error('No JSON array');
-      parsed = JSON.parse(match[0]);
-    }
-    if (!Array.isArray(parsed)) throw Error('Response not array');
-    const map = new Map(parsed.filter(x => x && typeof x.url === 'string').map(x => [x.url, x]));
+    refund = null; // answered: from here on a failure is the answer's
+    const parsed = idfAnswer(resp);
+    const map = new Map(parsed.filter(x => typeof x.url === 'string').map(x => [x.url, x]));
     const valid = x =>
       typeof x === 'string' && x.trim().length >= 12 && /[А-Яа-яЁё]/.test(x) && !/[<>]/.test(x);
     let written = 0;
-    const failed = [];
+    const failed = [],
+      reasons = [];
     for (const item of candidates) {
-      const x = map.get(item.url);
-      if (!x || !valid(x.title_ru) || !valid(x.excerpt_ru)) {
+      // The model may miscopy the link; a single answer to a single post is its own.
+      const x = map.get(item.url) || (candidates.length === 1 && parsed.length === 1 ? parsed[0] : null);
+      if (x && !x.excerpt_ru && item.excerpt === item.title) x.excerpt_ru = x.title_ru;
+      const problem = !x ? 'missing' : !valid(x.title_ru) ? 'title' : !valid(x.excerpt_ru) ? 'excerpt' : null;
+      if (problem) {
         failed.push(item.url);
+        reasons.push(item.url + ': ' + problem);
         continue;
       }
       const q = await env.NEWS_DB.prepare(
@@ -424,7 +455,10 @@ export async function translateIDF(env, now) {
         .run();
       written += q.meta?.changes || 0;
     }
-    if (failed.length) await recordFailures(failed);
+    if (failed.length) {
+      await recordFailures(failed);
+      await idfError(env, reasons.join('; ') + ' · ' + JSON.stringify(parsed));
+    }
     const actual = Number(resp?.usage?.neurons);
     if (Number.isFinite(actual) && actual > 0)
       await env.NEWS_DB.prepare(
@@ -434,12 +468,10 @@ export async function translateIDF(env, now) {
         .run();
     return { translated: written };
   } catch (e) {
-    if (runFailures) await runFailures().catch(() => {});
-    await env.NEWS_DB.prepare(
-      "INSERT INTO editor_state(key,value,updated_ms) VALUES('last_idf_translation_error',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_ms=excluded.updated_ms",
-    )
-      .bind(String(e).slice(0, 400), Date.now())
-      .run();
+    // A provider error says nothing about the posts and gives the batch back.
+    const settle = refund || runFailures;
+    if (settle) await settle().catch(() => {});
+    await idfError(env, e);
     return { translated: 0, error: true };
   }
 }

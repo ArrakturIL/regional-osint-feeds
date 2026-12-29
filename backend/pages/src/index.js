@@ -10,6 +10,30 @@ const jsonError = (error, status) =>
     { error },
     { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } },
   );
+// 29.12: what a page may load and who may embed it. Inline scripts stay allowed:
+// the theme script in <head> and the whole of /ops are inline. The only outside
+// host is Cloudflare Web Analytics (frontend/scripts/beacon.mjs).
+const PAGE_HEADERS = Object.freeze({
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self' https://cloudflareinsights.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'X-Content-Type-Options': 'nosniff',
+});
+function page(response, status = response.status, extra = {}) {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries({ ...PAGE_HEADERS, ...extra })) headers.set(k, v);
+  return new Response(response.body, { status, headers });
+}
 const alias = Object.freeze({
   '/api/rw-localized/analysts': '/api/analyst-posts?lang=he&limit=20',
   '/api/rw-localized/profiles': '/api/analysts?lang=he',
@@ -34,10 +58,9 @@ async function editor(request, env, upstream) {
   return env.EDITOR.fetch(new Request(target, request));
 }
 async function notFound(request, env) {
-  const page = await env.ASSETS.fetch(new Request(new URL('/404.html', request.url), { method: 'GET' }));
-  const headers = new Headers(page.headers);
-  headers.set('Cache-Control', 'no-store');
-  return new Response(request.method === 'HEAD' ? null : page.body, { status: 404, headers });
+  const found = await env.ASSETS.fetch(new Request(new URL('/404.html', request.url), { method: 'GET' }));
+  const body = request.method === 'HEAD' ? null : found.body;
+  return page(new Response(body, { headers: found.headers }), 404, { 'Cache-Control': 'no-store' });
 }
 export async function handlePages(request, env, ctx) {
   const url = new URL(request.url),
@@ -52,7 +75,7 @@ export async function handlePages(request, env, ctx) {
         if (ctx?.waitUntil) ctx.waitUntil(counted);
         else await counted;
       }
-      return await assets(request, env, route.asset);
+      return page(await assets(request, env, route.asset));
     }
     if (route.kind === 'asset') {
       const response = await assets(request, env);

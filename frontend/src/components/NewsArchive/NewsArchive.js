@@ -71,6 +71,13 @@ export function rwArchiveRequest({
   return '/api/news?' + q.toString();
 }
 
+// Outlets for the filter: the server names all of the feed, the reader's choice stays.
+export const rwArchiveOutlets = (body, chosen) => [
+  ...new Set([
+    ...(Array.isArray(body?.outlets) ? body.outlets.filter(x => x && typeof x === 'string') : []),
+    ...(chosen ? [chosen] : []),
+  ]),
+];
 export function rwArchiveValidatePayload(body, lang, offset, pageSize) {
   const valid =
     body &&
@@ -127,7 +134,8 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     [refresh, setRefresh] = useState(0);
   const [applied, setApplied] = useState(() => rwArchiveFiltersFromSearch(initialSearch)),
     [sheet, setSheet] = useState(false),
-    [outlets, setOutlets] = useState([]);
+    // The last good answer: the outlet list must not empty while a page loads.
+    [known, setKnown] = useState(null);
   const [notice, setNotice] = useState(null);
   const orderHash = useRef(null);
   const filterOpener = useRef(null);
@@ -289,6 +297,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
         if (alive) {
           if (page === 1) orderHash.current = body.feed_order_hash;
           setResult(body);
+          setKnown(body);
         }
       } catch (e) {
         // F-04: reader-facing reason, never a raw "HTTP 503" or parser message.
@@ -304,6 +313,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
     };
   }, [page, applied, refresh]);
 
+  const outlets = rwArchiveOutlets(known, applied.source);
   const list = Array.isArray(result?.articles) ? result.articles.map(rwNormalizeNewsArticle) : [];
   const total = Number.isInteger(result?.total_events) ? result.total_events : 0;
   const pages = Math.max(1, Math.ceil(total / pageSize)),
@@ -345,17 +355,6 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
       document.getElementById('all-news')?.scrollIntoView({ block: 'start', behavior: 'auto' }),
     );
   };
-  // Outlets for the sheet: those present in the newest page of the feed.
-  useEffect(() => {
-    if (!sheet || outlets.length) return;
-    fetch('/api/news?lang=' + (label ? 'he' : 'ru') + '&limit=40&sort=latest')
-      .then(r => (r.ok ? r.json() : null))
-      .then(body => {
-        const names = (body?.articles || []).map(x => x?.source).filter(Boolean);
-        setOutlets([...new Set(names)].sort((a, b) => a.localeCompare(b)));
-      })
-      .catch(() => {});
-  }, [sheet]);
   useEffect(() => {
     if (!sheet) return;
     const dialog = document.getElementById('rw-filter-sheet');
@@ -573,7 +572,7 @@ export function NewsArchive({ initialSearch = '', onRouteContext } = {}) {
                 'select',
                 { value: applied.source, onChange: e => setFilter('source', e.target.value) },
                 h('option', { value: '' }, strings.anySource),
-                ...[...new Set([...outlets, ...(applied.source ? [applied.source] : [])])].map(x =>
+                ...outlets.map(x =>
                   h('option', { key: x, value: x }, x),
                 ),
               ),

@@ -4,6 +4,7 @@ import {
   rwMarketChange,
   rwMarketDate,
   rwMarketDeadline,
+  rwMarketLabel,
   rwMarketMoney,
   rwMarketPct,
   rwMarketTitle,
@@ -103,8 +104,9 @@ export function MarketSeriesCard({ series, he, visible = 5 }) {
     );
   }
   const RW_MARKET_VISIBLE = visible;
-  const row = ({ m, label }) =>
-    h(
+  const row = ({ m, label }) => {
+    const [name, foreign] = label ? rwMarketLabel(series, label, he) : [rwMarketDeadline(m.question, m.end, he), false];
+    return h(
       'li',
       { key: m.id, className: 'rw-market-row' },
       h(
@@ -113,13 +115,14 @@ export function MarketSeriesCard({ series, he, visible = 5 }) {
         h(
           External,
           { url: m.url, className: 'rw-market-row-label' },
-          label ? h('bdi', { lang: 'en', dir: 'ltr' }, label) : rwMarketDeadline(m.question, m.end, he),
+          foreign ? h('bdi', { lang: 'en', dir: 'ltr' }, name) : label ? name[0].toUpperCase() + name.slice(1) : name,
         ),
         t('strong', null, rwMarketPct(m.yes, he)),
       ),
-      rwMarketBar(m.yes, (label || rwMarketDeadline(m.question, m.end, he)) + ' — ' + L.estimate),
+      rwMarketBar(m.yes, name + ' — ' + L.estimate),
       rwMarketDelta(m, he, true),
     );
+  };
   const rest = items.slice(RW_MARKET_VISIBLE);
   return h(
     'article',

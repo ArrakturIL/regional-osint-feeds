@@ -242,7 +242,9 @@ html[lang='he'] .rw-tension-level {
   font-size: 13.5px;
   line-height: 1.7;
 }
+/* Bigger tap area for these links, same line height on screen. */
 .rw-civil.rw-civil-line a {
+  padding-block: 8px;
   white-space: nowrap;
 }
 /* 30.11 (owner): the whole home card opens its region on «Данные». */
