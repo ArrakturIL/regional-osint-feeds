@@ -103,7 +103,7 @@ test('public analyst posts preserve status, exact provenance and bounded paginat
   assert.match(x.disclaimer, /Attributed analyst interpretations/);
   assert.deepEqual(f.calls[0].args, [41, 2000]); // one extra row = has_more
   assert.match(f.calls[0].sql, /p\.status IN \('published','corrected'\)/);
-  assert.match(f.calls[0].sql, /ORDER BY p\.published_at_ms DESC,p\.id DESC LIMIT \? OFFSET \?/);
+  assert.match(f.calls[0].sql, /ORDER BY p\.published_at_ms DESC,p\.id DESC LIMIT \?1 OFFSET \?2/);
   const normal = makeDb({ posts: [post] });
   const result = await analystService.fetch(request('/api/analyst-posts'), normal.env);
   assert.equal((await result.json()).posts[0].original_url, post.original_url);
@@ -144,16 +144,19 @@ test('posts: filter by author, search any case, has_more', async () => {
   db.raw.exec(`
 CREATE TABLE analysts (id TEXT PRIMARY KEY, display_name TEXT, description TEXT, enabled INTEGER);
 CREATE TABLE analyst_sources (id TEXT PRIMARY KEY, language TEXT);
-CREATE TABLE analyst_items (id TEXT PRIMARY KEY, source_id TEXT);
+CREATE TABLE analyst_items (id TEXT PRIMARY KEY, source_id TEXT, body TEXT);
+CREATE TABLE regional_i18n (kind TEXT, item_id TEXT, language TEXT, title TEXT, body TEXT, PRIMARY KEY(kind,item_id,language));
 CREATE TABLE analyst_publications (id TEXT PRIMARY KEY, analyst_id TEXT, item_id TEXT, headline TEXT, summary TEXT, short_quote TEXT,
   original_url TEXT, original_published_at_ms INTEGER, published_at_ms INTEGER, source_type TEXT, fact_check_status TEXT,
   authorship_status TEXT, importance_score INTEGER, status TEXT, version INTEGER, editor_version TEXT);
 INSERT INTO analysts VALUES ('dina','«Война и мир на Ближнем Востоке»','d',1),('abu','Абу Али Экспресс','a',1);
-INSERT INTO analyst_sources VALUES ('s','ru');
+INSERT INTO analyst_sources VALUES ('s','ru'),('sh','he');
 `);
   for (let i = 0; i < 5; i++) {
     const who = i < 3 ? 'abu' : 'dina';
-    db.raw.exec(`INSERT INTO analyst_items VALUES ('i${i}','s')`);
+    db.raw.exec(
+      `INSERT INTO analyst_items VALUES ('i${i}','${i === 2 ? 'sh' : 's'}','${i === 2 ? 'צה״ל תקף בלבנון' : 'ливанский оригинал'}')`,
+    );
     db.raw
       .prepare(
         `INSERT INTO analyst_publications VALUES (?,?,?,?,?,'', 'https://x', 1, ?, 'telegram','unverified','attributed',1,'published',1,'v')`,
@@ -172,6 +175,22 @@ INSERT INTO analyst_sources VALUES ('s','ru');
     ['p4'],
   );
   assert.deepEqual((await get('?q=50%25')).posts, []);
+  // 29.12: the Hebrew page searches the whole archive too: the translation, a
+  // Hebrew author's own post and the translated author name.
+  db.raw.exec(
+    `INSERT INTO regional_i18n VALUES ('analyst','p1','he','איראן והמפרץ','גוף'),('profile','dina','he','מלחמה ושלום','')`,
+  );
+  const found = async q => (await get('?q=' + encodeURIComponent(q))).posts.map(p => p.id);
+  assert.deepEqual(await found('איראן'), ['p1']);
+  assert.deepEqual(await found('לבנון'), ['p2']);
+  assert.deepEqual(await found('מלחמה ושלום'), ['p4', 'p3']);
+  assert.deepEqual(await found('ливанский'), [], 'a Russian original is not shown, so it is not searched');
+  assert.deepEqual(await found('Залива Иран'), ['p4'], 'word forms in any order');
+  assert.deepEqual(await found('иран и залив и что-нибудь длинное'), []);
+  assert.deepEqual(
+    (await get('?author=dina&limit=1&offset=1&q=' + encodeURIComponent('текст'))).posts.map(p => p.id),
+    ['p3'],
+  );
   const page = await get('?limit=2');
   assert.equal(page.posts.length, 2);
   assert.equal(page.has_more, true);

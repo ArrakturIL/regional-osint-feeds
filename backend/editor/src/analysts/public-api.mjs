@@ -1,4 +1,22 @@
+import { searchWhere } from '../localization/search.mjs';
+
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=120' };
+
+// What a reader of either page can see: our Russian text, the Hebrew translation,
+// a Hebrew author's own post and the author's name in both languages.
+const SEARCH_COLUMNS = [
+  'p.headline',
+  'p.summary',
+  'p.short_quote',
+  'a.display_name',
+  't.title',
+  't.body',
+  'n.title',
+  "CASE WHEN s.language='he' THEN i.body END",
+];
+const SEARCH_JOINS =
+  " LEFT JOIN regional_i18n t ON t.kind='analyst' AND t.item_id=p.id AND t.language='he'" +
+  " LEFT JOIN regional_i18n n ON n.kind='profile' AND n.item_id=a.id AND n.language='he'";
 
 function json(value, status = 200) {
   return Response.json(value, {
@@ -30,31 +48,21 @@ export async function readApi(request, env, editorVersion) {
     const limit = Math.max(1, Math.min(40, Number(url.searchParams.get('limit') || 20) || 20));
     const offset = Math.max(0, Math.min(2000, Number(url.searchParams.get('offset') || 0) || 0));
     // 22.11: filter by author (analyst id) and search all publications (not only
-    // the page the browser has). LIKE wildcards in the query are escaped.
+    // the page the browser has).
     const author = /^[a-z0-9-]{1,60}$/.test(url.searchParams.get('author') || '')
       ? url.searchParams.get('author')
       : '';
     const text = String(url.searchParams.get('q') || '')
       .trim()
       .slice(0, 80);
-    // SQLite LIKE ignores case only for Latin; for Cyrillic and Hebrew search the
-    // lower-case and the capitalised form («иран» finds «Иран»).
-    const esc = x => '%' + x.replace(/[\\%_]/g, m => '\\' + m) + '%';
-    const lower = text.toLocaleLowerCase('ru');
-    const forms = [...new Set([lower, lower.charAt(0).toLocaleUpperCase('ru') + lower.slice(1), text])].map(
-      esc,
-    );
     const filter = { sql: '', args: [] };
-    if (author) {
-      filter.sql += ' AND p.analyst_id=?';
-      filter.args.push(author);
-    }
+    if (author) filter.sql += ' AND p.analyst_id=?' + filter.args.push(author);
     if (text) {
-      const cols = ['p.headline', 'p.summary', 'p.short_quote', 'a.display_name'];
-      filter.sql +=
-        ' AND (' + forms.flatMap(() => cols.map(c => c + " LIKE ? ESCAPE '\\'")).join(' OR ') + ')';
-      for (const f of forms) filter.args.push(...cols.map(() => f));
+      const where = searchWhere(SEARCH_COLUMNS, text, filter.args.length + 1);
+      filter.sql += ' AND ' + where.sql;
+      filter.args.push(...where.args);
     }
+    const page = filter.args.length;
     const q = detail
       ? await env.DB.prepare(
           `SELECT p.id,p.headline,p.summary,p.short_quote,p.original_url,p.original_published_at_ms,
@@ -68,8 +76,8 @@ export async function readApi(request, env, editorVersion) {
           `SELECT p.id,p.headline,p.summary,p.short_quote,p.original_url,p.original_published_at_ms,
       p.published_at_ms,p.source_type,p.fact_check_status,p.authorship_status,p.importance_score,
       p.status,p.version,p.editor_version,a.display_name AS analyst,s.language AS original_language
-      FROM analyst_publications p JOIN analysts a ON a.id=p.analyst_id JOIN analyst_items i ON i.id=p.item_id JOIN analyst_sources s ON s.id=i.source_id WHERE p.status IN ('published','corrected')${filter.sql}
-      ORDER BY p.published_at_ms DESC,p.id DESC LIMIT ? OFFSET ?`,
+      FROM analyst_publications p JOIN analysts a ON a.id=p.analyst_id JOIN analyst_items i ON i.id=p.item_id JOIN analyst_sources s ON s.id=i.source_id${text ? SEARCH_JOINS : ''} WHERE p.status IN ('published','corrected')${filter.sql}
+      ORDER BY p.published_at_ms DESC,p.id DESC LIMIT ?${page + 1} OFFSET ?${page + 2}`,
         )
           .bind(...filter.args, limit + 1, offset)
           .all();
