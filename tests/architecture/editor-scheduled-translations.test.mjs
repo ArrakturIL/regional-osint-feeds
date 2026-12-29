@@ -191,6 +191,29 @@ test('IDF: a provider error is not a failure of the posts', async () => {
   assert.match(f.state.last_idf_translation_error, /capacity/);
 });
 
+// 29.12 (live, after #416): the model translates the post but names the fields
+// as in the request (title, excerpt); 30 posts were given up over the names.
+test('IDF: a translation under the request field names is accepted, an echoed original is not', async () => {
+  const f = idfFixture(3, items =>
+    JSON.stringify(
+      items.map(x => {
+        if (x.url.endsWith('/3')) return x;
+        const { url, title_ru: title, excerpt_ru: excerpt } = ru(x);
+        return { url, title, excerpt };
+      }),
+    ),
+  );
+  assert.deepEqual(await translateIDF(f.env, NOW), { translated: 2 });
+  assert.deepEqual([...f.done].map(u => u.split('/').pop()).sort(), ['1', '2']);
+  assert.match(f.state.last_idf_translation_error, /idfofficial\/3: title/);
+});
+
+test('IDF: posts given up before the field names were accepted get their tries back', async () => {
+  const f = idfFixture(1, items => JSON.stringify(items.map(ru)));
+  f.state.idf_translation_failures = JSON.stringify({ 'https://t.me/idfofficial/1': 3 });
+  assert.deepEqual(await translateIDF(f.env, NOW), { translated: 1 });
+});
+
 test('IDF: a single post is accepted as a bare object, an already parsed answer or with a miscopied link', async () => {
   for (const answer of [
     ([x]) => JSON.stringify(ru(x)),
