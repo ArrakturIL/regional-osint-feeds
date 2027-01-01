@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2027-01-01T08:17:48Z",
+ "generated_at": "2027-01-01T10:17:26Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -2171,24 +2171,17 @@
    ]
   },
   "BGW": {
-   "checked_at": "2026-12-31T12:17:32Z",
-   "flights": 19,
+   "checked_at": "2027-01-01T10:17:26Z",
+   "flights": 14,
    "cancelled": 0,
-   "foreign": 14,
+   "foreign": 13,
    "foreign_cancelled": 0,
-   "delayed": 1,
-   "rows": 27,
+   "delayed": 3,
+   "rows": 23,
    "capped": false,
-   "avg_delay": 22,
+   "avg_delay": 51,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-17T18:17:27Z",
-     18,
-     0,
-     0,
-     0
-    ],
     [
      "2026-12-18T16:17:33Z",
      11,
@@ -2293,6 +2286,13 @@
      0,
      0,
      1
+    ],
+    [
+     "2027-01-01T10:17:26Z",
+     14,
+     0,
+     0,
+     3
     ]
    ]
   },
@@ -2927,24 +2927,17 @@
    ]
   },
   "BAH": {
-   "checked_at": "2026-12-31T12:17:32Z",
-   "flights": 47,
+   "checked_at": "2027-01-01T10:17:26Z",
+   "flights": 46,
    "cancelled": 0,
-   "foreign": 18,
+   "foreign": 11,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 100,
-   "capped": true,
+   "rows": 93,
+   "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-17T18:17:27Z",
-     49,
-     0,
-     0,
-     3
-    ],
     [
      "2026-12-18T16:17:33Z",
      47,
@@ -3046,6 +3039,13 @@
     [
      "2026-12-31T12:17:32Z",
      47,
+     0,
+     0,
+     0
+    ],
+    [
+     "2027-01-01T10:17:26Z",
+     46,
      0,
      0,
      0
