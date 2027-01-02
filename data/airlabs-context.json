@@ -1,6 +1,6 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2027-01-02T17:17:27Z",
+ "generated_at": "2027-01-02T18:17:27Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
@@ -818,10 +818,10 @@
    ]
   },
   "IKA": {
-   "checked_at": "2027-01-02T12:17:41Z",
+   "checked_at": "2027-01-02T18:17:27Z",
    "flights": 9,
    "cancelled": 0,
-   "foreign": 2,
+   "foreign": 3,
    "foreign_cancelled": 0,
    "delayed": 0,
    "rows": 9,
@@ -1220,28 +1220,35 @@
      0,
      0,
      0
+    ],
+    [
+     "2027-01-02T18:17:27Z",
+     9,
+     0,
+     0,
+     0
     ]
    ]
   },
   "BEY": {
-   "checked_at": "2027-01-02T12:17:41Z",
-   "flights": 44,
-   "cancelled": 15,
-   "foreign": 22,
-   "foreign_cancelled": 13,
-   "delayed": 3,
-   "rows": 74,
+   "checked_at": "2027-01-02T18:17:27Z",
+   "flights": 46,
+   "cancelled": 12,
+   "foreign": 29,
+   "foreign_cancelled": 12,
+   "delayed": 10,
+   "rows": 78,
    "capped": false,
-   "avg_delay": 222,
+   "avg_delay": 179,
    "cancelled_by": {
     "QR": 2,
-    "ME": 2,
-    "EY": 1,
-    "AF": 1,
-    "OV": 1,
-    "KU": 1,
     "TO": 1,
-    "IA": 1
+    "IA": 1,
+    "UD": 1,
+    "EK": 1,
+    "SR": 1,
+    "J9": 1,
+    "FZ": 1
    },
    "history": [
     [
@@ -1635,27 +1642,32 @@
      15,
      13,
      3
+    ],
+    [
+     "2027-01-02T18:17:27Z",
+     46,
+     12,
+     12,
+     10
     ]
    ]
   },
   "AMM": {
-   "checked_at": "2027-01-02T12:17:41Z",
-   "flights": 50,
-   "cancelled": 10,
-   "foreign": 24,
-   "foreign_cancelled": 7,
+   "checked_at": "2027-01-02T18:17:27Z",
+   "flights": 51,
+   "cancelled": 20,
+   "foreign": 19,
+   "foreign_cancelled": 5,
    "delayed": 9,
    "rows": 100,
    "capped": true,
-   "avg_delay": 112,
+   "avg_delay": 163,
    "cancelled_by": {
-    "RJ": 3,
-    "QR": 2,
-    "EY": 1,
-    "SV": 1,
-    "EK": 1,
+    "RJ": 15,
+    "TK": 2,
+    "QR": 1,
     "FZ": 1,
-    "WY": 1
+    "AH": 1
    },
    "history": [
     [
@@ -2048,6 +2060,13 @@
      50,
      10,
      7,
+     9
+    ],
+    [
+     "2027-01-02T18:17:27Z",
+     51,
+     20,
+     5,
      9
     ]
    ]
