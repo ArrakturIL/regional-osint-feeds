@@ -1,36 +1,29 @@
 {
  "source": "airlabs_schedules",
- "generated_at": "2027-01-02T12:17:41Z",
+ "generated_at": "2027-01-02T14:17:27Z",
  "delay_min": 15,
  "airports": {
   "TLV": {
-   "checked_at": "2027-01-02T11:17:27Z",
-   "flights": 43,
-   "cancelled": 31,
-   "foreign": 37,
-   "foreign_cancelled": 29,
+   "checked_at": "2027-01-02T14:17:27Z",
+   "flights": 54,
+   "cancelled": 33,
+   "foreign": 40,
+   "foreign_cancelled": 31,
    "delayed": 0,
-   "rows": 70,
+   "rows": 97,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {
-    "W4": 5,
     "FZ": 4,
-    "EY": 3,
+    "W4": 4,
     "W9": 3,
-    "UA": 2,
-    "A3": 2,
+    "LH": 2,
+    "EY": 2,
     "W6": 2,
-    "IZ": 2
+    "IZ": 2,
+    "UA": 2
    },
    "history": [
-    [
-     "2026-12-19T11:17:30Z",
-     40,
-     0,
-     0,
-     1
-    ],
     [
      "2026-12-19T14:17:32Z",
      49,
@@ -813,6 +806,13 @@
      43,
      31,
      29,
+     0
+    ],
+    [
+     "2027-01-02T14:17:27Z",
+     54,
+     33,
+     31,
      0
     ]
    ]
@@ -2053,24 +2053,17 @@
    ]
   },
   "THR": {
-   "checked_at": "2027-01-01T16:17:27Z",
-   "flights": 16,
+   "checked_at": "2027-01-02T14:17:27Z",
+   "flights": 18,
    "cancelled": 0,
-   "foreign": 6,
+   "foreign": 9,
    "foreign_cancelled": 0,
    "delayed": 0,
-   "rows": 16,
+   "rows": 18,
    "capped": false,
    "avg_delay": 0,
    "cancelled_by": {},
    "history": [
-    [
-     "2026-12-18T21:58:18Z",
-     32,
-     0,
-     0,
-     0
-    ],
     [
      "2026-12-19T20:17:43Z",
      21,
@@ -2172,6 +2165,13 @@
     [
      "2027-01-01T16:17:27Z",
      16,
+     0,
+     0,
+     0
+    ],
+    [
+     "2027-01-02T14:17:27Z",
+     18,
      0,
      0,
      0
@@ -2839,24 +2839,24 @@
    ]
   },
   "KWI": {
-   "checked_at": "2027-01-01T16:17:27Z",
-   "flights": 61,
-   "cancelled": 0,
-   "foreign": 20,
-   "foreign_cancelled": 0,
-   "delayed": 2,
-   "rows": 84,
-   "capped": false,
-   "avg_delay": 35,
-   "cancelled_by": {},
+   "checked_at": "2027-01-02T14:17:27Z",
+   "flights": 73,
+   "cancelled": 10,
+   "foreign": 22,
+   "foreign_cancelled": 6,
+   "delayed": 4,
+   "rows": 100,
+   "capped": true,
+   "avg_delay": 180,
+   "cancelled_by": {
+    "J9": 4,
+    "SV": 2,
+    "FZ": 1,
+    "EK": 1,
+    "WY": 1,
+    "UL": 1
+   },
    "history": [
-    [
-     "2026-12-18T21:58:18Z",
-     48,
-     1,
-     1,
-     4
-    ],
     [
      "2026-12-19T20:17:43Z",
      40,
@@ -2961,6 +2961,13 @@
      0,
      0,
      2
+    ],
+    [
+     "2027-01-02T14:17:27Z",
+     73,
+     10,
+     6,
+     4
     ]
    ]
   },
